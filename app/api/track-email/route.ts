@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { markEmailOpened } from "@/lib/fulfillment";
+import { isSuspiciousPayload } from "@/lib/sanitize";
 
 // 1x1 transparent GIF in binary
 const TRANSPARENT_GIF = Buffer.from(
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const orderId = searchParams.get("orderId");
 
-  if (orderId) {
+  if (orderId && !isSuspiciousPayload(orderId) && orderId.length <= 100) {
     const userAgent = req.headers.get("user-agent") || undefined;
     const ip =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

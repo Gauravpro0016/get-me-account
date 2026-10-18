@@ -1,13 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordNewOrder, redis, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
+    // 0. Maintenance Mode Check
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is currently offline for maintenance. Please check back shortly." },
+        { status: 503 }
+      );
+    }
+
+    // Rate Limiting: Max 12 order creation requests per minute per IP
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "create-order-crypto",
+      limit: 12,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many orders initiated. Please wait a minute before creating a new order." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+    // Security check: Reject malicious XSS payloads
+    if (
+      isSuspiciousPayload(body.email) ||
+      isSuspiciousPayload(body.couponCode) ||
+      isSuspiciousPayload(body.productId) ||
+      isSuspiciousPayload(body.productName)
+    ) {
+      console.warn("[SECURITY] Blocked suspicious XSS payload in crypto create-order:", body);
+      return NextResponse.json(
+        { error: "Invalid input. Script tags and HTML characters are prohibited." },
+        { status: 400 }
+      );
+    }
+
+    const email = typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
@@ -19,10 +58,10 @@ export async function POST(req: NextRequest) {
     const rawQty = Number(body.quantity);
     const quantity = Math.max(1, Math.min(100, Number.isInteger(rawQty) && rawQty > 0 ? rawQty : 1));
 
-    const productId = typeof body.productId === "string" ? body.productId.trim() : undefined;
-    const productName = typeof body.productName === "string" ? body.productName.trim() : undefined;
+    const productId = typeof body.productId === "string" ? sanitizeText(body.productId.trim(), 80) : undefined;
+    const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
     const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
-    const couponCode = typeof body.couponCode === "string" ? body.couponCode.trim().toUpperCase() : undefined;
+    const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
 
     // Server-side authoritative price calculation (prevents client price tampering)
     const priceCalc = await calculateAuthoritativeAmount({
@@ -91,7 +130,6 @@ export async function POST(req: NextRequest) {
     }
 
     const merchantId =
-      process.env.ATLOS_MERCHANT_ID ||
       process.env.ATLOS_MERCHANT_ID ||
       APP_CONFIG.atlosMerchantId ||
       "ADK7QABYR0";

@@ -104,7 +104,16 @@ export async function validateCoupon(
     return { valid: false, error: "Please enter a coupon code." };
   }
 
-  const cleanCode = code.trim().toUpperCase();
+  // Reject any malicious characters or tags immediately
+  if (/[<>"'`\\\/]/.test(code) || code.length > 30) {
+    return { valid: false, error: "Invalid coupon code format." };
+  }
+
+  const cleanCode = code.replace(/[^a-zA-Z0-9_-]/g, "").trim().toUpperCase();
+
+  if (!cleanCode) {
+    return { valid: false, error: "Please enter a valid coupon code." };
+  }
 
   if (cleanCode === "TRINITY10") {
     return { valid: false, error: 'Coupon code "TRINITY10" has been retired. Please use an active coupon like WELCOME10.' };

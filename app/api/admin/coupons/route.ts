@@ -7,24 +7,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function checkAdminAuth(req: NextRequest): boolean {
-  const adminPass = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
-  if (!adminPass) return false;
+import { verifyAdminAuth } from "@/lib/admin-auth";
 
-  const headerPwd = req.headers.get("x-admin-password");
-  const authHeader = req.headers.get("authorization");
-
-  if (headerPwd && headerPwd === adminPass) return true;
-  if (authHeader) {
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (token === adminPass) return true;
-  }
-  return false;
+async function checkAdminAuth(req: NextRequest): Promise<boolean> {
+  const auth = await verifyAdminAuth(req);
+  return auth.authenticated;
 }
 
 // GET: List all coupons
 export async function GET(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
@@ -42,7 +34,7 @@ export async function GET(req: NextRequest) {
 
 // POST: Create a new coupon
 export async function POST(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
@@ -119,7 +111,7 @@ export async function POST(req: NextRequest) {
 
 // PUT: Update an existing coupon
 export async function PUT(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 
@@ -177,7 +169,7 @@ export async function PUT(req: NextRequest) {
 
 // DELETE: Delete a coupon
 export async function DELETE(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
   }
 

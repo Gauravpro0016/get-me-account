@@ -1,13 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderById, getOrdersByEmail } from "@/lib/fulfillment";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { isSuspiciousPayload } from "@/lib/sanitize";
 
 export async function GET(req: NextRequest) {
+  const rate = await checkRateLimit(req, { prefix: "order-lookup", limit: 30, windowSeconds: 60 });
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "Too many search requests. Please wait a minute." }, { status: 429 });
+  }
+
   const { searchParams } = new URL(req.url);
   const query = (searchParams.get("query") || searchParams.get("orderId") || searchParams.get("order_id") || searchParams.get("email") || "").trim();
 
   if (!query) {
     return NextResponse.json(
       { error: "Please enter an Order ID or Email address to search." },
+      { status: 400 }
+    );
+  }
+
+  if (isSuspiciousPayload(query) || query.length > 255) {
+    return NextResponse.json(
+      { error: "Invalid search query." },
       { status: 400 }
     );
   }

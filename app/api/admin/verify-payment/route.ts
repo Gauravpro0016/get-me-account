@@ -12,22 +12,11 @@ import {
   StoredOrder,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
-
-function checkAdmin(req: NextRequest): boolean {
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
-  const authHeader = req.headers.get("authorization");
-  const bearer = authHeader?.replace(/^Bearer\s+/i, "");
-  const provided = (
-    req.headers.get("x-admin-password") ||
-    req.nextUrl.searchParams.get("password") ||
-    bearer ||
-    ""
-  ).trim().replace(/^["']|["']$/g, "");
-  return !!adminPassword && provided === adminPassword;
-}
+import { verifyAdminAuth } from "@/lib/admin-auth";
 
 export async function POST(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

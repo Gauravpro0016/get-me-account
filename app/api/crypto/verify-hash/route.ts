@@ -7,6 +7,9 @@ import {
   redis,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 45;
 
@@ -37,10 +40,45 @@ function isValidBlockchainTxHash(hash: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
+    // 0. Maintenance Mode Check
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is currently offline for maintenance. Please try again later." },
+        { status: 503 }
+      );
+    }
+
+    // Rate Limiting: Max 10 attempts per minute per IP
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "verify-hash",
+      limit: 10,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification requests. Please wait a minute before retrying." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
-    let email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    const txHash = typeof body.txHash === "string" ? body.txHash.trim() : "";
+
+    // Security check: Reject malicious XSS payloads immediately
+    if (
+      isSuspiciousPayload(body.orderId) ||
+      isSuspiciousPayload(body.email) ||
+      isSuspiciousPayload(body.txHash)
+    ) {
+      console.warn("[SECURITY] Blocked suspicious XSS payload in crypto verify-hash:", body);
+      return NextResponse.json(
+        { error: "Invalid request data. Script tags and HTML characters are prohibited." },
+        { status: 400 }
+      );
+    }
+
+    const orderId = typeof body.orderId === "string" ? sanitizeText(body.orderId.trim(), 80) : "";
+    let email = typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
+    const txHash = typeof body.txHash === "string" ? sanitizeText(body.txHash.trim(), 120) : "";
 
     if (!orderId) {
       return NextResponse.json({ error: "orderId is required" }, { status: 400 });
@@ -83,7 +121,13 @@ export async function POST(req: NextRequest) {
 
     // 3. Resolve order data & email
     const orderData = await getOrder(orderId);
-    if (!email && orderData?.email) {
+    if (orderData?.email && email && orderData.email.toLowerCase() !== email.toLowerCase()) {
+      return NextResponse.json(
+        { error: "Email does not match the original email entered at checkout." },
+        { status: 403 }
+      );
+    }
+    if (orderData?.email) {
       email = orderData.email.trim().toLowerCase();
     }
     if (!email) {
@@ -108,54 +152,69 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 5. Verify transaction with Atlos REST API if API Secret is configured
+    // 5. Verify transaction with Atlos REST API strictly
     const atlosSecret = process.env.ATLOS_API_SECRET || "";
     const merchantId = process.env.ATLOS_MERCHANT_ID || process.env.NEXT_PUBLIC_ATLOS_MERCHANT_ID || "";
     let gatewayVerified = false;
 
-    if (atlosSecret) {
-      try {
-        const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ApiSecret: atlosSecret,
-          },
-          body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: txHash }),
-          cache: "no-store",
-          signal: AbortSignal.timeout(6000),
-        });
+    if (!atlosSecret) {
+      console.error("[CRYPTO ERROR] ATLOS_API_SECRET is not configured. Automated verification cannot proceed without secret.");
+      return NextResponse.json(
+        {
+          error:
+            "Automated cryptocurrency verification is currently undergoing maintenance. Please reach out to support with your TxID to receive your order.",
+        },
+        { status: 503 }
+      );
+    }
 
-        if (atlosRes.ok) {
-          const atlosData = await atlosRes.json();
-          // Atlos returns { IsFound: true, Transaction: { ... } }
-          if (
-            atlosData &&
-            (atlosData.IsFound ||
-              atlosData.Transaction ||
-              atlosData.Id ||
-              atlosData.TransactionId ||
-              atlosData.Txid)
-          ) {
+    try {
+      const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ApiSecret: atlosSecret,
+        },
+        body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: txHash }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      });
+
+      if (atlosRes.ok) {
+        const atlosData = await atlosRes.json();
+        const tx = atlosData?.Transaction || atlosData;
+
+        // Strict verification:
+        // Must be found, must match orderId, and must be completed (status 100)
+        const isFound = Boolean(atlosData?.IsFound ?? atlosData?.isFound ?? atlosData?.Transaction);
+        const txOrderId = tx?.OrderId || tx?.orderId || tx?.order_id;
+        const txStatus = tx?.Status !== undefined ? tx.Status : tx?.status;
+        const isCompleted =
+          txStatus === 100 ||
+          String(txStatus) === "100" ||
+          txStatus === "COMPLETED" ||
+          txStatus === "success";
+
+        if (isFound && isCompleted) {
+          // Strictly require transaction to be linked to this specific orderId
+          if (txOrderId && txOrderId === orderId) {
             gatewayVerified = true;
+          } else {
+            console.warn(`[SECURITY] Tx ${txHash} has OrderId "${txOrderId}", expected "${orderId}"`);
           }
-        } else {
-          console.warn("Atlos Transaction/FindByHash non-OK response:", atlosRes.status);
         }
-      } catch (err) {
-        console.warn("Atlos Transaction/FindByHash fetch error:", err);
+      } else {
+        console.warn("Atlos Transaction/FindByHash non-OK response:", atlosRes.status);
       }
-    } else {
-      // In development / demo mode without ATLOS_API_SECRET set,
-      // allow valid hash format check so merchants can test fulfillment smoothly
-      gatewayVerified = true;
+    } catch (err) {
+      console.warn("Atlos Transaction/FindByHash fetch error:", err);
     }
 
     if (!gatewayVerified) {
       return NextResponse.json(
         {
           error:
-            "Transaction could not be verified on the blockchain yet. If you just sent the payment, please allow 30-60 seconds for block confirmation and try again.",
+            "Transaction could not be verified on the blockchain. If you just sent the payment, please allow 30-60 seconds for block confirmation and try again.",
         },
         { status: 400 }
       );

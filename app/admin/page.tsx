@@ -171,6 +171,31 @@ export default function AdminPage() {
   const [customTokenInput, setCustomTokenInput] = useState("");
   const [custom2faInput, setCustom2faInput] = useState("");
 
+  // ── Maintenance Mode (Emergency Turn Off Website) state ────────────────
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceReason, setMaintenanceReason] = useState("");
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [maintenanceReasonInput, setMaintenanceReasonInput] = useState("");
+  const [maintenanceFeedback, setMaintenanceFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // ── Admin Session & IP Tracking state ──────────────────────────────────
+  const [sessionToken, setSessionToken] = useState("");
+  const [adminIp, setAdminIp] = useState("");
+  const [activeSessions, setActiveSessions] = useState<Array<{
+    id: string;
+    fullId: string;
+    ip: string;
+    userAgent: string;
+    createdAt: string;
+    lastActiveAt: string;
+    isCurrent: boolean;
+  }>>([]);
+  const [showSessionsModal, setShowSessionsModal] = useState(false);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsFeedback, setSessionsFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
   // ── Add form state ───────────────────────────────────────────────────────
   const [newEmail, setNewEmail] = useState("");
   const [newEmailPassword, setNewEmailPassword] = useState("");
@@ -202,28 +227,66 @@ export default function AdminPage() {
   const [revealed2fa, setRevealed2fa] = useState<Set<string>>(new Set());
   const [copiedKey, setCopiedKey] = useState<string>("");
 
-  // On mount, try to restore session password
+  // On mount, verify existing session or restore saved password
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("adminPwd");
-      if (saved && saved.trim()) {
-        setPassword(saved.trim());
-        setAuthenticated(true);
-      }
-    } catch {}
+    let isMounted = true;
+    const checkExistingSession = async () => {
+      try {
+        const res = await fetch("/api/admin/auth/sessions");
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.success) {
+            if (data.currentIp) setAdminIp(data.currentIp);
+            if (data.currentSession?.id) setSessionToken(data.currentSession.id);
+            const savedPwd = sessionStorage.getItem("adminPwd") || "";
+            if (savedPwd) setPassword(savedPwd);
+            setAuthenticated(true);
+            return;
+          }
+        }
+      } catch {}
+
+      // Fallback: check sessionStorage
+      try {
+        const saved = sessionStorage.getItem("adminPwd");
+        if (saved && saved.trim() && isMounted) {
+          setPassword(saved.trim());
+          setAuthenticated(true);
+        }
+      } catch {}
+    };
+
+    checkExistingSession();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch("/api/admin/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: sessionToken }),
+      });
+    } catch {}
+
     try {
       sessionStorage.removeItem("adminPwd");
+      sessionStorage.removeItem("adminSessionToken");
     } catch {}
+
     setPassword("");
+    setSessionToken("");
+    setAdminIp("");
+    setActiveSessions([]);
+    setShowSessionsModal(false);
     setAuthenticated(false);
     setAuthInput("");
     setAuthError("");
     setOrders([]);
     setCredentials([]);
-  }, []);
+  }, [sessionToken]);
 
   const handleLogin = async () => {
     setAuthError("");
@@ -232,25 +295,114 @@ export default function AdminPage() {
       setAuthError("Please enter your admin password.");
       return;
     }
+    setAuthLoading(true);
     try {
-      const res = await fetch("/api/admin/credentials", {
-        headers: { "x-admin-password": cleanInput },
+      const res = await fetch("/api/admin/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: cleanInput }),
       });
-      if (res.status === 401) {
-        setAuthError("Wrong password. Try again.");
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setAuthError(data.error || "Too many attempts. Your IP has been temporarily rate-limited.");
+        setAuthLoading(false);
         return;
       }
       if (!res.ok) {
-        setAuthError(`Unable to authenticate (status ${res.status}). Try again.`);
+        setAuthError(data.error || "Wrong password. Try again.");
+        setAuthLoading(false);
         return;
       }
+
       try {
         sessionStorage.setItem("adminPwd", cleanInput);
+        if (data.token) {
+          sessionStorage.setItem("adminSessionToken", data.token);
+        }
       } catch {}
+
       setPassword(cleanInput);
+      if (data.token) setSessionToken(data.token);
+      if (data.session?.ip) setAdminIp(data.session.ip);
       setAuthenticated(true);
     } catch {
       setAuthError("Connection error while authenticating. Check your server.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const fetchSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsFeedback(null);
+    try {
+      const res = await fetch("/api/admin/auth/sessions", {
+        headers: {
+          ...(sessionToken ? { "x-admin-session": sessionToken } : {}),
+          ...(password ? { "x-admin-password": password } : {}),
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveSessions(data.sessions || []);
+        if (data.currentIp) setAdminIp(data.currentIp);
+      } else {
+        setSessionsFeedback({ type: "error", text: "Failed to load active sessions." });
+      }
+    } catch {
+      setSessionsFeedback({ type: "error", text: "Network error fetching sessions." });
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [sessionToken, password]);
+
+  const handleRevokeSingleSession = async (tokenToRevoke: string) => {
+    setSessionsLoading(true);
+    setSessionsFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/auth/sessions?token=${encodeURIComponent(tokenToRevoke)}`, {
+        method: "DELETE",
+        headers: {
+          ...(sessionToken ? { "x-admin-session": sessionToken } : {}),
+          ...(password ? { "x-admin-password": password } : {}),
+        },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSessionsFeedback({ type: "success", text: "Session terminated successfully." });
+        await fetchSessions();
+      } else {
+        setSessionsFeedback({ type: "error", text: data.error || "Failed to terminate session." });
+      }
+    } catch {
+      setSessionsFeedback({ type: "error", text: "Failed to communicate with session server." });
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  const handleRevokeAllOtherSessions = async () => {
+    setSessionsLoading(true);
+    setSessionsFeedback(null);
+    try {
+      const res = await fetch("/api/admin/auth/sessions?revokeOthers=true", {
+        method: "DELETE",
+        headers: {
+          ...(sessionToken ? { "x-admin-session": sessionToken } : {}),
+          ...(password ? { "x-admin-password": password } : {}),
+        },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSessionsFeedback({ type: "success", text: data.message || "All other sessions revoked." });
+        await fetchSessions();
+      } else {
+        setSessionsFeedback({ type: "error", text: data.error || "Failed to revoke other sessions." });
+      }
+    } catch {
+      setSessionsFeedback({ type: "error", text: "Failed to communicate with session server." });
+    } finally {
+      setSessionsLoading(false);
     }
   };
 
@@ -297,12 +449,73 @@ export default function AdminPage() {
     }
   }, [password, handleLogout]);
 
+  const fetchMaintenance = useCallback(async () => {
+    if (!password) return;
+    try {
+      const res = await fetch("/api/admin/maintenance", {
+        headers: { "x-admin-password": password },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMaintenanceMode(Boolean(data.config?.enabled));
+        setMaintenanceReason(data.config?.reason || "");
+      }
+    } catch (err) {
+      console.warn("Could not fetch maintenance mode:", err);
+    }
+  }, [password]);
+
+  const handleToggleMaintenance = async (enable: boolean, customReason?: string) => {
+    if (!password) return;
+    setMaintenanceLoading(true);
+    setMaintenanceFeedback(null);
+    try {
+      const res = await fetch("/api/admin/maintenance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-password": password,
+        },
+        body: JSON.stringify({
+          enabled: enable,
+          reason: customReason || (enable ? "Emergency security audit & defense hardening in progress" : "Normal operations"),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMaintenanceMode(enable);
+        setMaintenanceReason(data.config?.reason || "");
+        setShowMaintenanceModal(false);
+        setMaintenanceFeedback({
+          type: "success",
+          text: enable
+            ? "🚨 STORE TURNED OFF: Website is now in Maintenance Mode. Public checkout and orders are blocked."
+            : "🟢 STORE TURNED ON: Website is live and accepting orders.",
+        });
+        setTimeout(() => setMaintenanceFeedback(null), 6000);
+      } else {
+        setMaintenanceFeedback({
+          type: "error",
+          text: data.error || "Failed to update maintenance state.",
+        });
+      }
+    } catch (err: any) {
+      setMaintenanceFeedback({
+        type: "error",
+        text: err?.message || "Network error updating maintenance state.",
+      });
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (authenticated && password) {
       fetchCredentials();
       fetchOrders();
+      fetchMaintenance();
     }
-  }, [authenticated, password, fetchCredentials, fetchOrders]);
+  }, [authenticated, password, fetchCredentials, fetchOrders, fetchMaintenance]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1779,11 +1992,24 @@ export default function AdminPage() {
             <button
               id="admin-login-btn"
               onClick={handleLogin}
-              className="w-full py-3.5 px-4 rounded-xl font-bold font-mono text-xs text-[#0d0096] bg-[#8083ff] hover:bg-[#6366f1] hover:text-white active:scale-[0.98] transition-all shadow-lg shadow-[#8083ff]/20 cursor-pointer flex items-center justify-center gap-2"
+              disabled={authLoading}
+              className="w-full py-3.5 px-4 rounded-xl font-bold font-mono text-xs text-[#0d0096] bg-[#8083ff] hover:bg-[#6366f1] hover:text-white disabled:opacity-60 active:scale-[0.98] transition-all shadow-lg shadow-[#8083ff]/20 cursor-pointer flex items-center justify-center gap-2"
             >
-              <span>UNLOCK DASHBOARD</span>
-              <span>→</span>
+              {authLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-[#0d0096] border-t-transparent rounded-full animate-spin" />
+                  <span>CREATING SECURE SESSION…</span>
+                </>
+              ) : (
+                <>
+                  <span>UNLOCK DASHBOARD</span>
+                  <span>→</span>
+                </>
+              )}
             </button>
+            <p className="text-[11px] font-mono text-center text-[#908fa0]/70 flex items-center justify-center gap-1">
+              <span>🛡️</span> Protected by encrypted server sessions &amp; IP rate-limiting
+            </p>
           </div>
         </div>
       </div>
@@ -1902,6 +2128,60 @@ export default function AdminPage() {
                 <span className="hidden xs:inline">Check Pay</span>
               </button>
 
+              {/* ── EMERGENCY WEBSITE POWER SWITCH (KILL-SWITCH) ── */}
+              {maintenanceMode ? (
+                <button
+                  type="button"
+                  onClick={() => handleToggleMaintenance(false)}
+                  disabled={maintenanceLoading}
+                  className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-black text-xs font-mono font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-emerald-500/25 animate-pulse"
+                  title="Website is currently OFFLINE. Click to Turn ON Website!"
+                >
+                  <span>⚡</span>
+                  <span className="font-black">Turn Site ON</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMaintenanceReasonInput("Under emergency security inspection. Storefront temporarily paused.");
+                    setShowMaintenanceModal(true);
+                  }}
+                  disabled={maintenanceLoading}
+                  className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-red-300 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                  title="Emergency Kill-Switch: Turn OFF Website / Stop Attacks"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="hidden xs:inline">Turn OFF Site</span>
+                  <span className="xs:hidden">Off</span>
+                </button>
+              )}
+
+              {/* Connected Admin IP Badge */}
+              {adminIp && (
+                <div
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#10141d] border border-[#262a33] text-[11px] font-mono text-[#908fa0]"
+                  title={`Your Admin IP: ${adminIp}`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>IP: <strong className="text-[#dfe2ee]">{adminIp}</strong></span>
+                </div>
+              )}
+
+              {/* Sessions & Security Manager Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  fetchSessions();
+                  setShowSessionsModal(true);
+                }}
+                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="View Connected IPs & Manage Active Login Sessions"
+              >
+                <span>🛡️</span>
+                <span className="hidden sm:inline">Sessions</span>
+              </button>
+
               {/* Refresh Database Button */}
               <button
                 type="button"
@@ -1922,10 +2202,13 @@ export default function AdminPage() {
               {/* Logout Button */}
               <button
                 type="button"
+                id="admin-logout-btn"
                 onClick={handleLogout}
-                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-[#93000a]/20 hover:bg-[#93000a]/40 border border-[#ffb4ab]/30 text-[#ffb4ab] text-xs font-mono font-semibold transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#93000a]/20 hover:bg-[#93000a]/40 border border-[#ffb4ab]/30 text-[#ffb4ab] hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+                title="End your admin session and securely log out"
               >
-                Logout
+                <span>🚪</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -2002,6 +2285,60 @@ export default function AdminPage() {
 
       {/* ── Main Content Container ── */}
       <main className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+        {/* ── EMERGENCY OFFLINE LOCKDOWN BANNER ── */}
+        {maintenanceMode && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-red-950/95 via-red-900/70 to-red-950/95 border-2 border-red-500 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-xl shrink-0 mt-0.5 animate-pulse">
+                🚨
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider font-mono">
+                    WEBSITE IS TURNED OFF &bull; ATTACK DEFENSE LOCKDOWN ACTIVE
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-red-500 text-black text-[10px] font-black uppercase tracking-wider">
+                    Storefront Offline
+                  </span>
+                </div>
+                <p className="text-xs text-red-200/90 font-mono mt-1 leading-relaxed">
+                  The public customer storefront, cart, checkout, and all payment API routes are completely blocked. Attackers cannot place orders or purchase items.
+                  {maintenanceReason ? ` Reason: "${maintenanceReason}"` : ""}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleToggleMaintenance(false)}
+              disabled={maintenanceLoading}
+              className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black font-mono font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-400/25 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-2"
+            >
+              <span>⚡</span>
+              <span>Reactivate &amp; Turn Website ON</span>
+            </button>
+          </div>
+        )}
+
+        {/* Feedback notification toast banner */}
+        {maintenanceFeedback && (
+          <div
+            className={`p-3.5 rounded-xl text-xs font-mono border flex items-center justify-between gap-3 shadow-md animate-in fade-in ${
+              maintenanceFeedback.type === "success"
+                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                : "bg-red-500/15 border-red-500/30 text-red-300"
+            }`}
+          >
+            <span>{maintenanceFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setMaintenanceFeedback(null)}
+              className="text-xs opacity-70 hover:opacity-100 cursor-pointer p-1"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Metric Summary Cards (2x2 on mobile, 5 columns on tablet/desktop) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
           <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#8083ff]/40 transition-all">
@@ -3144,6 +3481,249 @@ export default function AdminPage() {
                   ↗️ Open Web Voucher
                 </a>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── EMERGENCY WEBSITE KILL-SWITCH CONFIRMATION MODAL ── */}
+      {showMaintenanceModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-lg bg-[#0f131c] rounded-2xl shadow-2xl border-2 border-red-500/80 text-[#dfe2ee] p-6 space-y-5 animate-in zoom-in-95">
+            <div className="flex items-start gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-2xl shrink-0">
+                🛑
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-white font-mono tracking-tight">
+                  Emergency Kill-Switch: Turn OFF Website
+                </h3>
+                <p className="text-xs text-[#908fa0] font-mono mt-0.5">
+                  Stop ongoing attacks, bot loops, and pause all customer purchases immediately.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 text-xs font-mono text-red-200 space-y-2 leading-relaxed">
+              <p>
+                <strong>What happens when you turn OFF the website:</strong>
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-red-200/90 text-[11px]">
+                <li>All public store pages immediately display the Store Maintenance screen.</li>
+                <li>Checkout, payment gateways (UPI &amp; Atlos Crypto), and order creation are frozen.</li>
+                <li>Attackers executing script loops will receive HTTP 503 Service Unavailable.</li>
+                <li><strong>This Admin Portal stays 100% accessible to you</strong> so you can inspect orders and turn the store back ON with 1 click.</li>
+              </ul>
+            </div>
+
+            <div className="space-y-1.5 font-mono text-xs">
+              <label className="text-[#908fa0] font-bold uppercase text-[10px] block">
+                Public Maintenance Notice / Reason (Optional):
+              </label>
+              <input
+                type="text"
+                value={maintenanceReasonInput}
+                onChange={(e) => setMaintenanceReasonInput(e.target.value)}
+                placeholder="e.g. Under scheduled security maintenance & infrastructure audit."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#181c24] border border-[#262a33] text-[#dfe2ee] text-xs font-mono placeholder-[#908fa0]/60 outline-none focus:border-red-500 transition-colors"
+              />
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-[#262a33]">
+              <button
+                type="button"
+                onClick={() => setShowMaintenanceModal(false)}
+                disabled={maintenanceLoading}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] font-mono text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleMaintenance(true, maintenanceReasonInput)}
+                disabled={maintenanceLoading}
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-mono font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/30 transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                {maintenanceLoading ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Turning OFF...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>🚨 Yes, Turn OFF Website Now</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── ACTIVE ADMIN SESSIONS & IP SECURITY MODAL ── */}
+      {showSessionsModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-2xl bg-[#0f131c] rounded-2xl shadow-2xl border border-[#262a33] text-[#dfe2ee] p-5 sm:p-6 space-y-4 animate-in zoom-in-95 max-h-[90vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#262a33]">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#8083ff]/15 border border-[#8083ff]/30 flex items-center justify-center text-xl shrink-0">
+                  🛡️
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-white font-mono tracking-tight flex items-center gap-2">
+                    <span>Admin Sessions &amp; IP Activity</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#8083ff]/20 text-[#8083ff] text-[11px] font-bold">
+                      {activeSessions.length} Active
+                    </span>
+                  </h3>
+                  <p className="text-xs text-[#908fa0] font-mono mt-0.5">
+                    Track connected admin IPs, detect unauthorized logins, and terminate remote sessions.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSessionsModal(false)}
+                className="w-8 h-8 rounded-lg bg-[#181c24] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] flex items-center justify-center font-mono text-sm cursor-pointer transition-colors"
+                title="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Current IP & Quick Kill Bar */}
+            <div className="p-3.5 rounded-xl bg-[#141822] border border-[#262a33] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-xs font-mono text-[#908fa0]">
+                  Your Connected IP:
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[#1f2430] border border-[#31353e] font-mono font-bold text-xs text-white">
+                  {adminIp || "Detecting…"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRevokeAllOtherSessions}
+                disabled={sessionsLoading || activeSessions.length <= 1}
+                className="px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 hover:text-white text-xs font-mono font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+                title="Immediately terminate all other admin sessions except this device"
+              >
+                <span>⚡</span>
+                <span>Revoke All Other Sessions</span>
+              </button>
+            </div>
+
+            {/* Feedback alert */}
+            {sessionsFeedback && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-mono flex items-center justify-between ${
+                  sessionsFeedback.type === "success"
+                    ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300"
+                    : "bg-red-950/40 border-red-500/40 text-red-300"
+                }`}
+              >
+                <span>{sessionsFeedback.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setSessionsFeedback(null)}
+                  className="text-xs font-bold hover:underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* Scrollable Sessions List */}
+            <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 min-h-[160px]">
+              {sessionsLoading && activeSessions.length === 0 ? (
+                <div className="p-8 text-center text-[#908fa0] font-mono text-xs flex flex-col items-center justify-center gap-2">
+                  <span className="w-5 h-5 border-2 border-[#8083ff] border-t-transparent rounded-full animate-spin" />
+                  <span>Loading active sessions from secure store…</span>
+                </div>
+              ) : activeSessions.length === 0 ? (
+                <div className="p-8 text-center text-[#908fa0] font-mono text-xs">
+                  No other active admin sessions found.
+                </div>
+              ) : (
+                activeSessions.map((s, idx) => (
+                  <div
+                    key={s.fullId || idx}
+                    className={`p-3.5 rounded-xl border transition-all ${
+                      s.isCurrent
+                        ? "bg-[#181f30]/60 border-[#8083ff]/40 shadow-xs shadow-[#8083ff]/5"
+                        : "bg-[#141822] border-[#262a33] hover:border-[#383d4a]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {s.isCurrent ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-bold flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                              THIS DEVICE (CURRENT)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold">
+                              REMOTE SESSION
+                            </span>
+                          )}
+                          <span className="font-mono text-xs text-[#dfe2ee] font-bold">
+                            IP: {s.ip}
+                          </span>
+                        </div>
+
+                        <p className="font-mono text-[11px] text-[#908fa0] truncate" title={s.userAgent}>
+                          🖥️ {s.userAgent}
+                        </p>
+
+                        <div className="flex items-center gap-3 text-[10px] font-mono text-[#908fa0]/80">
+                          <span>Logged in: {new Date(s.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                          <span>•</span>
+                          <span>Last active: {new Date(s.lastActiveAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 flex items-center">
+                        {!s.isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeSingleSession(s.fullId)}
+                            disabled={sessionsLoading}
+                            className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/25 border border-red-500/30 text-red-300 hover:text-white text-xs font-mono font-semibold transition-colors cursor-pointer"
+                            title="Disconnect this remote session"
+                          >
+                            Terminate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#262a33]">
+              <button
+                type="button"
+                onClick={fetchSessions}
+                disabled={sessionsLoading}
+                className="px-3 py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] font-mono text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+              >
+                <span className={sessionsLoading ? "animate-spin" : ""}>🔄</span>
+                <span>Refresh Sessions</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSessionsModal(false)}
+                className="px-5 py-2 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors"
+              >
+                Done
+              </button>
             </div>
           </div>
         </div>

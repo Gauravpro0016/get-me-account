@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCoupon } from "@/lib/coupons";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const rate = await checkRateLimit(req, { prefix: "coupon-validate", limit: 20, windowSeconds: 60 });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { valid: false, error: "Too many coupon attempts. Please slow down." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json().catch(() => ({}));
     const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";

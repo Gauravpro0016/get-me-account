@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { markEmailOpened, getAllOrders, getAdminProfilePic } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { escapeHtml, sanitizeText } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const orderId = searchParams.get("orderId");
+  const rawOrderId = searchParams.get("orderId");
+  const cleanOrderId = sanitizeText(rawOrderId, 80);
 
   let orderData = null;
-  if (orderId) {
+  if (cleanOrderId) {
     const userAgent = req.headers.get("user-agent") || undefined;
     const ip =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
       undefined;
 
     try {
-      orderData = await markEmailOpened(orderId, {
+      orderData = await markEmailOpened(cleanOrderId, {
         userAgent,
         ip,
         manual: true,
@@ -28,20 +30,33 @@ export async function GET(req: NextRequest) {
 
     if (!orderData) {
       const history = await getAllOrders();
-      orderData = history.find((o) => o.orderId === orderId) || null;
+      orderData = history.find((o) => o.orderId === cleanOrderId) || null;
     }
   }
 
-  const profilePic = (await getAdminProfilePic()) || "/admin-profile.jpg";
-  const primaryTitle = (orderData as any)?.productName || APP_CONFIG.productName || "Trinitymart Digital Asset";
-  const amountPaid = orderData?.amount || APP_CONFIG.price;
-  const utrRef = orderData?.utr || "CONFIRMED_UPI_TX";
+  const rawProfilePic = (await getAdminProfilePic()) || "/admin-profile.jpg";
+  const profilePic = rawProfilePic.startsWith("http://") || rawProfilePic.startsWith("https://") || rawProfilePic.startsWith("data:image/") || rawProfilePic.startsWith("/")
+    ? rawProfilePic
+    : "/admin-profile.jpg";
+
+  const safeOrderId = escapeHtml(cleanOrderId || "N/A");
+  const safeTitle = escapeHtml((orderData as any)?.productName || APP_CONFIG.productName || "Trinitymart Digital Asset");
+  const safeAmount = escapeHtml(String(orderData?.amount || APP_CONFIG.price));
+  const safeUtr = escapeHtml(orderData?.utr || "CONFIRMED_GATEWAY_TX");
+  const safeEmail = orderData?.email ? escapeHtml(orderData.email) : "";
+
+  const discordUrl = escapeHtml(
+    process.env.DISCORD_LINK ||
+      process.env.NEXT_PUBLIC_DISCORD_LINK ||
+      (APP_CONFIG.discordLink?.startsWith("http") ? APP_CONFIG.discordLink : "/discord")
+  );
 
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline';" />
   <title>Official Invoice &amp; Delivery Receipt &mdash; Trinitymart</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -58,135 +73,148 @@ export async function GET(req: NextRequest) {
     .card {
       background: rgba(18, 23, 38, 0.85);
       backdrop-filter: blur(24px);
-      border: 1px solid rgba(59, 130, 246, 0.25);
-      border-radius: 28px;
-      padding: 44px 36px;
-      max-width: 560px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
       width: 100%;
+      max-width: 480px;
+      padding: 36px 28px;
       text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-      position: relative;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(99, 102, 241, 0.15);
     }
     .avatar-wrapper {
-      width: 88px;
-      height: 88px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #06b6d4, #8b5cf6, #ec4899);
-      padding: 3px;
-      margin: 0 auto 20px auto;
-      box-shadow: 0 0 30px rgba(6, 182, 212, 0.45);
+      position: relative;
       display: inline-block;
+      margin-bottom: 20px;
     }
     .avatar-img {
-      width: 100%;
-      height: 100%;
+      width: 90px;
+      height: 90px;
       border-radius: 50%;
       object-fit: cover;
-      display: block;
+      border: 3px solid #6366f1;
+      box-shadow: 0 0 25px rgba(99, 102, 241, 0.5);
       background: #0f172a;
     }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(139, 92, 246, 0.2));
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #38bdf8;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #4ade80;
       font-size: 11px;
-      font-weight: 800;
-      padding: 5px 14px;
-      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
-      margin-bottom: 12px;
+      padding: 4px 12px;
+      border-radius: 100px;
+      margin-bottom: 16px;
     }
     h1 {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 800;
-      color: #ffffff;
       margin-bottom: 8px;
       letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     p.subtitle {
       font-size: 14px;
-      color: rgba(255, 255, 255, 0.7);
+      color: #94a3b8;
       line-height: 1.5;
       margin-bottom: 24px;
     }
     .info-box {
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(10, 15, 30, 0.95));
-      border: 1.5px solid rgba(56, 189, 248, 0.2);
-      border-radius: 18px;
-      padding: 20px 22px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 18px 20px;
       margin-bottom: 24px;
       text-align: left;
     }
     .info-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       padding-bottom: 12px;
       margin-bottom: 12px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
     .info-title {
-      font-size: 11px;
-      font-weight: 800;
-      color: #60a5fa;
+      font-size: 12px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 0.5px;
+      color: #818cf8;
     }
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      padding: 8px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    .info-row:last-child { border-bottom: none; }
-    .info-label { color: rgba(255, 255, 255, 0.55); font-weight: 500; }
-    .info-val { font-weight: 700; color: #ffffff; font-family: monospace; }
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
       color: #34d399;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.15);
+      padding: 2px 8px;
+      border-radius: 6px;
     }
     .status-dot {
       width: 6px;
       height: 6px;
       background: #34d399;
       border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .info-row:last-child {
+      margin-bottom: 0;
+    }
+    .info-label {
+      color: #64748b;
+      font-size: 12px;
+    }
+    .info-val {
+      color: #e2e8f0;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     .btn-gradient {
       display: block;
       width: 100%;
-      background: linear-gradient(135deg, #06b6d4 0%, #2563eb 50%, #7c3aed 100%);
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
       color: #ffffff;
       text-decoration: none;
       font-size: 14px;
-      font-weight: 800;
-      padding: 14px 20px;
+      font-weight: 700;
+      padding: 14px 24px;
       border-radius: 12px;
-      box-shadow: 0 8px 25px rgba(6, 182, 212, 0.35);
-      transition: all 0.2s ease;
-      margin-bottom: 12px;
       border: none;
+      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+      transition: all 0.2s ease;
       cursor: pointer;
+      margin-bottom: 12px;
+    }
+    .btn-gradient:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
     }
     .btn-secondary {
-      display: inline-block;
+      display: block;
       width: 100%;
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
       text-decoration: none;
       font-size: 13px;
       font-weight: 600;
@@ -217,7 +245,7 @@ export async function GET(req: NextRequest) {
 <body>
   <div class="card">
     <div class="avatar-wrapper">
-      <img src="${profilePic}" class="avatar-img" alt="Trinitymart Admin" onerror="this.src='/admin-profile.jpg'" />
+      <img src="${escapeHtml(profilePic)}" class="avatar-img" alt="Trinitymart Admin" />
     </div>
 
     <div>
@@ -237,29 +265,28 @@ export async function GET(req: NextRequest) {
 
       <div class="info-row">
         <span class="info-label">Invoice / Order ID</span>
-        <span class="info-val" style="color: #38bdf8;">${orderId || "N/A"}</span>
+        <span class="info-val" style="color: #38bdf8;">${safeOrderId}</span>
       </div>
 
       <div class="info-row">
         <span class="info-label">Product Name</span>
-        <span class="info-val" style="font-family: inherit;">${primaryTitle}</span>
+        <span class="info-val" style="font-family: inherit;">${safeTitle}</span>
       </div>
 
-      ${orderData?.email ? `
+      ${safeEmail ? `
       <div class="info-row">
         <span class="info-label">Customer Email</span>
-        <span class="info-val" style="font-family: inherit;">${orderData.email}</span>
+        <span class="info-val" style="font-family: inherit;">${safeEmail}</span>
       </div>` : ""}
 
-      ${utrRef ? `
       <div class="info-row">
         <span class="info-label">Transaction Reference</span>
-        <span class="info-val">${utrRef}</span>
-      </div>` : ""}
+        <span class="info-val">${safeUtr}</span>
+      </div>
 
       <div class="info-row">
         <span class="info-label">Amount Paid</span>
-        <span class="info-val" style="color: #34d399; font-size: 15px;">₹${amountPaid}</span>
+        <span class="info-val" style="color: #34d399; font-size: 15px;">₹${safeAmount}</span>
       </div>
 
       <div class="info-row">
@@ -269,7 +296,7 @@ export async function GET(req: NextRequest) {
 
       <div class="info-row">
         <span class="info-label">Verification Time</span>
-        <span class="info-val" style="font-size: 11px;">${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</span>
+        <span class="info-val" style="font-size: 11px;">Verified Order Record</span>
       </div>
     </div>
 
@@ -277,7 +304,7 @@ export async function GET(req: NextRequest) {
       🖨️ Print / Save Official Invoice
     </button>
 
-    <a href="${process.env.DISCORD_LINK || process.env.NEXT_PUBLIC_DISCORD_LINK || (APP_CONFIG.discordLink?.startsWith('http') ? APP_CONFIG.discordLink : '/discord')}" target="_blank" class="btn-secondary">
+    <a href="${discordUrl}" target="_blank" class="btn-secondary">
       💬 Join 24/7 Discord Support
     </a>
 
@@ -297,6 +324,9 @@ export async function GET(req: NextRequest) {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store, no-cache, must-revalidate",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "default-src 'self'; img-src 'self' data: https:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline';",
     },
   });
 }

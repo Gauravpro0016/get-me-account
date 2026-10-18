@@ -3,18 +3,11 @@ import { getAdminProfilePic, setAdminProfilePic } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
-function checkAdmin(req: NextRequest): boolean {
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminPassword) return false;
-  const authHeader = req.headers.get("authorization");
-  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
-  const provided = req.headers.get("x-admin-password") || bearer;
-  return provided === adminPassword;
-}
-
+import { verifyAdminAuth } from "@/lib/admin-auth";
 
 export async function GET(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -34,7 +27,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

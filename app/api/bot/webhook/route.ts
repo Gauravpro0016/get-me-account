@@ -14,6 +14,8 @@ const redis = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 });
 
+import { isSuspiciousPayload } from "@/lib/sanitize";
+
 export async function GET() {
   return NextResponse.json({
     status: "active",
@@ -38,11 +40,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    if (isSuspiciousPayload(text)) {
+      console.warn(`[TELEGRAM BOT] Malicious injection payload blocked from chatId ${chatId}`);
+      return NextResponse.json({ ok: true });
+    }
+
     const config = await getTelegramConfig();
     const authorizedChatId = String(config.chatId || "").trim();
 
-    // Security check: Ignore commands from unauthorized users
-    if (authorizedChatId && chatId !== authorizedChatId) {
+    // Security check: Ignore commands from unauthorized users (or if no authorizedChatId configured)
+    if (!authorizedChatId || chatId !== authorizedChatId) {
       console.warn(`[TELEGRAM BOT] Unauthorized message from chatId ${chatId}: ${text}`);
       return NextResponse.json({ ok: true });
     }

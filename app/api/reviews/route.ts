@@ -105,15 +105,42 @@ export async function GET(req: NextRequest) {
   }
 }
 
+import { isSuspiciousPayload, sanitizeText, stripHtmlTags } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
+
 export async function POST(req: NextRequest) {
   try {
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "post-review",
+      limit: 5,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many review submissions. Please wait a moment." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const userName = typeof body.userName === "string" ? body.userName.trim() : "";
-    const comment = typeof body.comment === "string" ? body.comment.trim() : "";
+
+    if (
+      isSuspiciousPayload(body.userName) ||
+      isSuspiciousPayload(body.comment) ||
+      isSuspiciousPayload(body.productName)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid content. HTML tags and script injections are prohibited." },
+        { status: 400 }
+      );
+    }
+
+    const userName = typeof body.userName === "string" ? sanitizeText(stripHtmlTags(body.userName), 40) : "";
+    const comment = typeof body.comment === "string" ? sanitizeText(stripHtmlTags(body.comment), 300) : "";
     const rawRating = Number(body.rating);
     const rating = Math.max(1, Math.min(5, Number.isInteger(rawRating) && rawRating > 0 ? rawRating : 5));
-    const productName = typeof body.productName === "string" ? body.productName.trim() : undefined;
-    const productId = typeof body.productId === "string" ? body.productId.trim() : undefined;
+    const productName = typeof body.productName === "string" ? sanitizeText(stripHtmlTags(body.productName), 80) : undefined;
+    const productId = typeof body.productId === "string" ? sanitizeText(stripHtmlTags(body.productId), 50) : undefined;
 
     if (!userName || !comment) {
       return NextResponse.json(

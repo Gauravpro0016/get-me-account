@@ -9,6 +9,8 @@ import {
   checkAtlosOrderStatus,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 
 export const maxDuration = 45;
 
@@ -17,17 +19,38 @@ export const maxDuration = 45;
  */
 async function handleOrderConfirmation(orderId: string, emailParam?: string, methodParam?: string) {
   try {
-    let email = emailParam ? emailParam.trim().toLowerCase() : "";
-
-    const orderData = await getOrder(orderId);
-    if (!email && orderData?.email) {
-      email = orderData.email.trim().toLowerCase();
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is currently offline for maintenance. Please check back shortly." },
+        { status: 503 }
+      );
     }
 
+    if (isSuspiciousPayload(orderId) || isSuspiciousPayload(emailParam)) {
+      return NextResponse.json(
+        { error: "Invalid parameters. HTML and script characters are forbidden." },
+        { status: 400 }
+      );
+    }
+
+    const cleanOrderId = sanitizeText(orderId, 80);
+    const providedEmail = emailParam ? sanitizeText(emailParam.trim().toLowerCase(), 120) : "";
+    const orderData = await getOrder(cleanOrderId);
+    const orderEmail = orderData?.email ? orderData.email.trim().toLowerCase() : "";
+
     // 1. Check if already fulfilled (e.g. processed via Webhook earlier)
-    const alreadySent = await isAlreadySent(orderId);
+    const alreadySent = await isAlreadySent(cleanOrderId);
     if (alreadySent) {
-      const credentialsList = await getFulfilledCredentials(orderId);
+      // Security check: If order has an email on file, strictly verify providedEmail matches
+      if (orderEmail && (!providedEmail || orderEmail !== providedEmail)) {
+        return NextResponse.json({
+          status: "confirmed",
+          already_sent: true,
+          message: "Order is confirmed and credentials have been dispatched to the registered customer email.",
+        });
+      }
+
+      const credentialsList = await getFulfilledCredentials(cleanOrderId);
       if (credentialsList && credentialsList.length > 0) {
         const credential = credentialsList[0] || null;
         return NextResponse.json({
@@ -39,14 +62,16 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
       }
     }
 
+    let email = orderEmail || providedEmail;
+
     const isCrypto =
       methodParam === "crypto" ||
-      orderId.startsWith("ORD-CR-") ||
-      orderId.startsWith("crypto_");
+      cleanOrderId.startsWith("ORD-CR-") ||
+      cleanOrderId.startsWith("crypto_");
 
     // 2. Crypto Order Check with Atlos Gateway
     if (isCrypto) {
-      const atlosStatus = await checkAtlosOrderStatus(orderId);
+      const atlosStatus = await checkAtlosOrderStatus(cleanOrderId);
 
       if (atlosStatus.status === "success") {
         if (!email) {
@@ -60,7 +85,7 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
         const convertedInr = atlosStatus.amount ? Number((atlosStatus.amount / inrRate).toFixed(0)) : APP_CONFIG.price;
 
         const result = await fulfillOrder({
-          orderId,
+          orderId: cleanOrderId,
           email,
           utr: atlosStatus.txid ? `CRYPTO:${atlosStatus.txid}` : undefined,
           amount: orderData?.amount || convertedInr,
@@ -96,7 +121,7 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
     }
 
     // 3. UPI Order Check with FamGateway
-    const fgStatus = await checkFamGatewayOrderStatus(orderId);
+    const fgStatus = await checkFamGatewayOrderStatus(cleanOrderId);
 
     if (fgStatus.status === "success") {
       if (!email) {
@@ -108,7 +133,7 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
 
       // Fulfill order, claim credentials, send email
       const result = await fulfillOrder({
-        orderId,
+        orderId: cleanOrderId,
         email,
         utr: fgStatus.utr,
         senderName: fgStatus.senderName,

@@ -15,20 +15,57 @@ import {
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
+
 export const maxDuration = 45;
 
 export async function POST(req: NextRequest) {
   try {
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is currently offline for maintenance. Please check back shortly." },
+        { status: 503 }
+      );
+    }
+
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "payment-record",
+      limit: 15,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a minute before retrying." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
+
+    if (
+      isSuspiciousPayload(body.orderId) ||
+      isSuspiciousPayload(body.email) ||
+      isSuspiciousPayload(body.utr) ||
+      isSuspiciousPayload(body.senderName) ||
+      isSuspiciousPayload(body.productName)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid parameters. Script and HTML characters are forbidden." },
+        { status: 400 }
+      );
+    }
+
     const action = body.action || "create";
-    const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
-    let email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const orderId = typeof body.orderId === "string" ? sanitizeText(body.orderId.trim(), 80) : "";
+    let email = typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
     const amount = Number(body.amount) || APP_CONFIG.price;
     const quantity = Math.max(1, Number(body.quantity) || 1);
-    const utr = typeof body.utr === "string" ? body.utr.trim() : undefined;
-    const senderName = typeof body.senderName === "string" ? body.senderName.trim() : undefined;
-    const productName = typeof body.productName === "string" ? body.productName.trim() : undefined;
-    const productId = typeof body.productId === "string" ? body.productId.trim() : undefined;
+    const utr = typeof body.utr === "string" ? sanitizeText(body.utr.trim(), 50) : undefined;
+    const senderName = typeof body.senderName === "string" ? sanitizeText(body.senderName.trim(), 80) : undefined;
+    const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
+    const productId = typeof body.productId === "string" ? sanitizeText(body.productId.trim(), 80) : undefined;
     const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
 
     if (!orderId) {
@@ -217,6 +254,8 @@ export async function POST(req: NextRequest) {
   }
 }
 
+import { verifyAdminAuth } from "@/lib/admin-auth";
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -224,6 +263,10 @@ export async function GET(req: NextRequest) {
 
     if (!orderId) {
       return NextResponse.json({ error: "orderId is required" }, { status: 400 });
+    }
+
+    if (isSuspiciousPayload(orderId)) {
+      return NextResponse.json({ error: "Invalid orderId" }, { status: 400 });
     }
 
     const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
@@ -243,6 +286,27 @@ export async function GET(req: NextRequest) {
         });
       }
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    // Security: Only full admin gets raw delivered credentials.
+    // Public callers get status without plaintext credentials.
+    const auth = await verifyAdminAuth(req);
+    if (!auth.authenticated) {
+      const sanitizedOrder = {
+        orderId: order.orderId,
+        email: order.email,
+        amount: order.amount,
+        quantity: order.quantity,
+        productId: order.productId,
+        productName: order.productName,
+        cartItems: order.cartItems,
+        status: order.status,
+        createdAt: order.createdAt,
+        confirmedAt: order.confirmedAt,
+        paymentMethod: order.paymentMethod,
+        emailStatus: order.emailStatus,
+      };
+      return NextResponse.json({ success: true, order: sanitizedOrder });
     }
 
     return NextResponse.json({ success: true, order });

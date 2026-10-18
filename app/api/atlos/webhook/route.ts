@@ -34,36 +34,42 @@ export async function POST(req: NextRequest) {
     console.log("POST /api/atlos/webhook received from Atlos. Signature present:", !!signature);
 
     // Cryptographic HMAC-SHA256 signature verification
-    if (atlosSecret) {
-      if (!signature) {
+    if (!atlosSecret) {
+      console.error("[ATLOS WEBHOOK] ATLOS_API_SECRET is not configured in environment. Rejecting webhook.");
+      return NextResponse.json(
+        { error: "Webhook verification secret not configured on server" },
+        { status: 500 }
+      );
+    }
+
+    if (!signature) {
+      return NextResponse.json(
+        { error: "Missing cryptographic webhook signature" },
+        { status: 401 }
+      );
+    }
+
+    try {
+      const expected = crypto.createHmac("sha256", atlosSecret).update(rawBody).digest("hex");
+      const sigBuf = Buffer.from(signature, "hex");
+      const expBuf = Buffer.from(expected, "hex");
+
+      const isMatch =
+        sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+      if (!isMatch) {
+        console.warn("Invalid webhook signature from Atlos");
         return NextResponse.json(
-          { error: "Missing cryptographic webhook signature" },
+          { error: "Invalid cryptographic signature" },
           { status: 401 }
         );
       }
-
-      try {
-        const expected = crypto.createHmac("sha256", atlosSecret).update(rawBody).digest("hex");
-        const sigBuf = Buffer.from(signature, "hex");
-        const expBuf = Buffer.from(expected, "hex");
-
-        const isMatch =
-          sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
-
-        if (!isMatch) {
-          console.warn("Invalid webhook signature from Atlos");
-          return NextResponse.json(
-            { error: "Invalid cryptographic signature" },
-            { status: 401 }
-          );
-        }
-      } catch (sigErr) {
-        console.warn("Signature verification failed:", sigErr);
-        return NextResponse.json(
-          { error: "Cryptographic signature verification error" },
-          { status: 401 }
-        );
-      }
+    } catch (sigErr) {
+      console.warn("Signature verification failed:", sigErr);
+      return NextResponse.json(
+        { error: "Cryptographic signature verification error" },
+        { status: 401 }
+      );
     }
 
     let payload: Record<string, any> = {};

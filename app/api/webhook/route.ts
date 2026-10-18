@@ -7,6 +7,8 @@ import {
   checkAtlosOrderStatus,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isSuspiciousPayload } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -30,7 +32,21 @@ export async function GET() {
  */
 export async function POST(req: NextRequest) {
   try {
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "webhook-listener",
+      limit: 60,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    }
+
     const rawBody = await req.text();
+
+    if (isSuspiciousPayload(rawBody)) {
+      return NextResponse.json({ error: "Invalid payload format" }, { status: 400 });
+    }
+
     const signature =
       req.headers.get("x-famgateway-signature") ||
       req.headers.get("x-signature") ||
@@ -66,6 +82,10 @@ export async function POST(req: NextRequest) {
       payload.data?.orderId ||
       payload.data?.OrderId
     )?.toString().trim();
+
+    if (orderId && isSuspiciousPayload(orderId)) {
+      return NextResponse.json({ error: "Invalid orderId format" }, { status: 400 });
+    }
 
     console.log(`[WEBHOOK] Received payment notification. orderId: ${orderId}, signature: ${!!signature}`);
 

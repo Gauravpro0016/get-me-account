@@ -8,6 +8,8 @@ import {
   startBackgroundOrderWatcher,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 
 export const maxDuration = 45;
 
@@ -21,6 +23,12 @@ export const maxDuration = 45;
  */
 export async function POST(req: NextRequest) {
   try {
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is offline for maintenance." },
+        { status: 503 }
+      );
+    }
     const rawBody = await req.text();
     let payload: Record<string, any> = {};
 
@@ -62,9 +70,9 @@ export async function POST(req: NextRequest) {
 
     console.log(`[WINDOW-CUT] User closed/cut window for order: ${orderId} (${email || "no-email-in-body"})`);
 
-    // Retrieve order details if email was not supplied in beacon body
+    // Retrieve order details and strictly prioritize authoritative checkout email
     const orderData = await getOrder(orderId);
-    if (!email && orderData?.email) {
+    if (orderData?.email) {
       email = orderData.email.trim().toLowerCase();
     }
 

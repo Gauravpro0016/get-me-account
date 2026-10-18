@@ -18,23 +18,17 @@ const PRODUCT_OVERRIDES_KEY = "trinitymart_product_overrides";
 const REVIEWS_REDIS_KEY = "trinitymart_reviews";
 export const INVENTORY_KEY = (id: string) => `trinitymart_inventory_${id}`;
 
+import { verifyAdminAuth } from "@/lib/admin-auth";
+
 // Verify admin authorization
-function checkAdminAuth(req: NextRequest): boolean {
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
-  if (!adminPassword) return false;
-  const authHeader = req.headers.get("authorization");
-  const bearer = authHeader?.replace(/^Bearer\s+/i, "");
-  const provided = (
-    req.headers.get("x-admin-password") ||
-    bearer ||
-    ""
-  ).trim().replace(/^["']|["']$/g, "");
-  return provided === adminPassword;
+async function checkAdminAuth(req: NextRequest): Promise<boolean> {
+  const auth = await verifyAdminAuth(req);
+  return auth.authenticated;
 }
 
 // GET: Returns all active products and removed products with live database stock, overrides, and reviews
 export async function GET(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -215,7 +209,7 @@ export async function GET(req: NextRequest) {
 
 // POST: Add a new custom product with custom options (id, pass, key, pin, etc.)
 export async function POST(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -389,7 +383,7 @@ export async function POST(req: NextRequest) {
 
 // DELETE: Remove ANY product (custom or default) from store
 export async function DELETE(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -444,7 +438,7 @@ export async function DELETE(req: NextRequest) {
 
 // PUT: Add inventory/credentials, update price/stock, OR RESTORE a removed product
 export async function PUT(req: NextRequest) {
-  if (!checkAdminAuth(req)) {
+  if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

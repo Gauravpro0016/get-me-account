@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Redis } from "@upstash/redis";
 import { APP_CONFIG } from "@/lib/config";
 import { getBlacklist } from "@/lib/fulfillment";
+import { isSuspiciousPayload } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,11 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get("productId") || searchParams.get("id");
+
+    if (productId && isSuspiciousPayload(productId)) {
+      return NextResponse.json({ inStock: false, count: 0 }, { status: 400 });
+    }
+
     const blacklist = await getBlacklist();
 
     if (productId) {

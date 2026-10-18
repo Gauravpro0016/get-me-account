@@ -12,19 +12,56 @@ import {
   StoredOrder,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { isStorefrontOffline } from "@/lib/maintenance";
+import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 45;
 
 export async function POST(req: NextRequest) {
   try {
+    // 0. Maintenance Mode Check
+    if (await isStorefrontOffline()) {
+      return NextResponse.json(
+        { error: "Storefront is currently offline for maintenance. Please check back shortly." },
+        { status: 503 }
+      );
+    }
+
+    // Rate Limiting: Max 10 attempts per minute per IP
+    const rateCheck = await checkRateLimit(req, {
+      prefix: "verify-tx",
+      limit: 10,
+      windowSeconds: 60,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification requests. Please wait a minute before retrying." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
+
+    // Security check: Reject malicious XSS payloads
+    if (
+      isSuspiciousPayload(body.email) ||
+      isSuspiciousPayload(body.txHash) ||
+      isSuspiciousPayload(body.orderId)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid parameters. HTML and script characters are prohibited." },
+        { status: 400 }
+      );
+    }
+
     const email =
-      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
     const queryId =
       typeof body.txHash === "string"
-        ? body.txHash.trim()
+        ? sanitizeText(body.txHash.trim(), 120)
         : typeof body.orderId === "string"
-        ? body.orderId.trim()
+        ? sanitizeText(body.orderId.trim(), 80)
         : "";
 
     console.log("POST /api/verify-tx received:", { email, queryId });
@@ -38,6 +75,15 @@ export async function POST(req: NextRequest) {
 
     // 1. Check if queryId matches directly as fulfilled orderId
     if (await isAlreadySent(queryId)) {
+      const orderData = await getOrder(queryId);
+      // Ensure email matches to prevent unauthorized credential snooping
+      if (orderData?.email && email && orderData.email.toLowerCase() !== email.toLowerCase()) {
+        return NextResponse.json(
+          { error: "Email does not match this Order ID." },
+          { status: 403 }
+        );
+      }
+
       const creds = await getFulfilledCredentials(queryId);
       return NextResponse.json({
         status: "confirmed",
@@ -54,6 +100,13 @@ export async function POST(req: NextRequest) {
     );
 
     if (matchedByUtr && matchedByUtr.status === "confirmed") {
+      if (matchedByUtr.email && email && matchedByUtr.email.toLowerCase() !== email.toLowerCase()) {
+        return NextResponse.json(
+          { error: "Email does not match this Order ID / Transaction Reference." },
+          { status: 403 }
+        );
+      }
+
       const creds = matchedByUtr.deliveredCredentials || (matchedByUtr.deliveredCredential ? [matchedByUtr.deliveredCredential] : []);
       if (creds.length > 0) {
         return NextResponse.json({
@@ -96,7 +149,16 @@ export async function POST(req: NextRequest) {
             });
             if (atlosRes.ok) {
               const atlosData = await atlosRes.json();
-              if (atlosData && (atlosData.IsFound || atlosData.Transaction || atlosData.Txid)) {
+              const tx = atlosData?.Transaction || atlosData;
+              const txOrderId = tx?.OrderId || tx?.orderId;
+              const txStatus = tx?.Status !== undefined ? tx.Status : tx?.status;
+              const isCompleted =
+                txStatus === 100 ||
+                String(txStatus) === "100" ||
+                txStatus === "COMPLETED" ||
+                txStatus === "success";
+
+              if (isCompleted && txOrderId && txOrderId === targetOrderId) {
                 isCryptoPaid = true;
                 cryptoTxid = cleanHash;
               }
@@ -183,4 +245,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
-

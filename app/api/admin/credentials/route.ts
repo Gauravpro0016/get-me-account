@@ -34,22 +34,12 @@ async function writePool(pool: Credential[]): Promise<void> {
   await redis.set(POOL_KEY, pool);
 }
 
-function checkAdmin(req: NextRequest): boolean {
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
-  if (!adminPassword) return false;
-  const authHeader = req.headers.get("authorization");
-  const bearer = authHeader?.replace(/^Bearer\s+/i, "");
-  const provided = (
-    req.headers.get("x-admin-password") ||
-    bearer ||
-    ""
-  ).trim().replace(/^["']|["']$/g, "");
-  return provided === adminPassword;
-}
+import { verifyAdminAuth } from "@/lib/admin-auth";
 
 // GET — list all credentials
 export async function GET(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const pool = await readPool();
@@ -58,7 +48,8 @@ export async function GET(req: NextRequest) {
 
 // POST — add a credential (single or bulk batch)
 export async function POST(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -290,7 +281,8 @@ import { markCredentialDeleted } from "@/lib/fulfillment";
 
 // DELETE — remove a credential by id
 export async function DELETE(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -15,6 +15,7 @@ import {
   sendTelegramLowStockAlert,
   sendTelegramEmailFailureAlert,
 } from "@/lib/telegram";
+import { escapeHtml } from "@/lib/sanitize";
 
 export type Credential = {
   id: string;
@@ -3167,7 +3168,7 @@ export async function calculateAuthoritativeAmount(params: {
       const qty = Math.max(1, Math.min(100, Number(item?.quantity) || 1));
       const authoritativeUnitPrice = prodId && priceMap.has(prodId)
         ? priceMap.get(prodId)!
-        : Number(item?.price) || Number(item?.product?.price) || APP_CONFIG.price;
+        : APP_CONFIG.price;
       subtotal += authoritativeUnitPrice * qty;
     }
   } else if (params.productId && params.productId !== "cart" && priceMap.has(params.productId)) {

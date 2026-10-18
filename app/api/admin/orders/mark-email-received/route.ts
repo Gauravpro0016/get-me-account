@@ -1,21 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { manuallySetEmailStatus } from "@/lib/fulfillment";
-
-function checkAdmin(req: NextRequest): boolean {
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
-  if (!adminPassword) return false;
-  const authHeader = req.headers.get("authorization");
-  const bearer = authHeader?.replace(/^Bearer\s+/i, "");
-  const provided = (
-    req.headers.get("x-admin-password") ||
-    bearer ||
-    ""
-  ).trim().replace(/^["']|["']$/g, "");
-  return provided === adminPassword;
-}
+import { verifyAdminAuth } from "@/lib/admin-auth";
 
 export async function POST(req: NextRequest) {
-  if (!checkAdmin(req)) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
