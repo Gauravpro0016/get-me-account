@@ -143,9 +143,32 @@ function extractTxAmount(tx: any): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+async function fetchAtlosJson(url: string, apiSecret: string, body: Record<string, any>) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ApiSecret: apiSecret },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(4500),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    return { ok: false as const, status: res.status, data: null };
+  }
+  try {
+    return { ok: true as const, status: res.status, data: text ? JSON.parse(text) : null };
+  } catch {
+    return { ok: false as const, status: res.status, data: null };
+  }
+}
+
 /**
- * Queries Atlos REST endpoints (`Transaction/FindByHash` and `Transaction/List`)
- * to authoritatively verify a crypto order or transaction hash.
+ * Authoritatively verifies a crypto order/transaction with Atlos REST endpoints
+ * (`https://atlos.io/api/...` with `https://api.atlos.io/gateway/rest/...` mirror).
+ *
+ * SECURITY RULE:
+ * - When `orderId` is provided, the Atlos transaction MUST carry an `OrderId` that strictly equals `orderId`.
+ * - When `txHash` is provided, `BlockchainHash` MUST match `txHash` on that Atlos transaction.
  */
 export async function verifyWithAtlosGateway(params: {
   orderId?: string;
@@ -157,245 +180,106 @@ export async function verifyWithAtlosGateway(params: {
   if (!creds.apiSecret) {
     return {
       state: "unavailable",
-      reason: "ATLOS_API_SECRET is not configured on the server yet.",
+      reason: "ATLOS_API_SECRET is not configured. Save it in Admin Settings -> Atlos Crypto Verification API or environment variables.",
     };
   }
 
-  let gatewayErrored = false;
+  const cleanOrderLower = orderId ? orderId.trim().toLowerCase() : "";
+  const cleanHash = txHash ? txHash.replace(/^CRYPTO:/i, "").trim() : "";
+  const cleanHashLower = cleanHash.toLowerCase();
 
-  // 1. Check by Hash first if txHash is provided
-  if (txHash) {
-    const cleanHash = txHash.replace(/^CRYPTO:/i, "").trim();
-    for (const payload of [
-      { MerchantId: creds.merchantId, BlockchainHash: cleanHash },
-      { MerchantId: creds.merchantId, TransactionHash: cleanHash },
-    ]) {
-      try {
-        const res = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ApiSecret: creds.apiSecret },
-          body: JSON.stringify(payload),
-          cache: "no-store",
-          signal: AbortSignal.timeout(5500),
-        });
+  // Run FindByHash (if txHash supplied) and Transaction/List in parallel for speed & accuracy
+  const requests: Promise<any>[] = [
+    fetchAtlosJson("https://atlos.io/api/Transaction/List", creds.apiSecret, {
+      MerchantId: creds.merchantId,
+      Take: 100,
+    }),
+    fetchAtlosJson("https://api.atlos.io/gateway/rest/Transaction/List", creds.apiSecret, {
+      MerchantId: creds.merchantId,
+      Take: 100,
+    }),
+  ];
 
-        if (res.status >= 500) {
-          gatewayErrored = true;
-          continue;
-        }
-
-        if (res.ok) {
-          const data = await res.json().catch(() => null);
-          const tx = data?.Transaction || data;
-          const isFound = Boolean(data?.IsFound ?? data?.isFound ?? data?.Transaction ?? extractTxOrderId(tx));
-          const txOrder = extractTxOrderId(tx);
-          const txStatus = tx?.Status ?? tx?.status;
-
-          if (isFound && (!orderId || !txOrder || txOrder.toLowerCase() === orderId.toLowerCase())) {
-            if (isTxCompletedStatus(txStatus)) {
-              return {
-                state: "confirmed",
-                txid: extractTxHash(tx) || cleanHash,
-                amount: extractTxAmount(tx),
-                orderId: txOrder || orderId,
-                rawStatus: txStatus,
-              };
-            }
-            if (isTxMempoolStatus(txStatus)) {
-              return {
-                state: "mempool",
-                txid: extractTxHash(tx) || cleanHash,
-                orderId: txOrder || orderId,
-                rawStatus: txStatus,
-              };
-            }
-          }
-        }
-      } catch {
-        gatewayErrored = true;
-      }
-    }
-  }
-
-  // 2. Check Transaction/List for OrderId or Hash fallback
-  for (const payload of orderId
-    ? [{ MerchantId: creds.merchantId, OrderId: orderId }, { MerchantId: creds.merchantId }]
-    : [{ MerchantId: creds.merchantId }]) {
-    try {
-      const res = await fetch("https://api.atlos.io/gateway/rest/Transaction/List", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ApiSecret: creds.apiSecret },
-        body: JSON.stringify(payload),
-        cache: "no-store",
-        signal: AbortSignal.timeout(5500),
-      });
-
-      if (res.status >= 500) {
-        gatewayErrored = true;
-        continue;
-      }
-
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        const transactions: any[] = Array.isArray(data)
-          ? data
-          : data?.Transactions || data?.transactions || data?.items || [];
-
-        const cleanHashLower = txHash ? txHash.replace(/^CRYPTO:/i, "").trim().toLowerCase() : "";
-        const cleanOrderLower = orderId ? orderId.trim().toLowerCase() : "";
-
-        const match = transactions.find((t: any) => {
-          const tOrder = (extractTxOrderId(t) || "").toLowerCase();
-          const tHash = (extractTxHash(t) || "").toLowerCase();
-          if (cleanOrderLower && tOrder === cleanOrderLower) return true;
-          if (cleanHashLower && tHash === cleanHashLower) {
-            return !cleanOrderLower || !tOrder || tOrder === cleanOrderLower;
-          }
-          return false;
-        });
-
-        if (match) {
-          const txStatus = match.Status ?? match.status;
-          if (isTxCompletedStatus(txStatus)) {
-            return {
-              state: "confirmed",
-              txid: extractTxHash(match) || txHash,
-              amount: extractTxAmount(match),
-              orderId: extractTxOrderId(match) || orderId,
-              rawStatus: txStatus,
-            };
-          }
-          if (isTxMempoolStatus(txStatus)) {
-            return {
-              state: "mempool",
-              txid: extractTxHash(match) || txHash,
-              orderId: extractTxOrderId(match) || orderId,
-              rawStatus: txStatus,
-            };
-          }
-        }
-
-        // Successfully queried gateway and did not find completed tx
-        return { state: "not_found" };
-      }
-    } catch {
-      gatewayErrored = true;
-    }
-  }
-
-  return {
-    state: gatewayErrored ? "unavailable" : "not_found",
-    reason: gatewayErrored ? "Atlos gateway API returned an upstream error." : undefined,
-  };
-}
-
-/**
- * Lightweight read-only public blockchain explorer probe so when Atlos REST API
- * experiences transient 5xx outages or missing secrets, valid broadcasted transactions
- * can still be detected and queued cleanly instead of failing with a maintenance wall.
- */
-export async function probePublicBlockchainTx(txHash: string): Promise<{
-  found: boolean;
-  confirmed: boolean;
-  network?: string;
-}> {
-  const clean = txHash.replace(/^CRYPTO:/i, "").trim();
-
-  // EVM (0x + 64 hex): check popular public JSON-RPCs in parallel
-  if (/^0x[a-fA-F0-9]{64}$/.test(clean)) {
-    const rpcs: Array<{ network: string; url: string }> = [
-      { network: "BSC", url: "https://bsc-dataseed.binance.org" },
-      { network: "Polygon", url: "https://polygon-rpc.com" },
-      { network: "Base", url: "https://mainnet.base.org" },
-      { network: "Arbitrum", url: "https://arb1.arbitrum.io/rpc" },
-      { network: "Ethereum", url: "https://cloudflare-eth.com" },
-    ];
-
-    const checks = await Promise.allSettled(
-      rpcs.map(async (rpc) => {
-        const res = await fetch(rpc.url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "eth_getTransactionReceipt",
-            params: [clean],
-          }),
-          signal: AbortSignal.timeout(3000),
-        });
-        if (!res.ok) return null;
-        const json = await res.json();
-        if (json?.result) {
-          return {
-            found: true,
-            confirmed: json.result.status === "0x1",
-            network: rpc.network,
-          };
-        }
-        return null;
+  if (cleanHash) {
+    requests.push(
+      fetchAtlosJson("https://atlos.io/api/Transaction/FindByHash", creds.apiSecret, {
+        MerchantId: creds.merchantId,
+        BlockchainHash: cleanHash,
       })
     );
-
-    for (const c of checks) {
-      if (c.status === "fulfilled" && c.value?.found) {
-        return c.value;
-      }
-    }
-    return { found: false, confirmed: false };
   }
 
-  // 64-hex: Bitcoin (Blockstream) or Tron (TronGrid)
-  if (/^[a-fA-F0-9]{64}$/.test(clean)) {
-    const [btc, trx] = await Promise.allSettled([
-      fetch(`https://blockstream.info/api/tx/${clean}/status`, {
-        signal: AbortSignal.timeout(3000),
-      }).then((r) => (r.ok ? r.json() : null)),
-      fetch(`https://api.trongrid.io/wallet/gettransactionbyid?value=${clean}`, {
-        signal: AbortSignal.timeout(3000),
-      }).then((r) => (r.ok ? r.json() : null)),
-    ]);
+  const settled = await Promise.allSettled(requests);
+  let anySuccessHttp = false;
 
-    if (btc.status === "fulfilled" && btc.value && typeof btc.value.confirmed === "boolean") {
-      return { found: true, confirmed: btc.value.confirmed, network: "Bitcoin" };
+  const candidates: any[] = [];
+
+  for (const r of settled) {
+    if (r.status !== "fulfilled" || !r.value?.ok || !r.value.data) continue;
+    anySuccessHttp = true;
+    const d = r.value.data;
+
+    if (d.IsFound && d.Transaction) {
+      candidates.push(d.Transaction);
+    } else if (Array.isArray(d)) {
+      candidates.push(...d);
+    } else if (Array.isArray(d.Transactions)) {
+      candidates.push(...d.Transactions);
+    } else if (Array.isArray(d.transactions)) {
+      candidates.push(...d.transactions);
+    } else if (Array.isArray(d.items)) {
+      candidates.push(...d.items);
     }
-    if (trx.status === "fulfilled" && trx.value?.txID) {
+  }
+
+  for (const tx of candidates) {
+    if (!tx || typeof tx !== "object") continue;
+    const tOrder = (extractTxOrderId(tx) || "").toLowerCase();
+    const tHash = (extractTxHash(tx) || "").toLowerCase();
+    const txStatus = tx.Status ?? tx.status;
+
+    // Strict Merchant match if present
+    const tMerchant = String(tx.MerchantId || tx.merchantId || "").trim();
+    if (tMerchant && creds.merchantId && tMerchant.toLowerCase() !== creds.merchantId.toLowerCase()) {
+      continue;
+    }
+
+    // Strict OrderId binding: if orderId was supplied, transaction MUST explicitly belong to this orderId
+    if (cleanOrderLower && tOrder !== cleanOrderLower) {
+      continue;
+    }
+
+    // Strict Hash binding: if txHash was supplied, transaction MUST carry that matching hash
+    if (cleanHashLower && tHash !== cleanHashLower) {
+      continue;
+    }
+
+    if (isTxCompletedStatus(txStatus)) {
       return {
-        found: true,
-        confirmed: trx.value?.ret?.[0]?.contractRet === "SUCCESS",
-        network: "Tron",
+        state: "confirmed",
+        txid: extractTxHash(tx) || cleanHash || undefined,
+        amount: extractTxAmount(tx),
+        orderId: extractTxOrderId(tx) || orderId,
+        rawStatus: txStatus,
       };
     }
-    return { found: false, confirmed: false };
+
+    if (isTxMempoolStatus(txStatus)) {
+      return {
+        state: "mempool",
+        txid: extractTxHash(tx) || cleanHash || undefined,
+        orderId: extractTxOrderId(tx) || orderId,
+        rawStatus: txStatus,
+      };
+    }
   }
 
-  // Solana Base58 signature
-  if (/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(clean)) {
-    try {
-      const res = await fetch("https://api.mainnet-beta.solana.com", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "getSignatureStatuses",
-          params: [[clean]],
-        }),
-        signal: AbortSignal.timeout(3000),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const st = json?.result?.value?.[0];
-        if (st) {
-          return {
-            found: true,
-            confirmed: !st.err && (st.confirmationStatus === "finalized" || st.confirmationStatus === "confirmed"),
-            network: "Solana",
-          };
-        }
-      }
-    } catch {}
+  if (!anySuccessHttp) {
+    return {
+      state: "unavailable",
+      reason: "Atlos REST verification API is temporarily unreachable. Try again in a moment.",
+    };
   }
 
-  return { found: false, confirmed: false };
+  return { state: "not_found" };
 }

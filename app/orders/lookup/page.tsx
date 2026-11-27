@@ -83,7 +83,8 @@ function OrderLookupContent() {
 
     try {
       const res = await fetch(`/api/orders/lookup?query=${encodeURIComponent(q)}`);
-      const data = await res.json();
+      const raw = await res.text();
+      const data = raw ? JSON.parse(raw) : {};
 
       if (!res.ok) {
         setErrorMsg(data.error || "Order not found. Please verify the ID or email entered.");
@@ -185,7 +186,8 @@ function OrderLookupContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId: ord.orderId, email: ord.email }),
       });
-      const data = await res.json();
+      const raw = await res.text();
+      const data = raw ? JSON.parse(raw) : {};
       if (!res.ok) {
         setResendFeedback({ type: "error", text: data.error || "Failed to resend credentials." });
       } else {

@@ -165,20 +165,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await recordNewOrder({
-      orderId,
-      email,
-      amount,
-      quantity,
-      productId,
-      productName,
-      cartItems,
-      couponCode: priceCalc.appliedCouponCode || couponCode,
-      discountAmount,
-      paymentMethod: "upi",
-    });
-
-    try {
+    await Promise.allSettled([
+      recordNewOrder({
+        orderId,
+        email,
+        amount,
+        quantity,
+        productId,
+        productName,
+        cartItems,
+        couponCode: priceCalc.appliedCouponCode || couponCode,
+        discountAmount,
+        paymentMethod: "upi",
+      }),
       sendOrderInitiatedEmail({
         orderId,
         email,
@@ -187,10 +186,8 @@ export async function POST(req: NextRequest) {
         productName: productName || APP_CONFIG.productName,
         cartItems,
         paymentMethod: "upi",
-      }).catch((e) => console.warn("[FAMGATEWAY INITIATED EMAIL ERROR]:", e));
-    } catch (e) {
-      console.warn("Could not dispatch initiated order email:", e);
-    }
+      }).catch((e) => console.warn("[FAMGATEWAY INITIATED EMAIL ERROR]:", e)),
+    ]);
 
     return NextResponse.json({
       status: "success",

@@ -12,6 +12,7 @@ import {
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { verifyAdminAuth } from "@/lib/admin-auth";
+import { verifyWithAtlosGateway } from "@/lib/atlos";
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAdminAuth(req);
@@ -67,55 +68,25 @@ export async function POST(req: NextRequest) {
     let gatewayDetails: any = null;
 
     if (isCrypto) {
-      // 1. Check Atlos by orderId
-      const atlosCheck = await checkAtlosOrderStatus(orderId);
-      if (atlosCheck.status === "success") {
-        isPaid = true;
-        paymentStatus = "confirmed";
-        detectedTxid = atlosCheck.txid;
-        detectedAmount = atlosCheck.amount;
-        gatewayDetails = { checkType: "atlos_order_id", ...atlosCheck };
-      } else if (atlosCheck.status === "mempool_detected") {
-        paymentStatus = "mempool_detected";
-        gatewayDetails = { checkType: "atlos_mempool", ...atlosCheck };
-      }
-
-      // 2. If not found by orderId, check Atlos by transaction hash
       const potentialHash =
         cleanQuery.startsWith("0x") || cleanQuery.length >= 64
           ? cleanQuery
           : matchedOrder?.utr?.replace(/^CRYPTO:/i, "");
 
-      if (!isPaid && potentialHash) {
-        try {
-          const atlosSecret = (process.env.ATLOS_API_SECRET || "").trim();
-          const merchantId = (process.env.ATLOS_MERCHANT_ID || process.env.NEXT_PUBLIC_ATLOS_MERCHANT_ID || "").trim();
-          if (!atlosSecret) {
-            console.warn("ATLOS_API_SECRET is not configured for FindByHash lookup.");
-          } else {
-            const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ApiSecret: atlosSecret },
-              body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: potentialHash }),
-              cache: "no-store",
-              signal: AbortSignal.timeout(7000),
-            });
+      const atlosCheck = await verifyWithAtlosGateway({
+        orderId: matchedOrder ? matchedOrder.orderId : potentialHash ? undefined : orderId,
+        txHash: potentialHash || undefined,
+      });
 
-            if (atlosRes.ok) {
-              const data = await atlosRes.json();
-              const tx = data.Transaction || data;
-              if (data.IsFound || tx.Status === 100 || String(tx.Status) === "100" || tx.Txid) {
-                isPaid = true;
-                paymentStatus = "confirmed";
-                detectedTxid = potentialHash;
-                detectedAmount = Number(tx.PaidAmount || tx.OrderAmount || tx.amount) || undefined;
-                gatewayDetails = { checkType: "atlos_find_by_hash", ...data };
-              }
-            }
-          }
-        } catch (e) {
-          console.warn("Atlos FindByHash lookup failed:", e);
-        }
+      if (atlosCheck.state === "confirmed") {
+        isPaid = true;
+        paymentStatus = "confirmed";
+        detectedTxid = atlosCheck.txid || potentialHash;
+        detectedAmount = atlosCheck.amount;
+        gatewayDetails = { checkType: "atlos_verified", ...atlosCheck };
+      } else if (atlosCheck.state === "mempool") {
+        paymentStatus = "mempool_detected";
+        gatewayDetails = { checkType: "atlos_mempool", ...atlosCheck };
       }
     } else {
       // Check FamGateway UPI

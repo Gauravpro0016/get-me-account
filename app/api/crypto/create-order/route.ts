@@ -120,22 +120,8 @@ export async function POST(req: NextRequest) {
       paymentMethod: "crypto",
     });
 
-    try {
-      sendOrderInitiatedEmail({
-        orderId,
-        email,
-        amount: amountInr,
-        quantity,
-        productName: productName || APP_CONFIG.productName,
-        cartItems,
-        paymentMethod: "crypto",
-      }).catch((e) => console.warn("[CRYPTO INITIATED EMAIL ERROR]:", e));
-    } catch (e) {
-      console.warn("Could not dispatch crypto initiated order email:", e);
-    }
-
-    try {
-      await mongoStore.hset(`order_meta:${orderId}`, {
+    await Promise.allSettled([
+      mongoStore.hset(`order_meta:${orderId}`, {
         paymentMethod: "crypto_atlos",
         productId: productId || "",
         productName: productName || "Trinitymart Digital Asset",
@@ -145,10 +131,17 @@ export async function POST(req: NextRequest) {
         amountInr: String(amountInr),
         amountUsd: String(amountUsd),
         status: "pending",
-      });
-    } catch (e) {
-      console.warn("Could not record crypto order_meta:", e);
-    }
+      }),
+      sendOrderInitiatedEmail({
+        orderId,
+        email,
+        amount: amountInr,
+        quantity,
+        productName: productName || APP_CONFIG.productName,
+        cartItems,
+        paymentMethod: "crypto",
+      }).catch((e) => console.warn("[CRYPTO INITIATED EMAIL ERROR]:", e)),
+    ]);
 
     const atlosCreds = await getAtlosCredentials();
 

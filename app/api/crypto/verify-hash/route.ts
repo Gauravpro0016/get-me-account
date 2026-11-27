@@ -6,14 +6,12 @@ import {
   isAlreadySent,
   mongoStore,
   startBackgroundOrderWatcher,
-  ORDERS_HISTORY_KEY,
-  StoredOrder,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { verifyWithAtlosGateway, probePublicBlockchainTx } from "@/lib/atlos";
+import { verifyWithAtlosGateway } from "@/lib/atlos";
 import { extendStockLock } from "@/lib/stock-locks";
 
 export const maxDuration = 45;
@@ -136,7 +134,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Query Atlos API authoritatively across Transaction/FindByHash and Transaction/List
+    // Authoritative check against Atlos API enforcing strict orderId + txHash binding
     const atlosCheck = await verifyWithAtlosGateway({ orderId, txHash });
 
     if (atlosCheck.state === "confirmed") {
@@ -180,60 +178,26 @@ export async function POST(req: NextRequest) {
           pendingVerification: true,
           status: "mempool_detected",
           message:
-            "Transaction detected in mempool! Your stock is locked and credentials will auto-deliver to your email once block confirmations finish.",
+            "Payment detected in Atlos mempool for your order! Your stock is locked and credentials will arrive by email automatically once confirmed.",
         },
         { status: 202 }
       );
     }
 
-    // If Atlos API is unreachable/missing secret, check live public blockchain explorers so valid TXs are attached cleanly
     if (atlosCheck.state === "unavailable") {
-      const chainProbe = await probePublicBlockchainTx(txHash);
-      if (!chainProbe.found) {
-        return NextResponse.json(
-          {
-            error:
-              "Transaction hash was not found on the blockchain yet. Please allow 30-60 seconds for network confirmation and try again.",
-          },
-          { status: 400 }
-        );
-      }
-
-      await Promise.allSettled([
-        extendStockLock(orderId, 900),
-        mongoStore.hset(`order_meta:${orderId}`, {
-          pendingTxHash: txHash,
-          detectedChain: chainProbe.network || "On-Chain",
-          txDetectedAt: new Date().toISOString(),
-        }),
-        (async () => {
-          const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
-          const idx = history.findIndex((o) => o.orderId === orderId);
-          if (idx !== -1) {
-            history[idx].utr = `CRYPTO:${txHash}`;
-            await mongoStore.set(ORDERS_HISTORY_KEY, history);
-          }
-        })(),
-      ]);
-
-      startBackgroundOrderWatcher(orderId, email, "crypto");
-
       return NextResponse.json(
         {
-          pendingVerification: true,
-          status: "pending_settlement",
-          chainDetected: chainProbe.network,
-          message: `Transaction detected on ${chainProbe.network || "blockchain"} and linked to Order #${orderId}. Your stock is locked and auto-delivery will complete shortly.`,
+          error:
+            atlosCheck.reason ||
+            "Crypto verification gateway is temporarily unreachable. Please retry in a few seconds.",
         },
-        { status: 202 }
+        { status: 503 }
       );
     }
 
-    // Gateway answered cleanly and tx is not settled for this order yet
     return NextResponse.json(
       {
-        error:
-          "Transaction could not be confirmed for this order yet. If you just sent the payment, please wait 30-60 seconds for block confirmation and retry.",
+        error: `Transaction hash could not be verified for Order #${orderId}. Random or unrelated hashes are rejected. If you just sent crypto through Atlos, wait 30-60 seconds and try again.`,
       },
       { status: 400 }
     );

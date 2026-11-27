@@ -76,7 +76,8 @@ export function AdminPaymentLookupModal({
         }),
       });
 
-      const data = await res.json();
+      const raw = await res.text();
+      const data = raw ? JSON.parse(raw) : {};
       if (!res.ok || data.error) {
         throw new Error(data.error || "Verification query failed");
       }
@@ -128,7 +129,8 @@ export function AdminPaymentLookupModal({
         }),
       });
 
-      const data = await res.json();
+      const raw = await res.text();
+      const data = raw ? JSON.parse(raw) : {};
       if (data.success) {
         setFulfillMsg({
           type: "success",

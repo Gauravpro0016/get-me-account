@@ -666,10 +666,28 @@ export async function sendMailWithFallback(
   mailOptions: SendMailOptions,
   customCreds?: { user?: string; pass?: string }
 ): Promise<SentMessageInfo> {
-  // 1. Try port 465 with provided credentials
+  // Always ensure working MongoDB SMTP config is loaded when caller omitted customCreds
+  let resolvedCreds =
+    customCreds?.user && customCreds?.pass ? customCreds : await getAdminSmtpConfig();
+
+  // Synchronize sender address with authenticated SMTP user so Gmail/SMTP never rejects sender mismatch
+  const sendWithCreds = async (creds: { user?: string; pass?: string }, port: 465 | 587) => {
+    const transporter = createMailTransporter(creds, port);
+    const opts: SendMailOptions = creds.user
+      ? {
+          ...mailOptions,
+          from:
+            typeof mailOptions.from === "string" && mailOptions.from.includes("<")
+              ? mailOptions.from.replace(/<[^>]+>/, `<${creds.user}>`)
+              : `"Trinitymart Store" <${creds.user}>`,
+        }
+      : mailOptions;
+    return await transporter.sendMail(opts);
+  };
+
+  // 1. Try port 465 with resolved credentials
   try {
-    const transporter465 = createMailTransporter(customCreds, 465);
-    return await transporter465.sendMail(mailOptions);
+    return await sendWithCreds(resolvedCreds, 465);
   } catch (err465: any) {
     console.warn("[MAIL] Port 465 attempt failed:", err465?.message || err465);
 
@@ -683,35 +701,27 @@ export async function sendMailWithFallback(
     const filePass = readEnvLocalValue("GMAIL_APP_PASSWORD") || process.env.GMAIL_APP_PASSWORD;
     const envCreds = fileUser && filePass ? { user: fileUser, pass: filePass } : undefined;
 
-    // If auth error occurred on Redis config, retry with .env.local / process.env config
-    if (isAuthError && envCreds && (envCreds.user !== customCreds?.user || envCreds.pass !== customCreds?.pass)) {
+    if (isAuthError && envCreds && (envCreds.user !== resolvedCreds?.user || envCreds.pass !== resolvedCreds?.pass)) {
       console.log("[MAIL] Retrying with environment / .env.local credentials due to auth failure...");
       try {
-        const envTransporter465 = createMailTransporter(envCreds, 465);
-        return await envTransporter465.sendMail(mailOptions);
+        return await sendWithCreds(envCreds, 465);
       } catch (envErr) {
         console.warn("[MAIL] Environment credentials on port 465 failed, trying port 587...", envErr);
-        const envTransporter587 = createMailTransporter(envCreds, 587);
-        return await envTransporter587.sendMail(mailOptions);
+        return await sendWithCreds(envCreds, 587);
       }
     }
 
     // 2. Try port 587 with STARTTLS
     console.log("[MAIL] Retrying delivery on Port 587 (STARTTLS)...");
     try {
-      const transporter587 = createMailTransporter(customCreds, 587);
-      return await transporter587.sendMail(mailOptions);
+      return await sendWithCreds(resolvedCreds, 587);
     } catch (err587: any) {
-      // 3. If attachments were present, try without attachments in case of size timeout
       if (mailOptions.attachments && mailOptions.attachments.length > 0) {
         console.warn("[MAIL] Retrying without attachments to avoid payload limits/timeouts...");
         try {
-          const strippedOptions = { ...mailOptions, attachments: [] };
-          const transporterFallback = createMailTransporter(customCreds, 587);
-          return await transporterFallback.sendMail(strippedOptions);
-        } catch {
-          // If still fails, throw error
-        }
+          const transporterFallback = createMailTransporter(resolvedCreds, 587);
+          return await transporterFallback.sendMail({ ...mailOptions, attachments: [] });
+        } catch {}
       }
       throw err587;
     }
@@ -773,12 +783,11 @@ export async function sendCredentialEmail({
     cid?: string;
   }> = [];
 
-  let avatarImgSrc = "";
-  const publicJpgPath = path.join(process.cwd(), "public", "admin-profile.jpg");
+  let avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
 
   if (configuredPic && configuredPic.startsWith("data:image/")) {
     const match = configuredPic.match(/^data:([^;]+);base64,(.+)$/);
-    if (match) {
+    if (match && match[2].length < 200_000) {
       attachments.push({
         filename: "admin-avatar.png",
         content: Buffer.from(match[2], "base64"),
@@ -786,20 +795,9 @@ export async function sendCredentialEmail({
         cid: "admin-profile-avatar",
       });
       avatarImgSrc = "cid:admin-profile-avatar";
-    } else {
-      avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
     }
   } else if (configuredPic && (configuredPic.startsWith("http://") || configuredPic.startsWith("https://"))) {
     avatarImgSrc = configuredPic;
-  } else if (fs.existsSync(publicJpgPath)) {
-    attachments.push({
-      filename: "admin-profile.jpg",
-      path: publicJpgPath,
-      cid: "admin-profile-avatar",
-    });
-    avatarImgSrc = "cid:admin-profile-avatar";
-  } else {
-    avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
   }
 
   // ── Credentials HTML formatting with rich gradient cards ────────────────
@@ -1212,12 +1210,11 @@ export async function sendOrderInitiatedEmail({
     cid?: string;
   }> = [];
 
-  let avatarImgSrc = "";
-  const publicJpgPath = path.join(process.cwd(), "public", "admin-profile.jpg");
+  let avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
 
   if (configuredPic && configuredPic.startsWith("data:image/")) {
     const match = configuredPic.match(/^data:([^;]+);base64,(.+)$/);
-    if (match) {
+    if (match && match[2].length < 200_000) {
       attachments.push({
         filename: "admin-avatar.png",
         content: Buffer.from(match[2], "base64"),
@@ -1225,20 +1222,9 @@ export async function sendOrderInitiatedEmail({
         cid: "admin-profile-avatar",
       });
       avatarImgSrc = "cid:admin-profile-avatar";
-    } else {
-      avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
     }
   } else if (configuredPic && (configuredPic.startsWith("http://") || configuredPic.startsWith("https://"))) {
     avatarImgSrc = configuredPic;
-  } else if (fs.existsSync(publicJpgPath)) {
-    attachments.push({
-      filename: "admin-profile.jpg",
-      path: publicJpgPath,
-      cid: "admin-profile-avatar",
-    });
-    avatarImgSrc = "cid:admin-profile-avatar";
-  } else {
-    avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
   }
 
   const isCrypto =
@@ -1436,7 +1422,6 @@ export async function sendMerchantSaleNotification({
   if (!adminEmail) return;
 
   try {
-    const mailTransporter = createMailTransporter(smtp);
     const primaryTitle = productName || credentials[0]?.productName || "Digital Asset";
     const qty = credentials.length;
 
@@ -1457,12 +1442,11 @@ export async function sendMerchantSaleNotification({
       cid?: string;
     }> = [];
 
-    let avatarImgSrc = "";
-    const publicJpgPath = path.join(process.cwd(), "public", "admin-profile.jpg");
+    let avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
 
     if (configuredPic && configuredPic.startsWith("data:image/")) {
       const match = configuredPic.match(/^data:([^;]+);base64,(.+)$/);
-      if (match) {
+      if (match && match[2].length < 200_000) {
         attachments.push({
           filename: "admin-avatar.png",
           content: Buffer.from(match[2], "base64"),
@@ -1473,15 +1457,6 @@ export async function sendMerchantSaleNotification({
       }
     } else if (configuredPic && (configuredPic.startsWith("http://") || configuredPic.startsWith("https://"))) {
       avatarImgSrc = configuredPic;
-    } else if (fs.existsSync(publicJpgPath)) {
-      attachments.push({
-        filename: "admin-profile.jpg",
-        path: publicJpgPath,
-        cid: "merchant-admin-avatar",
-      });
-      avatarImgSrc = "cid:merchant-admin-avatar";
-    } else {
-      avatarImgSrc = `${baseUrl}/admin-profile.jpg`;
     }
 
     const credentialsListHtml = credentials

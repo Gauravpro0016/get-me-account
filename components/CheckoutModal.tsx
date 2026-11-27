@@ -52,6 +52,16 @@ interface CryptoOrderData {
   productName: string;
 }
 
+async function safeReadJson(res: Response): Promise<Record<string, any>> {
+  try {
+    const raw = await res.text();
+    if (!raw || !raw.trim()) return {};
+    return JSON.parse(raw);
+  } catch {
+    return {};
+  }
+}
+
 interface CredentialResult {
   id?: string;
   email: string;
@@ -216,7 +226,7 @@ export function CheckoutModal() {
             cache: "no-store",
           },
         );
-        const data = await res.json();
+        const data = await safeReadJson(res);
 
         // Automatic mempool detection indicator
         if (data.status === "mempool_detected") {
@@ -467,7 +477,7 @@ export function CheckoutModal() {
           amount: rawSubtotal,
         }),
       });
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (!res.ok || !data.valid) {
         setCouponError(data.error || "Invalid coupon code");
         setAppliedCoupon(null);
@@ -634,7 +644,7 @@ export function CheckoutModal() {
           }),
         });
 
-        const json = await res.json();
+        const json = await safeReadJson(res);
         if (!res.ok || json.error || !json.data) {
           setEmailError(
             json.error ||
@@ -676,7 +686,7 @@ export function CheckoutModal() {
           }),
         });
 
-        const json = await res.json();
+        const json = await safeReadJson(res);
         if (!res.ok || json.error || !json.data) {
           setEmailError(
             json.error ||
@@ -729,7 +739,7 @@ export function CheckoutModal() {
         }),
       });
 
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (res.ok && data.success) {
         if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
         setPaymentStatus("success");
@@ -753,7 +763,7 @@ export function CheckoutModal() {
         setMempoolDetected(true);
         setCryptoHashNotice(
           data.message ||
-            "Transaction detected on-chain and attached to your order. Your stock is locked and auto-delivery will email you shortly."
+            "Payment detected in Atlos mempool for your order. Your stock is locked and auto-delivery will email you shortly."
         );
       } else {
         setCryptoHashError(
@@ -825,7 +835,7 @@ export function CheckoutModal() {
         }),
       });
 
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (res.ok && data.success) {
         if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
         setPaymentStatus("success");
