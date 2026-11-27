@@ -5,7 +5,7 @@ import {
   POOL_KEY,
   getBlacklist,
 } from "@/lib/fulfillment";
-import { PRODUCTS as DEFAULT_PRODUCTS, Product } from "@/lib/products";
+import { PRODUCTS as DEFAULT_PRODUCTS, Product, mergeCatalogProducts } from "@/lib/products";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -199,8 +199,10 @@ export async function GET() {
       );
     });
 
-    const allActiveCatalog: Product[] = [...customProds, ...DEFAULT_PRODUCTS].filter(
-      (p) => !removedIds.includes(p.id)
+    const allActiveCatalog: Product[] = mergeCatalogProducts(
+      customProds,
+      DEFAULT_PRODUCTS,
+      removedIds
     );
 
     // Fetch individual product inventory counts from Redis keys (trinitymart_inventory_${id})

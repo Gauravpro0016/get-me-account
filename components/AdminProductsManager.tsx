@@ -286,7 +286,25 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
   // Status message
   const [statusMsg, setStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [createModalError, setCreateModalError] = useState<string>("");
+  const [editModalError, setEditModalError] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+
+  const getAuthHeaders = useCallback(
+    (includeJsonContentType = false): Record<string, string> => {
+      const headers: Record<string, string> = {};
+      if (includeJsonContentType) {
+        headers["Content-Type"] = "application/json";
+      }
+      const cleanPwd = (adminPassword || "").trim();
+      if (cleanPwd) {
+        headers["Authorization"] = `Bearer ${cleanPwd}`;
+        headers["x-admin-password"] = cleanPwd;
+      }
+      return headers;
+    },
+    [adminPassword]
+  );
 
   // Add / Remove custom option in Add Product form
   const handleAddCustomOption = () => {
@@ -330,13 +348,18 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     setLoading(true);
     try {
       const res = await fetch("/api/admin/products", {
-        headers: {
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(),
+        credentials: "include",
         cache: "no-store",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMsg({
+          type: "error",
+          text: data?.error || `Failed to load products (HTTP ${res.status}).`,
+        });
+        return;
+      }
       if (data.allProducts) {
         setActiveProducts(data.allProducts);
         try {
@@ -349,12 +372,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       if (data.removedProducts) {
         setRemovedProducts(data.removedProducts);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error("Failed to load products:", e);
+      setStatusMsg({
+        type: "error",
+        text: e?.message || "Network error loading products.",
+      });
     } finally {
       setLoading(false);
     }
-  }, [adminPassword]);
+  }, [getAuthHeaders]);
 
   useEffect(() => {
     loadProducts();
@@ -638,13 +665,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
   // Submit New Product
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !price) {
-      setStatusMsg({ type: "error", text: "Product name and price are required." });
+    setCreateModalError("");
+
+    const numericPrice = Number(price);
+    if (!name.trim() || !price || isNaN(numericPrice) || numericPrice <= 0) {
+      const msg = "Please enter a valid product title and sale price (> 0).";
+      setCreateModalError(msg);
+      setStatusMsg({ type: "error", text: msg });
       return;
     }
-
-    setSubmitting(true);
-    setStatusMsg(null);
 
     // Build custom fields schema
     const customFields: CustomFieldDefinition[] = [];
@@ -657,26 +686,52 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       customFields.push({ id: slugId || optName, name: optName, type: "text" });
     }
 
+    // Automatically include any pasted bulk lines or typed single credentials not yet queued
+    const finalInitialStock: Record<string, string>[] = [...inventoryList];
+    if (bulkMode && bulkStockText.trim()) {
+      if (createBulkParsed.items.length > 0) {
+        finalInitialStock.push(...createBulkParsed.items);
+      }
+    } else {
+      const pendingSingle: Record<string, string> = {};
+      if (stockInputId.trim()) pendingSingle.id = stockInputId.trim();
+      if (stockInputPass.trim()) pendingSingle.password = stockInputPass.trim();
+      if (stockInputKey.trim()) pendingSingle.token = stockInputKey.trim();
+      if (stockInputPin.trim()) pendingSingle.pin = stockInputPin.trim();
+      for (const optName of customOptionNames) {
+        const val = (customStockInputs[optName] || "").trim();
+        if (val) pendingSingle[optName] = val;
+      }
+      if (Object.keys(pendingSingle).length > 0) {
+        finalInitialStock.push(pendingSingle);
+      }
+    }
+
+    const finalFeatures = [...featureInputs];
+    if (newAddFeatureText.trim()) {
+      finalFeatures.push(newAddFeatureText.trim());
+    }
+
+    setSubmitting(true);
+    setStatusMsg(null);
+
     try {
       const res = await fetch("/api/admin/products", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           name: name.trim(),
           category,
-          price: Number(price),
-          originalPrice: originalPrice ? Number(originalPrice) : Number(price) * 1.5,
+          price: numericPrice,
+          originalPrice: originalPrice ? Number(originalPrice) : numericPrice * 1.5,
           badge: badge === "None" ? undefined : badge,
           deliveryType,
           shortDescription: shortDescription.trim(),
           description: description.trim(),
-          features: featureInputs,
+          features: finalFeatures,
           customFields,
-          initialStock: inventoryList,
+          initialStock: finalInitialStock,
           bannerGradient,
           iconType,
           customLogoUrl: customLogoUrl.trim() || undefined,
@@ -686,12 +741,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || json.error) {
-        throw new Error(json.error || "Failed to create product");
+        throw new Error(json.error || `Failed to create product (HTTP ${res.status})`);
       }
 
-      setStatusMsg({ type: "success", text: `Product "${name}" added successfully with ${inventoryList.length} stock items!` });
+      if (json.product) {
+        setActiveProducts((prev) => [json.product, ...prev.filter((p) => p.id !== json.product.id)]);
+      }
+
+      setStatusMsg({ type: "success", text: `Product "${name.trim()}" added successfully with ${finalInitialStock.length} stock items!` });
       await loadProducts();
 
       // Reset form
@@ -700,6 +759,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       setOriginalPrice("");
       setShortDescription("");
       setDescription("");
+      setNewAddFeatureText("");
       setFieldOptions({
         includeId: true,
         includePassword: true,
@@ -708,8 +768,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       });
       setCustomOptionNames([]);
       setNewCustomOptionInput("");
+      setStockInputId("");
+      setStockInputPass("");
+      setStockInputKey("");
+      setStockInputPin("");
       setCustomStockInputs({});
       setInventoryList([]);
+      setBulkStockText("");
+      setBulkMode(false);
+      setCreateBulkError("");
+      setCreateModalError("");
       setBannerGradient("from-blue-600/25 via-cyan-950/40 to-zinc-900");
       setIconType("key");
       setCustomLogoUrl("");
@@ -718,7 +786,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       setBgSize("cover");
       setIsAddModalOpen(false);
     } catch (err: any) {
-      setStatusMsg({ type: "error", text: err.message || "Failed to create product" });
+      const msg = err.message || "Failed to create product";
+      setCreateModalError(msg);
+      setStatusMsg({ type: "error", text: msg });
     } finally {
       setSubmitting(false);
     }
@@ -731,13 +801,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     try {
       const res = await fetch(`/api/admin/products?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(),
+        credentials: "include",
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setStatusMsg({ type: "success", text: `Removed "${prodName}" from active store.` });
         try {
           const removedRaw = localStorage.getItem(REMOVED_IDS_CACHE_KEY);
@@ -768,15 +836,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     try {
       const res = await fetch("/api/admin/products", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({ id, restore: true }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setStatusMsg({ type: "success", text: `Restored "${prodName}" back to active store!` });
         try {
           const removedRaw = localStorage.getItem(REMOVED_IDS_CACHE_KEY);
@@ -797,6 +862,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
   // Open Edit Product Modal prefilled with product details
   const openEditModal = (prod: Product) => {
+    setEditModalError("");
     setEditingProduct(prod);
     setEditName(prod.name);
     setEditCategory(prod.category || "Gaming");
@@ -840,8 +906,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    if (!editName.trim() || !editPrice) {
-      alert("Product title and sale price are required");
+    setEditModalError("");
+
+    const numericEditPrice = Number(editPrice);
+    if (!editName.trim() || !editPrice || isNaN(numericEditPrice) || numericEditPrice <= 0) {
+      setEditModalError("Product title and a valid sale price (> 0) are required.");
       return;
     }
 
@@ -855,22 +924,24 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       updatedCustomFields.push({ id: slugId || opt, name: opt, type: "text" });
     }
 
+    const finalEditFeatures = [...editFeatures];
+    if (newFeatureText.trim()) {
+      finalEditFeatures.push(newFeatureText.trim());
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/admin/products", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           action: "edit",
           id: editingProduct.id,
           name: editName.trim(),
           category: editCategory,
-          price: Number(editPrice),
-          originalPrice: editOriginalPrice ? Number(editOriginalPrice) : Number(editPrice),
+          price: numericEditPrice,
+          originalPrice: editOriginalPrice ? Number(editOriginalPrice) : numericEditPrice,
           stockCount: editInStock ? Math.max(1, Number(editStockCount) || 1) : 0,
           inStock: editInStock,
           badge: editBadge,
@@ -878,31 +949,35 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
           warranty: editWarranty,
           shortDescription: editShortDescription.trim(),
           description: editDescription.trim(),
-          features: editFeatures,
+          features: finalEditFeatures,
           customFields: updatedCustomFields,
           bannerGradient: editBannerGradient,
           iconType: editIconType,
-          customLogoUrl: editCustomLogoUrl.trim() || undefined,
+          customLogoUrl: editCustomLogoUrl.trim() || "",
           logoSize: editLogoSize,
-          customBgUrl: editCustomBgUrl.trim() || undefined,
+          customBgUrl: editCustomBgUrl.trim() || "",
           bgSize: editBgSize,
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        throw new Error(data.error || "Failed to update product");
+        throw new Error(data.error || `Failed to update product (HTTP ${res.status})`);
       }
 
       setStatusMsg({
         type: "success",
-        text: `Product "${editName}" updated successfully in database!`,
+        text: `Product "${editName.trim()}" updated successfully in database!`,
       });
+      setNewFeatureText("");
+      setEditModalError("");
       setIsEditModalOpen(false);
       setEditingProduct(null);
       await loadProducts();
     } catch (err: any) {
-      alert(err.message || "Failed to update product");
+      const msg = err.message || "Failed to update product";
+      setEditModalError(msg);
+      setStatusMsg({ type: "error", text: msg });
     } finally {
       setSubmitting(false);
     }
@@ -974,11 +1049,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     try {
       const res = await fetch("/api/admin/products", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           id: targetProduct.id,
           action: "delete_stock_item",
@@ -1074,11 +1146,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     try {
       const res = await fetch("/api/admin/products", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminPassword}`,
-          "x-admin-password": adminPassword,
-        },
+        headers: getAuthHeaders(true),
+        credentials: "include",
         body: JSON.stringify({
           id: targetProduct.id,
           action: "add_stock",
@@ -1184,31 +1253,26 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-slate-100">
-      {/* Top Banner and Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-lg">
+      {/* Clean Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="p-1 rounded bg-slate-100 dark:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15">
-              <Package className="w-3.5 h-3.5" />
-            </span>
-            <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
-              Trinitymart Product Operations
-            </span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-            Inventory &amp; Stock Catalog
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Products &amp; Stock
           </h2>
-          <p className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Publish accounts, restock credentials, configure custom fields, or hide products.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Add products, edit pricing, and manage credentials inventory.
           </p>
         </div>
 
         <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs sm:text-sm shadow-lg shadow-[#8083ff]/20 active:scale-95 transition-all cursor-pointer shrink-0"
+          onClick={() => {
+            setCreateModalError("");
+            setIsAddModalOpen(true);
+          }}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
+          <span>Add Product</span>
         </button>
       </div>
 
@@ -1284,7 +1348,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar">
-          {["All", "Streaming", "Gaming", "Discord", "Software & Keys"].map((cat) => (
+          {["All", "Streaming", "Gaming", "Discord", "Software & Keys", "Subscriptions"].map((cat) => (
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
@@ -1545,7 +1609,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <input
                     type="number"
                     required
-                    min="1"
+                    min="0.01"
+                    step="any"
                     placeholder="e.g. 199"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
@@ -1564,6 +1629,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   </div>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     placeholder="e.g. 649 (for discount display)"
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(e.target.value)}
@@ -2272,7 +2339,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 )}
               </div>
 
-              {/* Description & Features */}
+              {/* Short Description */}
               <div>
                 <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Description</label>
                 <input
@@ -2284,65 +2351,18 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 />
               </div>
 
-              {/* Product Features / Highlights */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
-                    Product Features / Highlights ({featureInputs.length})
-                  </label>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Store card badges</span>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="e.g. Instant Delivery, Full Replacement Warranty"
-                    value={newAddFeatureText}
-                    onChange={(e) => setNewAddFeatureText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (newAddFeatureText.trim()) {
-                          setFeatureInputs([...featureInputs, newAddFeatureText.trim()]);
-                          setNewAddFeatureText("");
-                        }
-                      }
-                    }}
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
-                  />
+              {createModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono font-bold flex items-center justify-between gap-2">
+                  <span>{createModalError}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (newAddFeatureText.trim()) {
-                        setFeatureInputs([...featureInputs, newAddFeatureText.trim()]);
-                        setNewAddFeatureText("");
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs cursor-pointer transition-all shrink-0"
+                    onClick={() => setCreateModalError("")}
+                    className="px-1.5 py-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
                   >
-                    + Add
+                    ✕
                   </button>
                 </div>
-                {featureInputs.length > 0 && (
-                  <div className="space-y-1.5 max-h-32 overflow-y-auto pt-1 font-mono">
-                    {featureInputs.map((feat, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 min-w-0"
-                      >
-                        <span className="truncate flex-1 min-w-0">{feat}</span>
-                        <button
-                          type="button"
-                          onClick={() => setFeatureInputs(featureInputs.filter((_, i) => i !== idx))}
-                          className="text-rose-600 dark:text-rose-300 hover:text-white shrink-0 p-1 rounded hover:bg-rose-50 dark:bg-rose-500/15 cursor-pointer font-bold"
-                          title="Remove feature"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              )}
 
               <div className="pt-2">
                 <button
@@ -3170,7 +3190,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <input
                     type="number"
                     required
-                    min="1"
+                    min="0.01"
+                    step="any"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
@@ -3188,6 +3209,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   </div>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     value={editOriginalPrice}
                     onChange={(e) => setEditOriginalPrice(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
@@ -3666,58 +3689,18 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 />
               </div>
 
-              {/* Features List Editor */}
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
-                <label className="block text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
-                  Product Features / Highlights ({editFeatures.length})
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="e.g. Ultra HD 4K, 1-Month Warranty, Instant Credentials"
-                    value={newFeatureText}
-                    onChange={(e) => setNewFeatureText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (newFeatureText.trim()) {
-                          setEditFeatures([...editFeatures, newFeatureText.trim()]);
-                          setNewFeatureText("");
-                        }
-                      }
-                    }}
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
-                  />
+              {editModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono font-bold flex items-center justify-between gap-2">
+                  <span>{editModalError}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (newFeatureText.trim()) {
-                        setEditFeatures([...editFeatures, newFeatureText.trim()]);
-                        setNewFeatureText("");
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs cursor-pointer"
+                    onClick={() => setEditModalError("")}
+                    className="px-1.5 py-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
                   >
-                    Add
+                    ✕
                   </button>
                 </div>
-
-                <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1 font-mono">
-                  {editFeatures.map((feat, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 min-w-0">
-                      <span className="truncate flex-1 min-w-0">{feat}</span>
-                      <button
-                        type="button"
-                        onClick={() => setEditFeatures(editFeatures.filter((_, i) => i !== idx))}
-                        className="text-rose-600 dark:text-rose-300 hover:text-white shrink-0 p-1 rounded hover:bg-rose-50 dark:bg-rose-500/15 cursor-pointer font-bold"
-                        title="Remove feature"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              )}
 
               <div className="pt-2">
                 <button

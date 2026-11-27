@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from "next/server";
 import { getMongoDb } from "@/lib/mongodb-client";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
@@ -126,6 +127,14 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
+
+    const captchaCheck = await verifyTurnstileToken(body.turnstileToken, getClientIp(req));
+    if (!captchaCheck.success) {
+      return NextResponse.json(
+        { error: captchaCheck.error || "Please complete the Cloudflare security check." },
+        { status: 400 }
+      );
+    }
 
     if (
       isSuspiciousPayload(body.name) ||

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminSession } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isSuspiciousPayload } from "@/lib/sanitize";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,14 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+    const captchaCheck = await verifyTurnstileToken(body.turnstileToken, ip);
+    if (!captchaCheck.success) {
+      return NextResponse.json(
+        { error: captchaCheck.error || "Please complete the Cloudflare verification." },
+        { status: 400 }
+      );
+    }
+
     const password = typeof body.password === "string" ? body.password.trim() : "";
 
     if (isSuspiciousPayload(password)) {

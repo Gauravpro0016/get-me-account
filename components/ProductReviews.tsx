@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Star, CheckCircle, ThumbsUp, MessageSquarePlus, X } from "lucide-react";
 import { Review } from "@/lib/products";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 interface ProductReviewsProps {
   initialReviews?: Review[];
@@ -51,6 +52,9 @@ export function ProductReviews({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -75,6 +79,10 @@ export function ProductReviews({
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !comment.trim()) return;
+    if (turnstileReady && !turnstileToken) {
+      setErrorMsg("Please complete the Cloudflare verification check.");
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg("");
@@ -89,6 +97,7 @@ export function ProductReviews({
           rating,
           productName: productTitle || "Trinitymart Verified Customer",
           productId,
+          turnstileToken,
         }),
       });
 
@@ -99,15 +108,18 @@ export function ProductReviews({
         setComment("");
         setRating(5);
         setSubmitted(true);
+        setTurnstileReset((n) => n + 1);
         setTimeout(() => {
           setSubmitted(false);
           setShowModal(false);
         }, 1600);
       } else {
         setErrorMsg(data.error || "Failed to save review.");
+        setTurnstileReset((n) => n + 1);
       }
     } catch {
       setErrorMsg("Network error saving review. Please try again.");
+      setTurnstileReset((n) => n + 1);
     } finally {
       setSubmitting(false);
     }
@@ -137,14 +149,14 @@ export function ProductReviews({
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-semibold mb-2">
               <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
               <span>Verified Customer Reviews</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Buyer Feedback &amp; Ratings
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
               Authentic reviews from verified buyers.
             </p>
           </div>
@@ -159,15 +171,15 @@ export function ProductReviews({
         </div>
 
         {/* Rating Breakdown Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 sm:p-8 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div className="flex flex-col items-center justify-center text-center p-4 border-b lg:border-b-0 lg:border-r border-slate-200">
-            <span className="text-5xl font-black text-slate-900">{avgRating}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
+          <div className="flex flex-col items-center justify-center text-center p-4 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10">
+            <span className="text-5xl font-black text-slate-900 dark:text-white">{avgRating}</span>
             <div className="flex items-center gap-1 text-amber-500 my-2">
               {[1, 2, 3, 4, 5].map((s) => (
                 <Star key={s} className="w-5 h-5 fill-amber-400 text-amber-400" />
               ))}
             </div>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Based on {reviewCount} review{reviewCount === 1 ? "" : "s"}
             </span>
           </div>
@@ -175,17 +187,17 @@ export function ProductReviews({
           <div className="col-span-1 lg:col-span-2 flex flex-col justify-center space-y-2.5 px-2 sm:px-6">
             {ratingDistribution.map(({ stars, pct }) => (
               <div key={stars} className="flex items-center gap-3 text-xs">
-                <span className="w-12 text-slate-700 font-semibold flex items-center gap-1">
+                <span className="w-12 text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1">
                   <span>{stars}</span>
                   <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                 </span>
-                <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
+                <div className="flex-1 h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden border border-slate-200 dark:border-white/10">
                   <div
                     className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500"
                     style={{ width: pct }}
                   />
                 </div>
-                <span className="w-10 text-right text-slate-500 font-semibold">
+                <span className="w-10 text-right text-slate-500 dark:text-slate-400 font-semibold">
                   {pct}
                 </span>
               </div>
@@ -195,16 +207,16 @@ export function ProductReviews({
 
         {/* Reviews Grid or Empty State */}
         {reviews.length === 0 ? (
-          <div className="text-center py-12 p-8 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-sm">
+          <div className="text-center py-12 p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
             <div className="flex justify-center text-amber-400 mb-1">
               {[1, 2, 3, 4, 5].map((s) => (
                 <Star key={s} className="w-6 h-6 fill-amber-400 text-amber-400" />
               ))}
             </div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               No Reviews Yet (5.0 Default Rating)
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               Be the first customer to share your experience with this product!
             </p>
             <button
@@ -220,23 +232,23 @@ export function ProductReviews({
             {reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-blue-200 hover:shadow-md transition-all space-y-3"
+                className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs hover:border-blue-200 dark:hover:border-blue-500/40 hover:shadow-md transition-all space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {rev.userName}
                       </span>
                       {rev.verified && (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 rounded-full">
                           <CheckCircle className="w-3 h-3" />
                           Verified Buyer
                         </span>
                       )}
                     </div>
                     {rev.productName && (
-                      <span className="text-xs text-slate-500 mt-0.5 block">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 block">
                         Purchased: {rev.productName}
                       </span>
                     )}
@@ -251,19 +263,19 @@ export function ProductReviews({
                       className={`w-3.5 h-3.5 ${
                         s <= rev.rating
                           ? "fill-amber-400 text-amber-400"
-                          : "text-slate-200"
+                          : "text-slate-200 dark:text-slate-700"
                       }`}
                     />
                   ))}
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                   &ldquo;{rev.comment}&rdquo;
                 </p>
 
-                <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
+                <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-white/10">
                   <span>Instant automated delivery</span>
-                  <span className="flex items-center gap-1 text-blue-600 font-medium">
+                  <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-medium">
                     <ThumbsUp className="w-3 h-3" /> Verified Feedback
                   </span>
                 </div>
@@ -278,22 +290,22 @@ export function ProductReviews({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             onClick={() => setShowModal(false)}
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm"
           />
 
-          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 z-10 animate-in fade-in zoom-in-95 text-slate-900">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+          <div className="relative w-full max-w-md bg-white dark:bg-[#131624] rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 animate-in fade-in zoom-in-95 text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   Share Your Experience
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Verified review for Trinitymart
                 </p>
               </div>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -301,24 +313,24 @@ export function ProductReviews({
 
             {submitted ? (
               <div className="py-8 text-center space-y-2">
-                <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto animate-bounce" />
-                <h4 className="text-base font-bold text-slate-900">
+                <CheckCircle className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto animate-bounce" />
+                <h4 className="text-base font-bold text-slate-900 dark:text-white">
                   Thank You! Review Published
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Your review has been saved and is now live.
                 </p>
               </div>
             ) : (
               <form onSubmit={handleSubmitReview} className="space-y-4 pt-4">
                 {errorMsg && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-medium">
                     {errorMsg}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     Your Rating
                   </label>
                   <div className="flex items-center gap-1">
@@ -335,7 +347,7 @@ export function ProductReviews({
                           className={`w-6 h-6 ${
                             s <= (hoverRating || rating)
                               ? "fill-amber-400 text-amber-400"
-                              : "text-slate-200"
+                              : "text-slate-200 dark:text-slate-700"
                           }`}
                         />
                       </button>
@@ -344,7 +356,7 @@ export function ProductReviews({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Your Name
                   </label>
                   <input
@@ -353,12 +365,12 @@ export function ProductReviews({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Rahul, Alex"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Your Review
                   </label>
                   <textarea
@@ -367,13 +379,22 @@ export function ProductReviews({
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="How was the delivery speed and product quality?"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-none"
                   />
                 </div>
 
+                <TurnstileWidget
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    if (token && errorMsg.includes("Cloudflare")) setErrorMsg("");
+                  }}
+                  onReadyChange={setTurnstileReady}
+                  resetTrigger={turnstileReset}
+                />
+
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || (turnstileReady && !turnstileToken)}
                   className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   {submitting ? (

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import { ScrollReveal } from "./ScrollReveal";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 interface SupportReply {
   id: string;
@@ -83,6 +84,9 @@ export function SupportSection() {
   const [submitError, setSubmitError] = useState("");
   const [createdTicket, setCreatedTicket] = useState<SupportTicket | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   // Track Ticket State
   const [lookupEmail, setLookupEmail] = useState("");
@@ -98,6 +102,10 @@ export function SupportSection() {
 
   const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (turnstileReady && !turnstileToken) {
+      setSubmitError("Please complete the Cloudflare verification check before submitting.");
+      return;
+    }
     setSubmitting(true);
     setSubmitError("");
 
@@ -112,20 +120,24 @@ export function SupportSection() {
           category,
           subject,
           message,
+          turnstileToken,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
         setSubmitError(data.error || "Could not submit your ticket. Please check your details.");
+        setTurnstileReset((n) => n + 1);
       } else {
         setCreatedTicket(data.ticket);
         setLookupEmail(email);
         setSubject("");
         setMessage("");
         setOrderId("");
+        setTurnstileReset((n) => n + 1);
       }
     } catch {
       setSubmitError("Network error while submitting ticket. Please try again.");
+      setTurnstileReset((n) => n + 1);
     } finally {
       setSubmitting(false);
     }
@@ -238,35 +250,35 @@ export function SupportSection() {
             {activeMode === "create" ? (
               createdTicket ? (
                 <div className="max-w-lg mx-auto text-center py-6 space-y-5">
-                  <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+                  <div className="w-16 h-16 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="text-xl font-extrabold text-slate-900">
+                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
                       Support Ticket Created!
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                       Your request has been saved securely. Save your Ticket ID below to check staff replies anytime.
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
                     <div className="text-left">
-                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
                         Ticket ID
                       </span>
-                      <span className="font-mono font-bold text-sm text-blue-700">
+                      <span className="font-mono font-bold text-sm text-blue-700 dark:text-blue-400">
                         {createdTicket.ticketId}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => copyTicketId(createdTicket.ticketId)}
-                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/15 flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedId ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>Copied</span>
                         </>
                       ) : (
@@ -292,7 +304,7 @@ export function SupportSection() {
                     <button
                       type="button"
                       onClick={() => setCreatedTicket(null)}
-                      className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
                     >
                       Submit Another Request
                     </button>
@@ -301,14 +313,14 @@ export function SupportSection() {
               ) : (
                 <form onSubmit={handleSubmitTicket} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {submitError && (
-                    <div className="md:col-span-2 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                    <div className="md:col-span-2 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>{submitError}</span>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Your Name *
                     </label>
                     <input
@@ -317,12 +329,12 @@ export function SupportSection() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Rahul Sharma"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Email Address *
                     </label>
                     <input
@@ -331,12 +343,12 @@ export function SupportSection() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="your-email@gmail.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Order ID (Optional)
                     </label>
                     <input
@@ -344,21 +356,21 @@ export function SupportSection() {
                       value={orderId}
                       onChange={(e) => setOrderId(e.target.value)}
                       placeholder="e.g. ORD-..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Help Topic
                     </label>
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                     >
                       {TICKET_TOPICS.map((t) => (
-                        <option key={t} value={t}>
+                        <option key={t} value={t} className="bg-white dark:bg-[#131624]">
                           {t}
                         </option>
                       ))}
@@ -366,7 +378,7 @@ export function SupportSection() {
                   </div>
 
                   <div className="md:col-span-2 space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Subject *
                     </label>
                     <input
@@ -375,12 +387,12 @@ export function SupportSection() {
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="Brief summary of how we can help"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
                   <div className="md:col-span-2 space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 block">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                       Message *
                     </label>
                     <textarea
@@ -389,18 +401,29 @@ export function SupportSection() {
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Describe your question or issue clearly..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white resize-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-none"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <TurnstileWidget
+                      onVerify={(token) => {
+                        setTurnstileToken(token);
+                        if (token && submitError.includes("Cloudflare")) setSubmitError("");
+                      }}
+                      onReadyChange={setTurnstileReady}
+                      resetTrigger={turnstileReset}
                     />
                   </div>
 
                   <div className="md:col-span-2 flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                    <p className="text-xs text-slate-500 flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>Your details are encrypted and protected under buyer privacy.</span>
                     </p>
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || (turnstileReady && !turnstileToken)}
                       className="w-full sm:w-auto px-7 py-3 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -419,7 +442,7 @@ export function SupportSection() {
                       value={lookupEmail}
                       onChange={(e) => setLookupEmail(e.target.value)}
                       placeholder="Enter your ticket email address *"
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div className="sm:col-span-4">
@@ -428,7 +451,7 @@ export function SupportSection() {
                       value={lookupTicketId}
                       onChange={(e) => setLookupTicketId(e.target.value)}
                       placeholder="Ticket ID (optional)"
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -444,16 +467,16 @@ export function SupportSection() {
                 </form>
 
                 {lookupError && (
-                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300">
                     {lookupError}
                   </div>
                 )}
 
                 {hasSearched && !lookupLoading && tickets.length === 0 && !lookupError && (
-                  <div className="text-center py-10 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                  <div className="text-center py-10 bg-slate-50 dark:bg-[#0d0f1a] rounded-2xl border border-slate-200 dark:border-white/10 space-y-2">
                     <MessageSquare className="w-8 h-8 text-slate-400 mx-auto" />
-                    <p className="text-sm font-bold text-slate-800">No support tickets found</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No support tickets found</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Double-check your email address or submit a new support ticket.
                     </p>
                   </div>
@@ -464,50 +487,50 @@ export function SupportSection() {
                     {tickets.map((t) => (
                       <div
                         key={t.ticketId}
-                        className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+                        className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-blue-700">
+                              <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
                                 #{t.ticketId}
                               </span>
-                              <span className="text-xs text-slate-500">• {t.category}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">• {t.category}</span>
                             </div>
-                            <h4 className="text-sm font-bold text-slate-900 mt-0.5">
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                               {t.subject}
                             </h4>
                           </div>
                           <span
                             className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase ${
                               t.status === "resolved"
-                                ? "bg-emerald-100 text-emerald-800"
+                                ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300"
                                 : t.status === "in_progress"
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-amber-100 text-amber-800"
+                                ? "bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300"
+                                : "bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300"
                             }`}
                           >
                             {t.status.replace("_", " ")}
                           </span>
                         </div>
 
-                        <p className="text-xs sm:text-sm text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-[#131624] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
                           {t.message}
                         </p>
 
                         {t.replies && t.replies.length > 0 && (
-                          <div className="space-y-2 pl-3 border-l-2 border-blue-200">
+                          <div className="space-y-2 pl-3 border-l-2 border-blue-200 dark:border-blue-500/40">
                             {t.replies.map((r) => (
                               <div
                                 key={r.id}
                                 className={`p-3 rounded-xl text-xs ${
                                   r.sender === "support"
-                                    ? "bg-blue-50 border border-blue-200 text-slate-800"
-                                    : "bg-white border border-slate-200 text-slate-700"
+                                    ? "bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-slate-800 dark:text-slate-100"
+                                    : "bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200"
                                 }`}
                               >
                                 <div className="flex items-center justify-between font-bold mb-1">
-                                  <span className={r.sender === "support" ? "text-blue-700" : "text-slate-900"}>
+                                  <span className={r.sender === "support" ? "text-blue-700 dark:text-blue-400" : "text-slate-900 dark:text-white"}>
                                     {r.senderName}
                                   </span>
                                   <span className="text-[10px] text-slate-400 font-normal">
@@ -532,7 +555,7 @@ export function SupportSection() {
                               }))
                             }
                             placeholder="Write a follow-up message..."
-                            className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                            className="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
                           />
                           <button
                             type="button"
@@ -606,11 +629,11 @@ export function SupportSection() {
       <ScrollReveal>
         <div className="space-y-4">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-semibold mb-2">
               <HelpCircle className="w-3.5 h-3.5" />
               <span>Quick Answers</span>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
               Frequently Asked Questions
             </h3>
           </div>
@@ -621,12 +644,12 @@ export function SupportSection() {
               return (
                 <div
                   key={index}
-                  className="rounded-2xl bg-white border border-slate-200 overflow-hidden transition-all shadow-xs"
+                  className="rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden transition-all shadow-xs"
                 >
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : index)}
-                    className="w-full flex items-center justify-between p-5 text-left font-bold text-sm sm:text-base text-slate-900 cursor-pointer"
+                    className="w-full flex items-center justify-between p-5 text-left font-bold text-sm sm:text-base text-slate-900 dark:text-white cursor-pointer"
                   >
                     <span>{faq.q}</span>
                     <ChevronDown

@@ -269,7 +269,7 @@ function OrderLookupContent() {
         {/* Multiple Orders List */}
         {ordersList.length > 0 && !order && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Orders for {inputQuery} ({ordersList.length})
             </h2>
             <div className="grid grid-cols-1 gap-3">
@@ -277,35 +277,35 @@ function OrderLookupContent() {
                 <div
                   key={ord.orderId}
                   onClick={() => setOrder(ord)}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-blue-300 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="font-bold text-blue-700">#{ord.orderId}</span>
+                      <span className="font-bold text-blue-700 dark:text-blue-400">#{ord.orderId}</span>
                       <span className="text-slate-400">•</span>
-                      <span className="text-slate-500">
+                      <span className="text-slate-500 dark:text-slate-400">
                         {new Date(ord.createdAt).toLocaleDateString()}
                       </span>
                     </div>
-                    <p className="font-semibold text-sm text-slate-900">
+                    <p className="font-semibold text-sm text-slate-900 dark:text-white">
                       {ord.productName || "Trinitymart Product"}{" "}
-                      <span className="text-xs text-slate-500">(x{ord.quantity || 1})</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">(x{ord.quantity || 1})</span>
                     </p>
                   </div>
                   <div className="flex items-center justify-between sm:justify-end gap-3">
                     <div className="text-right">
-                      <span className="text-sm font-bold text-emerald-700">₹{ord.amount}</span>
-                      <span className="block text-[10px] text-slate-500 uppercase">
+                      <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">₹{ord.amount}</span>
+                      <span className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">
                         {ord.paymentMethod || "UPI"}
                       </span>
                     </div>
                     <span
                       className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase ${
                         ord.status === "confirmed"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
                           : ord.status === "pending"
-                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                          : "bg-rose-50 text-rose-700 border border-rose-200"
+                          ? "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
+                          : "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30"
                       }`}
                     >
                       {ord.status}
@@ -324,50 +324,50 @@ function OrderLookupContent() {
               <button
                 type="button"
                 onClick={() => setOrder(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               >
                 &larr; Back to all orders
               </button>
             )}
 
-            <div className="p-5 sm:p-7 rounded-2xl bg-white border border-slate-200 space-y-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+            <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-6 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-mono text-lg font-extrabold text-blue-700">
+                    <span className="font-mono text-lg font-extrabold text-blue-700 dark:text-blue-400">
                       #{order.orderId}
                     </span>
                     <button
                       type="button"
                       onClick={() => copyText(order.orderId, "hero-order-id")}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                     >
                       {copiedKey === "hero-order-id" ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
                     </button>
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Placed on {new Date(order.createdAt).toLocaleString()}
                   </p>
                 </div>
 
                 <div>
                   {order.status === "confirmed" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       Confirmed &amp; Delivered
                     </span>
                   ) : order.status === "pending" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                      <Clock className="w-4 h-4 text-amber-600 animate-pulse" />
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                      <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-pulse" />
                       Awaiting Payment Verification
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                      <AlertCircle className="w-4 h-4 text-rose-600" />
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                       {order.status}
                     </span>
                   )}
@@ -376,41 +376,41 @@ function OrderLookupContent() {
 
               {/* Milestones */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">1. Order Placed</span>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 mx-auto" />
-                  <span className="text-[11px] text-slate-500 block">Recorded</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">1. Order Placed</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Recorded</span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">2. Payment</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">2. Payment</span>
                   {order.status === "confirmed" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 mx-auto" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   ) : (
                     <Clock className="w-4 h-4 text-amber-500 mx-auto animate-pulse" />
                   )}
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {order.status === "confirmed" ? "Verified" : "Pending"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">3. Delivery</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">3. Delivery</span>
                   {order.status === "confirmed" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 mx-auto" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   ) : (
                     <Clock className="w-4 h-4 text-slate-400 mx-auto" />
                   )}
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {order.status === "confirmed" ? "Assigned" : "Queued"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">4. Email Copy</span>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">4. Email Copy</span>
                   {order.emailOpened || order.emailStatus === "sent" ? (
-                    <Mail className="w-4 h-4 text-blue-600 mx-auto" />
+                    <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400 mx-auto" />
                   ) : (
                     <Clock className="w-4 h-4 text-slate-400 mx-auto" />
                   )}
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {order.emailOpened ? "Opened" : order.emailStatus === "sent" ? "Sent" : "Pending"}
                   </span>
                 </div>
@@ -418,47 +418,47 @@ function OrderLookupContent() {
 
               {/* Order Key Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">Product</span>
-                  <span className="font-bold text-slate-900 text-sm block truncate">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Product</span>
+                  <span className="font-bold text-slate-900 dark:text-white text-sm block truncate">
                     {order.productName || "Digital Key"}
                   </span>
-                  <span className="text-slate-500">Qty: {order.quantity || 1}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Qty: {order.quantity || 1}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">Amount Paid</span>
-                  <span className="font-bold text-emerald-700 text-base block">₹{order.amount}</span>
-                  <span className="text-slate-500">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Amount Paid</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 text-base block">₹{order.amount}</span>
+                  <span className="text-slate-500 dark:text-slate-400">
                     ~${((Number(order.amount) || 0) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">Method</span>
-                  <span className="font-bold text-blue-700 text-sm block uppercase">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Method</span>
+                  <span className="font-bold text-blue-700 dark:text-blue-400 text-sm block uppercase">
                     {order.paymentMethod === "crypto" ? "Crypto (Atlos)" : "UPI Gateway"}
                   </span>
-                  <span className="text-slate-500 truncate block">
+                  <span className="text-slate-500 dark:text-slate-400 truncate block">
                     {order.utr ? `Ref: ${order.utr}` : "Awaiting confirmation"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">Email</span>
-                  <span className="font-bold text-slate-900 text-xs block truncate select-all">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Email</span>
+                  <span className="font-bold text-slate-900 dark:text-white text-xs block truncate select-all">
                     {order.email}
                   </span>
-                  <span className="text-emerald-700 text-[10px] font-semibold">Protected Delivery</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold">Protected Delivery</span>
                 </div>
               </div>
             </div>
 
             {order.status === "confirmed" && (
-              <div className="p-5 sm:p-7 rounded-2xl bg-white border border-slate-200 space-y-4 shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                   <div className="space-y-1">
-                    <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                       Delivered Credentials
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Copy or download your credentials below.
                     </p>
                   </div>
@@ -466,7 +466,7 @@ function OrderLookupContent() {
                     <button
                       type="button"
                       onClick={() => handleDownloadCredentials(order)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download .TXT</span>
@@ -475,7 +475,7 @@ function OrderLookupContent() {
                       type="button"
                       onClick={() => handleResendCredentials(order)}
                       disabled={resendingEmail}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Mail className="w-3.5 h-3.5" />
                       <span>{resendingEmail ? "Sending…" : "Resend Email"}</span>
@@ -487,8 +487,8 @@ function OrderLookupContent() {
                   <div
                     className={`p-3 rounded-xl text-xs font-medium border ${
                       resendFeedback.type === "success"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                        : "bg-rose-50 border-rose-200 text-rose-700"
+                        ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                        : "bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                     }`}
                   >
                     {resendFeedback.text}
@@ -497,11 +497,11 @@ function OrderLookupContent() {
 
                 <div className="space-y-3">
                   {(order.deliveredCredentials || []).length === 0 ? (
-                    <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-3">
-                      <ShieldCheck className="w-8 h-8 text-blue-600 mx-auto" />
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-3">
+                      <ShieldCheck className="w-8 h-8 text-blue-600 dark:text-blue-400 mx-auto" />
                       <div className="space-y-1">
-                        <p className="text-sm font-bold text-slate-900">Credentials Privacy Protected</p>
-                        <p className="text-xs text-slate-600 max-w-md mx-auto">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">Credentials Privacy Protected</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
                           For your security, email-only searches hide raw passwords. Search using your exact Order ID or resend the encrypted copy to your inbox.
                         </p>
                       </div>
@@ -524,10 +524,10 @@ function OrderLookupContent() {
                       return (
                         <div
                           key={cIdx}
-                          className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 font-mono text-xs"
+                          className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5 font-mono text-xs"
                         >
-                          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                            <span className="font-bold text-blue-700 uppercase text-[11px]">
+                          <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
+                            <span className="font-bold text-blue-700 dark:text-blue-400 uppercase text-[11px]">
                               Unit #{cIdx + 1}
                             </span>
                             <button
@@ -536,10 +536,10 @@ function OrderLookupContent() {
                                 const credText = `Email/User: ${cred.email}\nPassword: ${effectivePass || "N/A"}${cred.token ? `\nToken: ${cred.token}` : ""}${cred.twoFactorKey ? `\n2FA: ${cred.twoFactorKey}` : ""}`;
                                 copyText(credText, `all-${credKey}`);
                               }}
-                              className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                              className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 cursor-pointer"
                             >
                               {copiedKey === `all-${credKey}` ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -548,39 +548,39 @@ function OrderLookupContent() {
                           </div>
 
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-500 text-[11px] w-20 shrink-0">Email / ID:</span>
-                            <span className="text-slate-900 font-semibold truncate select-all flex-1">
+                            <span className="text-slate-500 dark:text-slate-400 text-[11px] w-20 shrink-0">Email / ID:</span>
+                            <span className="text-slate-900 dark:text-white font-semibold truncate select-all flex-1">
                               {cred.email}
                             </span>
                             <button
                               type="button"
                               onClick={() => copyText(cred.email, `em-${credKey}`)}
-                              className="p-1 text-slate-400 hover:text-slate-800 cursor-pointer"
+                              className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                             >
-                              {copiedKey === `em-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedKey === `em-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           </div>
 
                           {effectivePass && (
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500 text-[11px] w-20 shrink-0">Password:</span>
-                              <span className="text-emerald-700 font-semibold truncate select-all flex-1">
+                              <span className="text-slate-500 dark:text-slate-400 text-[11px] w-20 shrink-0">Password:</span>
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold truncate select-all flex-1">
                                 {isPassVisible ? effectivePass : "••••••••••••"}
                               </span>
                               <div className="flex items-center gap-1">
                                 <button
                                   type="button"
                                   onClick={() => togglePasswordVisibility(credKey)}
-                                  className="p-1 text-slate-400 hover:text-slate-800 cursor-pointer"
+                                  className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                                 >
                                   {isPassVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => copyText(effectivePass, `pw-${credKey}`)}
-                                  className="p-1 text-slate-400 hover:text-slate-800 cursor-pointer"
+                                  className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                                 >
-                                  {copiedKey === `pw-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {copiedKey === `pw-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                                 </button>
                               </div>
                             </div>
@@ -588,32 +588,32 @@ function OrderLookupContent() {
 
                           {cred.token && (
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500 text-[11px] w-20 shrink-0">Token / Key:</span>
-                              <span className="text-blue-700 font-semibold truncate select-all flex-1">
+                              <span className="text-slate-500 dark:text-slate-400 text-[11px] w-20 shrink-0">Token / Key:</span>
+                              <span className="text-blue-700 dark:text-blue-400 font-semibold truncate select-all flex-1">
                                 {cred.token}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyText(cred.token || "", `tok-${credKey}`)}
-                                className="p-1 text-slate-400 hover:text-slate-800 cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                               >
-                                {copiedKey === `tok-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedKey === `tok-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
                             </div>
                           )}
 
                           {cred.twoFactorKey && (
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500 text-[11px] w-20 shrink-0">2FA Secret:</span>
-                              <span className="text-amber-700 font-semibold truncate select-all flex-1">
+                              <span className="text-slate-500 dark:text-slate-400 text-[11px] w-20 shrink-0">2FA Secret:</span>
+                              <span className="text-amber-700 dark:text-amber-400 font-semibold truncate select-all flex-1">
                                 {cred.twoFactorKey}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => copyText(cred.twoFactorKey || "", `2fa-${credKey}`)}
-                                className="p-1 text-slate-400 hover:text-slate-800 cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                               >
-                                {copiedKey === `2fa-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedKey === `2fa-${credKey}` ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
                             </div>
                           )}
@@ -626,14 +626,14 @@ function OrderLookupContent() {
             )}
 
             {order.status === "pending" && (
-              <div className="p-5 sm:p-6 rounded-2xl bg-amber-50 border border-amber-200 space-y-4">
+              <div className="p-5 sm:p-6 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 space-y-4">
                 <div className="flex items-start gap-3">
-                  <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <h3 className="text-base font-bold text-amber-900">
+                    <h3 className="text-base font-bold text-amber-900 dark:text-amber-200">
                       Payment Verification in Progress
                     </h3>
-                    <p className="text-xs text-amber-800">
+                    <p className="text-xs text-amber-800 dark:text-amber-300">
                       If you already sent payment, our reconciler usually confirms and delivers within 15–60 seconds.
                     </p>
                   </div>
@@ -650,7 +650,7 @@ function OrderLookupContent() {
                   </button>
                   <Link
                     href="/support"
-                    className="px-4 py-2 rounded-full bg-white border border-amber-300 text-amber-900 font-semibold text-xs flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-full bg-white dark:bg-white/10 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 font-semibold text-xs flex items-center gap-1.5"
                   >
                     <LifeBuoy className="w-3.5 h-3.5" />
                     <span>Open Support Ticket</span>
@@ -662,12 +662,12 @@ function OrderLookupContent() {
         )}
 
         {/* Footer Support Card */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-xs">
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-xs">
           <div className="space-y-1">
-            <h4 className="text-sm font-bold text-slate-900">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
               Need help finding your order or activation?
             </h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Submit a ticket directly to our MongoDB support desk or chat with our team 24/7.
             </p>
           </div>
@@ -688,7 +688,7 @@ export default function OrderLookupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center text-slate-500 text-sm">
+        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#090910] flex items-center justify-center text-slate-500 dark:text-slate-400 text-sm">
           Loading Order Lookup Portal…
         </div>
       }

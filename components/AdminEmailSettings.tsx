@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Upload, Sparkles, Send, CheckCircle, AlertCircle, RefreshCw, Eye, ShieldCheck, Mail, ExternalLink, Image as ImageIcon, Key, Lock, Check, HelpCircle } from "lucide-react";
+import { Upload, Sparkles, Send, CheckCircle, AlertCircle, RefreshCw, Eye, ShieldCheck, Mail, ExternalLink, Image as ImageIcon, Key, Lock, Check, HelpCircle, Globe } from "lucide-react";
 
 interface AdminEmailSettingsProps {
   adminPassword: string;
@@ -13,6 +13,13 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Website Favicon state
+  const [faviconUrl, setFaviconUrl] = useState<string>("");
+  const [faviconInputUrl, setFaviconInputUrl] = useState<string>("");
+  const [faviconSaving, setFaviconSaving] = useState(false);
+  const [faviconCacheBust, setFaviconCacheBust] = useState<number>(Date.now());
+  const [faviconStatus, setFaviconStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Test email state
   const [sendingTest, setSendingTest] = useState(false);
@@ -44,19 +51,100 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
   const [smtpStatus, setSmtpStatus] = useState<{ type: "success" | "error"; text: string; details?: string } | null>(null);
   const [hasStoredPassword, setHasStoredPassword] = useState(false);
 
-  // Fetch current admin profile pic and SMTP config on mount
+  // Fetch current admin profile pic, favicon, and SMTP config on mount
   useEffect(() => {
     fetchProfilePic();
+    fetchFaviconConfig();
     fetchSmtpConfig();
   }, [adminPassword]);
+
+  const fetchFaviconConfig = async () => {
+    try {
+      const res = await fetch("/api/admin/favicon", {
+        headers: adminPassword ? { "x-admin-password": adminPassword } : {},
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const url = data.faviconUrl || "";
+        setFaviconUrl(url);
+        setFaviconInputUrl(url.startsWith("data:") ? "" : url);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch favicon setting:", err);
+    }
+  };
+
+  const applyBrowserFaviconRefresh = (nextBust: number) => {
+    if (typeof document === "undefined") return;
+    const links = document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"]');
+    links.forEach((lnk) => {
+      lnk.href = `/api/favicon?v=${nextBust}`;
+    });
+  };
+
+  const handleSaveFavicon = async (valueToSave?: string) => {
+    const finalFav = (valueToSave !== undefined ? valueToSave : faviconInputUrl).trim();
+    setFaviconSaving(true);
+    setFaviconStatus(null);
+    try {
+      const res = await fetch("/api/admin/favicon", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(adminPassword ? { "x-admin-password": adminPassword } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({ faviconUrl: finalFav }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to update website favicon");
+      }
+      setFaviconUrl(data.faviconUrl || "");
+      const bust = Date.now();
+      setFaviconCacheBust(bust);
+      applyBrowserFaviconRefresh(bust);
+      setFaviconStatus({
+        type: "success",
+        text: data.message || "Website favicon updated!",
+      });
+    } catch (err: unknown) {
+      setFaviconStatus({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save website favicon",
+      });
+    } finally {
+      setFaviconSaving(false);
+    }
+  };
+
+  const handleFaviconUpload = (file: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/") && !file.name.endsWith(".ico")) {
+      alert("Please select an image or .ico file (PNG, ICO, SVG, WebP, JPG).");
+      return;
+    }
+    if (file.size > 600 * 1024) {
+      alert("Favicon image must be smaller than 600 KB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setFaviconInputUrl("");
+        handleSaveFavicon(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const fetchProfilePic = async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/profile", {
-        headers: {
-          "x-admin-password": adminPassword,
-        },
+        headers: adminPassword ? { "x-admin-password": adminPassword } : {},
+        credentials: "include",
       });
       if (res.ok) {
         const data = await res.json();
@@ -261,82 +349,38 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       
-      {/* ── TOP HERO HEADER ── */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-linear-to-r from-[#14192b] via-[#101424] to-[#16122a] border border-slate-200 dark:border-white/10 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400 text-xs font-mono font-bold tracking-wider uppercase">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Email &amp; Discord Dispatch Engine</span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-              Admin Profile &amp; Notification Settings
+      {/* ── CLEAN BRANDING & SETTINGS HEADER ── */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Branding, Favicon &amp; Email Settings
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-              Configure your admin profile picture, test automated buyer emails, and verify Discord channel purchase &amp; restock alerts.
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl">
+              Customize your site favicon, admin sender avatar, Gmail SMTP credentials, and test alerts.
             </p>
           </div>
 
-          {/* Action Buttons: Test Purchase + Test Restock + Test Email */}
-          <div className="shrink-0 flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2.5">
+          {/* Action Buttons */}
+          <div className="shrink-0 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handleSendTestDiscord("purchase")}
               disabled={sendingDiscordTest}
-              className="px-3.5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752c4] text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:shadow-[#5865F2]/25 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Send a sample purchase notification to your Discord server"
+              className="px-3 py-2 rounded-xl bg-[#5865F2] hover:bg-[#4752c4] text-white font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {sendingDiscordTest && sendingDiscordType === "purchase" ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Testing…</span>
-                </>
-              ) : (
-                <>
-                  <span>🛒</span>
-                  <span>Test Purchase Alert</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSendTestDiscord("restock")}
-              disabled={sendingDiscordTest}
-              className="px-3.5 py-2.5 rounded-xl bg-linear-to-r from-[#6366f1] to-[#a855f7] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:shadow-[#6366f1]/25 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Send a sample product restock notification to your Discord server"
-            >
-              {sendingDiscordTest && sendingDiscordType === "restock" ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Testing…</span>
-                </>
-              ) : (
-                <>
-                  <span>🚀</span>
-                  <span>Test Restock Alert</span>
-                </>
-              )}
+              <Send className="w-3.5 h-3.5" />
+              <span>{sendingDiscordTest && sendingDiscordType === "purchase" ? "Testing…" : "Test Discord"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleSendTestEmail}
               disabled={sendingTest}
-              className="px-4 py-2.5 rounded-xl bg-linear-to-r from-[#06b6d4] via-[#2563eb] to-[#7c3aed] text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:shadow-[#06b6d4]/25 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {sendingTest ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Sending…</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Test Email</span>
-                </>
-              )}
+              <Mail className="w-3.5 h-3.5" />
+              <span>{sendingTest ? "Sending…" : "Test Email"}</span>
             </button>
           </div>
         </div>
@@ -688,40 +732,102 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
             )}
           </div>
 
-          {/* Email Architecture Features Card */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 text-xs">
-            <h4 className="font-bold text-slate-900 dark:text-slate-100 uppercase font-mono tracking-wider text-[11px]">
-              Gradient Email Enhancements Active
-            </h4>
-            <div className="space-y-2.5 text-slate-500 dark:text-slate-400">
-              <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-                <span className="text-base">👤</span>
-                <div>
-                  <strong className="text-slate-900 dark:text-slate-100 block">Admin Profile Picture:</strong>
-                  Avatar ring with glowing gradient, official dispatcher badge, and store verification.
-                </div>
+          {/* Website Favicon Manager Card */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Website Favicon
+                </h3>
               </div>
-              <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-                <span className="text-base">🎉</span>
-                <div>
-                  <strong className="text-slate-900 dark:text-slate-100 block">Gradient Thank You Banner:</strong>
-                  Warm celebratory header acknowledging buyer and confirming instant automated dispatch.
-                </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
+                BROWSER TAB ICON
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+              <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={faviconUrl || `/api/favicon?v=${faviconCacheBust}`}
+                  alt="Website Favicon Preview"
+                  className="w-8 h-8 object-contain"
+                />
               </div>
-              <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-                <span className="text-base">🔑</span>
-                <div>
-                  <strong className="text-slate-900 dark:text-slate-100 block">Gradient Credentials Cards:</strong>
-                  Vibrant cyan/blue badge, high-contrast monospace boxes for Account ID, Password, and 2FA.
-                </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">
+                  {faviconUrl ? "Custom Favicon Active" : "Default Trinitymart Icon"}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Displayed in browser tabs &amp; bookmarks (PNG, ICO, SVG, or WebP).
+                </p>
               </div>
-              <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-                <span className="text-base">📄</span>
-                <div>
-                  <strong className="text-slate-900 dark:text-slate-100 block">Glowing Gradient Invoice Link:</strong>
-                  Official invoice summary and glowing button linking to the live web receipt portal.
-                </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={faviconInputUrl}
+                  onChange={(e) => setFaviconInputUrl(e.target.value)}
+                  placeholder="Paste Favicon URL (https://...)"
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSaveFavicon(faviconInputUrl)}
+                  disabled={faviconSaving || !faviconInputUrl.trim()}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  Apply
+                </button>
               </div>
+
+              <div className="flex items-center gap-2">
+                <label className="flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                  <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{faviconSaving ? "Saving…" : "Upload Favicon"}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.ico"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleFaviconUpload(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFaviconInputUrl("");
+                    handleSaveFavicon("");
+                  }}
+                  disabled={faviconSaving}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Reset
+                </button>
+              </div>
+
+              {faviconStatus && (
+                <div
+                  className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                    faviconStatus.type === "success"
+                      ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                      : "bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
+                  }`}
+                >
+                  {faviconStatus.type === "success" ? (
+                    <CheckCircle className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{faviconStatus.text}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

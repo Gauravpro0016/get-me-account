@@ -2,6 +2,11 @@ import { NextRequest } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
 
 export function getClientIp(req: NextRequest): string {
+  // When behind Cloudflare proxy, cf-connecting-ip is set by Cloudflare edge and cannot be spoofed
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp && cfIp.trim()) return cfIp.trim();
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp && realIp.trim()) return realIp.trim();
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded.split(",");
@@ -9,10 +14,6 @@ export function getClientIp(req: NextRequest): string {
       return parts[0].trim();
     }
   }
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
   return "127.0.0.1";
 }
 

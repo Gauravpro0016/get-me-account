@@ -10,7 +10,24 @@ import { AdminBotManager } from "@/components/AdminBotManager";
 import { AdminSupportManager } from "@/components/AdminSupportManager";
 import { APP_CONFIG } from "@/lib/config";
 import { useTheme } from "@/lib/theme-context";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
+import {
+  Sun,
+  Moon,
+  Monitor,
+  Shield,
+  RefreshCw,
+  LogOut,
+  Power,
+  CreditCard,
+  ShoppingBag,
+  Package,
+  TicketPercent,
+  Palette,
+  LifeBuoy,
+  Bot,
+  Magnet,
+} from "lucide-react";
 
 type Credential = {
   id: string;
@@ -131,6 +148,9 @@ export default function AdminPage() {
   const [authInput, setAuthInput] = useState("");
   const [authError, setAuthError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+  const [loginTurnstileToken, setLoginTurnstileToken] = useState("");
+  const [loginTurnstileReady, setLoginTurnstileReady] = useState(false);
+  const [loginTurnstileReset, setLoginTurnstileReset] = useState(0);
 
   // ── Navigation Tab ───────────────────────────────────────────────────────
   const [tab, setTab] = useState<"orders" | "recovery" | "products" | "coupons" | "email" | "bot" | "support">("orders");
@@ -305,21 +325,30 @@ export default function AdminPage() {
       setAuthError("Please enter your admin password.");
       return;
     }
+    if (loginTurnstileReady && !loginTurnstileToken) {
+      setAuthError("Please complete the Cloudflare verification check first.");
+      return;
+    }
     setAuthLoading(true);
     try {
       const res = await fetch("/api/admin/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: cleanInput }),
+        body: JSON.stringify({
+          password: cleanInput,
+          turnstileToken: loginTurnstileToken,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) {
         setAuthError(data.error || "Too many attempts. Your IP has been temporarily rate-limited.");
+        setLoginTurnstileReset((n) => n + 1);
         setAuthLoading(false);
         return;
       }
       if (!res.ok) {
         setAuthError(data.error || "Wrong password. Try again.");
+        setLoginTurnstileReset((n) => n + 1);
         setAuthLoading(false);
         return;
       }
@@ -417,11 +446,12 @@ export default function AdminPage() {
   };
 
   const fetchCredentials = useCallback(async () => {
-    if (!password) return;
+    if (!authenticated && !password) return;
     setFetchStatus("loading");
     try {
       const res = await fetch("/api/admin/credentials", {
-        headers: { "x-admin-password": password },
+        headers: password ? { "x-admin-password": password } : {},
+        credentials: "include",
       });
       if (res.status === 401) {
         handleLogout();
@@ -435,14 +465,15 @@ export default function AdminPage() {
     } catch {
       setFetchStatus("error");
     }
-  }, [password, handleLogout]);
+  }, [authenticated, password, handleLogout]);
 
   const fetchOrders = useCallback(async () => {
-    if (!password) return;
+    if (!authenticated && !password) return;
     setOrdersLoading(true);
     try {
       const res = await fetch("/api/admin/orders", {
-        headers: { "x-admin-password": password },
+        headers: password ? { "x-admin-password": password } : {},
+        credentials: "include",
       });
       if (res.status === 401) {
         handleLogout();
@@ -457,13 +488,14 @@ export default function AdminPage() {
     } finally {
       setOrdersLoading(false);
     }
-  }, [password, handleLogout]);
+  }, [authenticated, password, handleLogout]);
 
   const fetchMaintenance = useCallback(async () => {
-    if (!password) return;
+    if (!authenticated && !password) return;
     try {
       const res = await fetch("/api/admin/maintenance", {
-        headers: { "x-admin-password": password },
+        headers: password ? { "x-admin-password": password } : {},
+        credentials: "include",
       });
       if (res.ok) {
         const data = await res.json();
@@ -473,10 +505,10 @@ export default function AdminPage() {
     } catch (err) {
       console.warn("Could not fetch maintenance mode:", err);
     }
-  }, [password]);
+  }, [authenticated, password]);
 
   const handleToggleMaintenance = async (enable: boolean, customReason?: string) => {
-    if (!password) return;
+    if (!authenticated && !password) return;
     setMaintenanceLoading(true);
     setMaintenanceFeedback(null);
     try {
@@ -484,8 +516,9 @@ export default function AdminPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-admin-password": password,
+          ...(password ? { "x-admin-password": password } : {}),
         },
+        credentials: "include",
         body: JSON.stringify({
           enabled: enable,
           reason: customReason || (enable ? "Emergency security audit & defense hardening in progress" : "Normal operations"),
@@ -1999,10 +2032,19 @@ export default function AdminPage() {
               )}
             </div>
 
+            <TurnstileWidget
+              onVerify={(token) => {
+                setLoginTurnstileToken(token);
+                if (token && authError.includes("Cloudflare")) setAuthError("");
+              }}
+              onReadyChange={setLoginTurnstileReady}
+              resetTrigger={loginTurnstileReset}
+            />
+
             <button
               id="admin-login-btn"
               onClick={handleLogin}
-              disabled={authLoading}
+              disabled={authLoading || (loginTurnstileReady && !loginTurnstileToken)}
               className="w-full py-3.5 px-4 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 active:scale-[0.98] transition-all shadow-lg shadow-blue-600/20 cursor-pointer flex items-center justify-center gap-2"
             >
               {authLoading ? (
@@ -2027,41 +2069,56 @@ export default function AdminPage() {
   }
 
   // ── Main Dashboard ────────────────────────────────────────────────────────
+  const navTabs = [
+    { id: "orders", label: "Orders", icon: ShoppingBag, count: orders.length },
+    { id: "products", label: "Products", icon: Package },
+    { id: "support", label: "Support", icon: LifeBuoy },
+    { id: "coupons", label: "Coupons", icon: TicketPercent },
+    { id: "recovery", label: "Recovery", icon: Magnet },
+    { id: "bot", label: "Bots", icon: Bot },
+    { id: "email", label: "Branding & Favicon", icon: Palette },
+  ] as const;
+
   return (
     <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-300">
-      {/* ── Top Notch-Inspired Header ── */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#0d0f1a]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
-          <div className="flex items-center justify-between gap-2.5 sm:gap-4 flex-wrap">
-            {/* Brand Title & Status */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 text-white flex items-center justify-center text-base sm:text-lg shadow-sm shrink-0">
-                🛡️
+      {/* ── Clean Modern Admin Header ── */}
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#0d0f1a]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Row 1: Brand + Primary Actions */}
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                <Shield className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-                    Trinitymart <span className="text-blue-600 dark:text-blue-400">Operations</span>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                    Trinitymart Admin
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-bold shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    MongoDB Live
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      maintenanceMode
+                        ? "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
+                        : "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        maintenanceMode ? "bg-rose-500" : "bg-emerald-500 animate-pulse"
+                      }`}
+                    />
+                    {maintenanceMode ? "Offline" : "Live"}
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">
-                  Encrypted Session • Automated Fulfillment &amp; Support Active
-                </p>
               </div>
             </div>
 
-            {/* Navigation Controls & Action Buttons */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Auto Theme Toggle */}
               <button
                 type="button"
                 onClick={cycleAdminTheme}
                 title={`Theme: ${preference.toUpperCase()} (${theme})`}
-                className="px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 {preference === "auto" ? (
                   <Monitor className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -2070,103 +2127,59 @@ export default function AdminPage() {
                 ) : (
                   <Sun className="w-3.5 h-3.5 text-amber-500" />
                 )}
-                <span className="hidden sm:inline uppercase">{preference}</span>
+                <span className="hidden sm:inline uppercase text-[11px]">{preference}</span>
               </button>
 
-              {/* Desktop Direct Navigation Tabs */}
-              <div className="hidden xl:flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-full border border-slate-200 dark:border-white/10 shrink-0 text-xs">
-                {[
-                  { id: "orders", label: "Orders", icon: "🧾", count: orders.length },
-                  { id: "recovery", label: "Cart Recovery", icon: "🧲" },
-                  { id: "products", label: "Stock", icon: "📦" },
-                  { id: "coupons", label: "Coupons", icon: "🎟️" },
-                  { id: "email", label: "Branding", icon: "🎨" },
-                  { id: "support", label: "Support", icon: "🎫" },
-                  { id: "bot", label: "Bots", icon: "🤖" },
-                ].map((item) => {
-                  const isActive = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setTab(item.id as any)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                        isActive
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10"
-                      }`}
-                    >
-                      <span>{item.icon}</span>
-                      <span>{item.label}</span>
-                      {item.count !== undefined && (
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                            isActive ? "bg-white/20 text-white" : "bg-white dark:bg-white/10 text-blue-600 dark:text-blue-400"
-                          }`}
-                        >
-                          {item.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Expand Button to Choose Navbar Option in Admin */}
-              <button
-                type="button"
-                onClick={() => setIsNavExpanded(!isNavExpanded)}
-                className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3 sm:py-2 rounded-xl border text-xs sm:text-sm font-mono font-bold transition-all cursor-pointer shadow-sm ${
-                  isNavExpanded
-                    ? "bg-blue-600 text-white border-blue-500 dark:border-blue-400 shadow-md shadow-[#8083ff]/20"
-                    : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-white/10 hover:border-blue-500/40 dark:border-blue-400/40"
-                }`}
-                aria-expanded={isNavExpanded}
-                title="Expand then choose option of navbar in admin"
-              >
-                <span>
-                  {tab === "orders" ? "🧾" : tab === "recovery" ? "🧲" : tab === "products" ? "📦" : tab === "coupons" ? "🎟️" : tab === "email" ? "🎨" : tab === "support" ? "🎫" : "🤖"}
-                </span>
-                <span className="font-bold xl:hidden">
-                  {tab === "orders" ? "Orders" : tab === "recovery" ? "Recovery" : tab === "products" ? "Products" : tab === "coupons" ? "Coupons" : tab === "email" ? "Branding" : tab === "support" ? "Support" : "Bots"}
-                </span>
-                <span className="hidden xl:inline font-bold">
-                  {isNavExpanded ? "Close Drawer" : "Choose Section"}
-                </span>
-                {tab === "orders" && (
-                  <span className={`xl:hidden text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isNavExpanded ? "bg-blue-600/20 dark:bg-blue-500/20 text-white" : "bg-blue-600/20 text-blue-600 dark:text-blue-400"
-                  }`}>
-                    {orders.length}
-                  </span>
-                )}
-                <span className={`text-[10px] opacity-70 transition-transform duration-200 ${isNavExpanded ? "rotate-180" : ""}`}>
-                  ▼
-                </span>
-              </button>
-
-              {/* Direct Quick Payment Tool Button */}
               <button
                 type="button"
                 onClick={() => setShowPaymentLookupModal(true)}
-                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/40 dark:border-blue-400/40 text-blue-600 dark:text-blue-400 hover:text-white text-xs font-mono font-bold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
-                title="Lookup Crypto or UPI Payment"
+                className="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Verify Crypto or UPI Payment"
               >
-                <span>💎</span>
-                <span className="hidden xs:inline">Check Pay</span>
+                <CreditCard className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Verify Pay</span>
               </button>
 
-              {/* ── EMERGENCY WEBSITE POWER SWITCH (KILL-SWITCH) ── */}
+              <button
+                type="button"
+                onClick={() => {
+                  fetchSessions();
+                  setShowSessionsModal(true);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title={adminIp ? `Sessions (IP: ${adminIp})` : "Active Sessions"}
+              >
+                <Shield className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <span className="hidden md:inline">Sessions</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  fetchOrders();
+                  fetchCredentials();
+                }}
+                disabled={ordersLoading || fetchStatus === "loading"}
+                className="p-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                title="Refresh Data"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    ordersLoading || fetchStatus === "loading" ? "animate-spin" : ""
+                  }`}
+                />
+              </button>
+
               {maintenanceMode ? (
                 <button
                   type="button"
                   onClick={() => handleToggleMaintenance(false)}
                   disabled={maintenanceLoading}
-                  className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-black text-xs font-mono font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-emerald-500/25 animate-pulse"
-                  title="Website is currently OFFLINE. Click to Turn ON Website!"
+                  className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  title="Storefront is OFFLINE. Click to bring back online"
                 >
-                  <span>⚡</span>
-                  <span className="font-black">Turn Site ON</span>
+                  <Power className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Go Online</span>
                 </button>
               ) : (
                 <button
@@ -2176,174 +2189,87 @@ export default function AdminPage() {
                     setShowMaintenanceModal(true);
                   }}
                   disabled={maintenanceLoading}
-                  className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-500/40 text-red-300 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
-                  title="Emergency Kill-Switch: Turn OFF Website / Stop Attacks"
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Pause Storefront (Maintenance Mode)"
                 >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="hidden xs:inline">Turn OFF Site</span>
-                  <span className="xs:hidden">Off</span>
+                  <Power className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Pause Site</span>
                 </button>
               )}
 
-              {/* Connected Admin IP Badge */}
-              {adminIp && (
-                <div
-                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-[11px] font-mono text-slate-500 dark:text-slate-400"
-                  title={`Your Admin IP: ${adminIp}`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>IP: <strong className="text-slate-900 dark:text-slate-100">{adminIp}</strong></span>
-                </div>
-              )}
-
-              {/* Sessions & Security Manager Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  fetchSessions();
-                  setShowSessionsModal(true);
-                }}
-                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="View Connected IPs & Manage Active Login Sessions"
-              >
-                <span>🛡️</span>
-                <span className="hidden sm:inline">Sessions</span>
-              </button>
-
-              {/* Refresh Database Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  fetchOrders();
-                  fetchCredentials();
-                }}
-                disabled={ordersLoading || fetchStatus === "loading"}
-                className="p-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                title="Refresh Database"
-              >
-                <span className={ordersLoading || fetchStatus === "loading" ? "inline-block animate-spin" : ""}>
-                  🔄
-                </span>
-                <span className="hidden md:inline">Refresh</span>
-              </button>
-
-              {/* Logout Button */}
               <button
                 type="button"
                 id="admin-logout-btn"
                 onClick={handleLogout}
-                className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-50 dark:bg-rose-500/15 border border-rose-300/30 dark:border-rose-400/30 text-rose-600 dark:text-rose-300 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
-                title="End your admin session and securely log out"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-rose-600 hover:text-white border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Logout"
               >
-                <span>🚪</span>
-                <span>Logout</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Logout</span>
               </button>
             </div>
           </div>
 
-          {/* Expandable Navigation Drawer (Opens cleanly when user clicks expand button) */}
-          {isNavExpanded && (
-            <div className="mt-3 p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200 dark:border-white/10">
-                <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
-                  Select Dashboard Navigation
-                </span>
+          {/* Row 2: Clean Single Tab Bar */}
+          <nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 pt-0.5">
+            {navTabs.map((item) => {
+              const Icon = item.icon;
+              const isActive = tab === item.id;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => setIsNavExpanded(false)}
-                  className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 text-xs font-mono p-1 rounded hover:bg-white dark:bg-[#131624] cursor-pointer"
+                  onClick={() => setTab(item.id)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                  }`}
                 >
-                  ✕ Close Menu
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5">
-                {[
-                  { id: "orders", label: "Customer Orders", icon: "🧾", desc: "Live receipts, telemetry & date audit", count: orders.length },
-                  { id: "recovery", label: "Cart Recovery", icon: "🧲", desc: "Recover abandoned checkouts & lost sales" },
-                  { id: "products", label: "Products & Stock", icon: "📦", desc: "Product catalog & inventory pool" },
-                  { id: "coupons", label: "Promo Coupons", icon: "🎟️", desc: "Discount codes & volume perks" },
-                  { id: "email", label: "Email & Branding", icon: "🎨", desc: "SMTP telemetry & store profile" },
-                  { id: "support", label: "Support Desk", icon: "🎫", desc: "Customer support tickets (MongoDB)" },
-                  { id: "bot", label: "Telegram & Discord Bots", icon: "🤖", desc: "Webhook alerts & remote bot commands" },
-                ].map((item) => {
-                  const isActive = tab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setTab(item.id as any);
-                        setIsNavExpanded(false);
-                      }}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                  {"count" in item && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                         isActive
-                          ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-white shadow-md shadow-[#8083ff]/10"
-                          : "bg-white dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10 hover:border-slate-200 dark:border-white/15"
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200"
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-2xl shrink-0 p-1 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-                          {item.icon}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
-                            {item.label}
-                          </div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                            {item.desc}
-                          </div>
-                        </div>
-                      </div>
-
-                      {item.count !== undefined ? (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 dark:border-blue-400/30 font-bold shrink-0">
-                          {item.count}
-                        </span>
-                      ) : isActive ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 text-xs font-bold shrink-0 font-mono">● Active</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
       {/* ── Main Content Container ── */}
-      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* ── EMERGENCY OFFLINE LOCKDOWN BANNER ── */}
         {maintenanceMode && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-red-950/95 via-red-900/70 to-red-950/95 border-2 border-red-500 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-2">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-xl shrink-0 mt-0.5 animate-pulse">
-                🚨
+          <div className="p-4 sm:p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-500/40 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
+                  Storefront is in Maintenance Mode
+                </h3>
               </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider font-mono">
-                    WEBSITE IS TURNED OFF &bull; ATTACK DEFENSE LOCKDOWN ACTIVE
-                  </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-red-500 text-black text-[10px] font-black uppercase tracking-wider">
-                    Storefront Offline
-                  </span>
-                </div>
-                <p className="text-xs text-red-200/90 font-mono mt-1 leading-relaxed">
-                  The public customer storefront, cart, checkout, and all payment API routes are completely blocked. Attackers cannot place orders or purchase items.
-                  {maintenanceReason ? ` Reason: "${maintenanceReason}"` : ""}
-                </p>
-              </div>
+              <p className="text-xs text-rose-700 dark:text-rose-300">
+                Public checkout and orders are currently paused.
+                {maintenanceReason ? ` Reason: "${maintenanceReason}"` : ""}
+              </p>
             </div>
             <button
               type="button"
               onClick={() => handleToggleMaintenance(false)}
               disabled={maintenanceLoading}
-              className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black font-mono font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-400/25 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-2"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer shrink-0"
             >
-              <span>⚡</span>
-              <span>Reactivate &amp; Turn Website ON</span>
+              Bring Site Online
             </button>
           </div>
         )}
@@ -2351,10 +2277,10 @@ export default function AdminPage() {
         {/* Feedback notification toast banner */}
         {maintenanceFeedback && (
           <div
-            className={`p-3.5 rounded-xl text-xs font-mono border flex items-center justify-between gap-3 shadow-md animate-in fade-in ${
+            className={`p-3.5 rounded-xl text-xs font-semibold border flex items-center justify-between gap-3 ${
               maintenanceFeedback.type === "success"
-                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                : "bg-red-500/15 border-red-500/30 text-red-300"
+                ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                : "bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
             }`}
           >
             <span>{maintenanceFeedback.text}</span>
@@ -2368,86 +2294,63 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Metric Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <span>Total Orders</span>
-              <span className="text-base sm:text-lg">🧾</span>
-            </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white">
+        {/* Clean 4-Card KPI Summary */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Orders
+            </span>
+            <p className="mt-1.5 text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
               {orders.length}
             </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 truncate">
-              Stored in MongoDB
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+              All recorded orders
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all">
-            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <span>Confirmed</span>
-              <span className="text-base sm:text-lg">✅</span>
-            </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              Confirmed
+            </span>
+            <p className="mt-1.5 text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
               {confirmedOrders.length}
             </p>
-            <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 block mt-0.5 truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
               {orders.length > 0
-                ? `${Math.round((confirmedOrders.length / orders.length) * 100)}% Conversion`
-                : "100% automated"}
+                ? `${Math.round((confirmedOrders.length / orders.length) * 100)}% conversion`
+                : "Automated fulfillment"}
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all">
-            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <span>Email Received</span>
-              <span className="text-base sm:text-lg">📬</span>
-            </div>
-            <div className="flex items-baseline gap-2 mt-1.5">
-              <p className="text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+              Total Revenue
+            </span>
+            <p className="mt-1.5 text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400">
+              ₹{totalRevenue.toFixed(0)}
+            </p>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+              ~${totalRevenueUsd.toFixed(2)} USD
+            </span>
+          </div>
+
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Emails Opened
+            </span>
+            <div className="flex items-baseline gap-1.5 mt-1.5">
+              <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {openedOrdersCount}
               </p>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                 / {confirmedOrders.length}
               </span>
             </div>
-            <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 block mt-0.5 truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
               {confirmedOrders.length > 0
-                ? `${Math.round((openedOrdersCount / confirmedOrders.length) * 100)}% Delivered & Opened`
-                : "Live Open Tracking"}
+                ? `${Math.round((openedOrdersCount / confirmedOrders.length) * 100)}% open rate`
+                : "Delivery tracking"}
             </span>
-          </div>
-
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all">
-            <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <span>Total Revenue</span>
-              <span className="text-base sm:text-lg">💰</span>
-            </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-blue-600 dark:text-blue-400">
-              ₹{totalRevenue.toFixed(0)}
-            </p>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 truncate">
-              ~${totalRevenueUsd.toFixed(2)} USD (UPI &amp; Crypto)
-            </span>
-          </div>
-
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all col-span-2 sm:col-span-1">
-            <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
-              <span>Products &amp; Stock</span>
-              <span className="text-base sm:text-lg">🏷️</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTab("products")}
-              className="mt-1.5 text-left w-full cursor-pointer block group-hover:scale-[1.02] transition-transform"
-            >
-              <p className="text-xl sm:text-2xl md:text-3xl font-black text-blue-600 dark:text-blue-400">
-                Products
-              </p>
-              <span className="text-[11px] block mt-0.5 truncate text-slate-500 dark:text-slate-400">
-                Manage Inventory &rarr;
-              </span>
-            </button>
           </div>
         </div>
 

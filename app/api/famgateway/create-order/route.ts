@@ -3,7 +3,8 @@ import { readPool, recordNewOrder, sendOrderInitiatedEmail, calculateAuthoritati
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const maxDuration = 30;
 
@@ -31,6 +32,14 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+
+    const captchaCheck = await verifyTurnstileToken(body.turnstileToken, getClientIp(req));
+    if (!captchaCheck.success) {
+      return NextResponse.json(
+        { error: captchaCheck.error || "Please complete the Cloudflare security check." },
+        { status: 400 }
+      );
+    }
 
     // Security check: Reject malicious XSS payloads
     if (

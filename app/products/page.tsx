@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   getClientInitialProducts,
+  hasCachedClientProducts,
   CATEGORIES,
   Product,
   ACTIVE_PRODUCTS_CACHE_KEY,
@@ -30,14 +31,20 @@ function ProductsContent() {
   const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
   const [sortBy, setSortBy] = useState<string>("featured");
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
-  const [allProducts, setAllProducts] = useState<Product[]>(getClientInitialProducts);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
+    if (hasCachedClientProducts()) {
+      setAllProducts(getClientInitialProducts());
+      setLoading(false);
+    }
+
     async function fetchLiveProducts() {
       try {
         const res = await fetch("/api/products", { cache: "no-store" });
         const data = await res.json();
-        if (data.products && Array.isArray(data.products)) {
+        if (!data.error && Array.isArray(data.products)) {
           setAllProducts(data.products);
           try {
             localStorage.setItem(ACTIVE_PRODUCTS_CACHE_KEY, JSON.stringify(data.products));
@@ -48,6 +55,8 @@ function ProductsContent() {
         }
       } catch (e) {
         console.warn("Could not fetch latest products catalog:", e);
+      } finally {
+        setLoading(false);
       }
     }
     fetchLiveProducts();
@@ -163,7 +172,14 @@ function ProductsContent() {
         {/* Results Counter */}
         <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 px-1">
           <span>
-            Showing <strong className="text-slate-900 dark:text-white font-bold">{sorted.length}</strong> verified products
+            {loading && allProducts.length === 0 ? (
+              "Loading verified products..."
+            ) : (
+              <>
+                Showing <strong className="text-slate-900 dark:text-white font-bold">{sorted.length}</strong>{" "}
+                {sorted.length === 1 ? "verified product" : "verified products"}
+              </>
+            )}
           </span>
           <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -172,22 +188,28 @@ function ProductsContent() {
         </div>
 
         {/* Products Grid with Scroll Animation */}
-        {sorted.length === 0 ? (
+        {loading && allProducts.length === 0 ? (
+          <ProductsCatalogSkeleton />
+        ) : sorted.length === 0 ? (
           <div className="text-center py-20 p-8 rounded-3xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
             <Sparkles className="w-10 h-10 text-slate-400 mx-auto" />
             <p className="text-base font-bold text-slate-900 dark:text-white">
-              No products found matching your filter.
+              {allProducts.length === 0
+                ? "No active products listed in catalog yet."
+                : "No products found matching your filter."}
             </p>
-            <button
-              onClick={() => {
-                setSearchQuery("");
-                setSelectedCategory("All");
-                setInStockOnly(false);
-              }}
-              className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
-            >
-              Clear All Filters
-            </button>
+            {(searchQuery || selectedCategory !== "All" || inStockOnly) && (
+              <button
+                onClick={() => {
+                  setSearchQuery("");
+                  setSelectedCategory("All");
+                  setInStockOnly(false);
+                }}
+                className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Clear All Filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -199,8 +221,8 @@ function ProductsContent() {
           </div>
         )}
 
-        {/* Scroll Showcase Bar at bottom */}
-        {allProducts.length > 0 && (
+        {/* Scroll Showcase Bar at bottom when catalog has enough items to avoid duplicating small lists */}
+        {allProducts.length > 4 && (
           <div className="pt-8">
             <ProductListScrollBar
               products={allProducts.slice(0, 6)}

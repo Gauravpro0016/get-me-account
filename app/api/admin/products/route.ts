@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
-import { Product, InventoryItem, PRODUCTS as DEFAULT_PRODUCTS } from "@/lib/products";
+import { Product, InventoryItem, PRODUCTS as DEFAULT_PRODUCTS, mergeCatalogProducts } from "@/lib/products";
 import { getBlacklist, markCredentialDeleted, unblacklistCredentials } from "@/lib/fulfillment";
 import { sendDiscordRestockNotification } from "@/lib/discord";
 import { sendTelegramRestockNotification } from "@/lib/telegram";
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
       console.warn("Failed to fetch reviews from redis:", e);
     }
 
-    const initialMerged = [...customProducts, ...DEFAULT_PRODUCTS];
+    const initialMerged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS);
 
     const blacklist = await getBlacklist();
 
@@ -145,6 +145,9 @@ export async function GET(req: NextRequest) {
       if (override) {
         Object.assign(p, override);
       }
+      if (!p.badge || p.badge === "None") p.badge = undefined;
+      if (!p.customLogoUrl) p.customLogoUrl = undefined;
+      if (!p.customBgUrl) p.customBgUrl = undefined;
 
       const inv = inventories[idx] || [];
       const activeInventory = inv.filter((item) => !item.claimedAt);
@@ -381,10 +384,10 @@ export async function POST(req: NextRequest) {
       product: newProduct,
       totalCustom: updated.length,
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("POST /api/admin/products error:", err);
     return NextResponse.json(
-      { error: "Failed to create custom product" },
+      { error: err?.message || "Failed to create custom product" },
       { status: 500 }
     );
   }
@@ -519,7 +522,7 @@ export async function PUT(req: NextRequest) {
         if (editOrigPrice !== undefined) prod.originalPrice = Number(editOrigPrice);
         if (editStock !== undefined) prod.stockCount = Math.max(0, Number(editStock));
         if (editInStock !== undefined) prod.inStock = Boolean(editInStock);
-        if (editBadge !== undefined) prod.badge = editBadge === "None" ? undefined : editBadge;
+        if (editBadge !== undefined) prod.badge = editBadge === "None" || !editBadge ? undefined : editBadge;
         if (editDelivery) prod.deliveryType = editDelivery;
         if (editWarranty) prod.warranty = editWarranty;
         if (editShortDesc !== undefined) prod.shortDescription = String(editShortDesc).trim();
@@ -528,9 +531,9 @@ export async function PUT(req: NextRequest) {
         if (Array.isArray(editCustomFields)) prod.customFields = editCustomFields;
         if (bannerGradient) prod.bannerGradient = String(bannerGradient);
         if (iconType) prod.iconType = String(iconType);
-        if (customLogoUrl !== undefined) prod.customLogoUrl = customLogoUrl;
+        if (customLogoUrl !== undefined) prod.customLogoUrl = customLogoUrl ? String(customLogoUrl).trim() : undefined;
         if (logoSize !== undefined) prod.logoSize = logoSize;
-        if (customBgUrl !== undefined) prod.customBgUrl = customBgUrl;
+        if (customBgUrl !== undefined) prod.customBgUrl = customBgUrl ? String(customBgUrl).trim() : undefined;
         if (bgSize !== undefined) prod.bgSize = bgSize;
 
         customProducts[customIndex] = prod;
@@ -564,7 +567,7 @@ export async function PUT(req: NextRequest) {
               };
             })()
           : {}),
-        badge: editBadge === "None" ? undefined : (editBadge || existingOverride.badge),
+        badge: editBadge === "None" ? "" : (editBadge || existingOverride.badge || ""),
         ...(editDelivery ? { deliveryType: editDelivery } : {}),
         ...(editWarranty ? { warranty: editWarranty } : {}),
         ...(editShortDesc !== undefined ? { shortDescription: String(editShortDesc).trim() } : {}),
@@ -573,9 +576,9 @@ export async function PUT(req: NextRequest) {
         ...(Array.isArray(editCustomFields) ? { customFields: editCustomFields } : {}),
         ...(bannerGradient ? { bannerGradient: String(bannerGradient) } : {}),
         ...(iconType ? { iconType: String(iconType) } : {}),
-        ...(customLogoUrl !== undefined ? { customLogoUrl } : {}),
+        ...(customLogoUrl !== undefined ? { customLogoUrl: customLogoUrl ? String(customLogoUrl).trim() : "" } : {}),
         ...(logoSize !== undefined ? { logoSize } : {}),
-        ...(customBgUrl !== undefined ? { customBgUrl } : {}),
+        ...(customBgUrl !== undefined ? { customBgUrl: customBgUrl ? String(customBgUrl).trim() : "" } : {}),
         ...(bgSize !== undefined ? { bgSize } : {}),
         updatedAt: new Date().toISOString(),
       };
@@ -875,10 +878,10 @@ export async function PUT(req: NextRequest) {
       success: true,
       message: "Product state unchanged",
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("PUT /api/admin/products error:", err);
     return NextResponse.json(
-      { error: "Failed to update product" },
+      { error: err?.message || "Failed to update product" },
       { status: 500 }
     );
   }

@@ -367,9 +367,45 @@ export const ACTIVE_PRODUCTS_CACHE_KEY = "trinitymart_active_products_cache";
 export const REMOVED_IDS_CACHE_KEY = "trinitymart_removed_product_ids_cache";
 
 /**
- * Returns the client-side initial product catalog.
- * Uses cached live products or filtered defaults from localStorage if available,
- * preventing removed products from momentarily showing on page reload.
+ * Merges custom and default products while deduplicating by `id`
+ * (custom entries take precedence) and optionally filtering removed IDs.
+ */
+export function mergeCatalogProducts(
+  customProducts: Product[],
+  defaultProducts: Product[] = PRODUCTS,
+  removedIds?: string[]
+): Product[] {
+  const removedSet = removedIds ? new Set(removedIds) : null;
+  const byId = new Map<string, Product>();
+
+  for (const prod of [...customProducts, ...defaultProducts]) {
+    if (!prod?.id) continue;
+    if (removedSet?.has(prod.id)) continue;
+    if (!byId.has(prod.id)) {
+      byId.set(prod.id, prod);
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+/**
+ * Returns whether the client already has a cached active catalog in localStorage.
+ */
+export function hasCachedClientProducts(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const cached = localStorage.getItem(ACTIVE_PRODUCTS_CACHE_KEY);
+    if (!cached) return false;
+    return Array.isArray(JSON.parse(cached));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns the cached client-side active product catalog if present.
+ * Returns [] on SSR or when uncached so removed default products never render prematurely.
  */
 export function getClientInitialProducts(): Product[] {
   if (typeof window !== "undefined") {
@@ -377,20 +413,20 @@ export function getClientInitialProducts(): Product[] {
       const cached = localStorage.getItem(ACTIVE_PRODUCTS_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }
       const removed = localStorage.getItem(REMOVED_IDS_CACHE_KEY);
       if (removed) {
         const removedIds = JSON.parse(removed);
-        if (Array.isArray(removedIds) && removedIds.length > 0) {
+        if (Array.isArray(removedIds)) {
           return PRODUCTS.filter((p) => !removedIds.includes(p.id));
         }
       }
     } catch {}
   }
-  return PRODUCTS;
+  return [];
 }
 
 export function getAllProducts(): Product[] {
@@ -404,13 +440,19 @@ export function getProductById(id: string): Product | undefined {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed)) {
-          const found = parsed.find((p: Product) => p.id === id);
-          if (found) return found;
+          return parsed.find((p: Product) => p.id === id);
+        }
+      }
+      const removed = localStorage.getItem(REMOVED_IDS_CACHE_KEY);
+      if (removed) {
+        const removedIds = JSON.parse(removed);
+        if (Array.isArray(removedIds) && removedIds.includes(id)) {
+          return undefined;
         }
       }
     } catch {}
   }
-  return PRODUCTS.find((p) => p.id === id);
+  return undefined;
 }
 
 export function getProductsByCategory(category: string): Product[] {

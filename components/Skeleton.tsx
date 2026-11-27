@@ -7,7 +7,7 @@ interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 export function Skeleton({ className = "", ...props }: SkeletonProps) {
   return (
     <div
-      className={`skeleton-shimmer bg-slate-200/80 border border-slate-200/60 rounded-lg ${className}`}
+      className={`skeleton-shimmer bg-slate-200/80 dark:bg-white/10 border border-slate-200/60 dark:border-white/10 rounded-lg ${className}`}
       {...props}
     />
   );
@@ -16,7 +16,7 @@ export function Skeleton({ className = "", ...props }: SkeletonProps) {
 export function ProductCardSkeleton({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`flex flex-col justify-between bg-white rounded-2xl p-5 border border-slate-200 shadow-sm min-h-[360px] animate-pulse-subtle ${className}`}
+      className={`flex flex-col justify-between bg-white dark:bg-[#131624] rounded-2xl p-5 border border-slate-200 dark:border-white/10 shadow-sm min-h-[360px] animate-pulse-subtle ${className}`}
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
@@ -58,7 +58,7 @@ export function ProductCardSkeleton({ className = "" }: { className?: string }) 
 
 export function StorefrontSkeleton() {
   return (
-    <div className="w-full min-h-screen bg-[#f8fafc] text-slate-900 overflow-hidden px-4 sm:px-6 lg:px-8 py-12">
+    <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 overflow-hidden px-4 sm:px-6 lg:px-8 py-12">
       <div className="max-w-7xl mx-auto space-y-10">
         <div className="flex flex-col items-center text-center space-y-4 py-8">
           <Skeleton className="w-56 h-7 rounded-full" />
@@ -81,12 +81,12 @@ export function StorefrontSkeleton() {
 
 export function ProductDetailSkeleton() {
   return (
-    <div className="w-full min-h-screen bg-[#f8fafc] px-4 sm:px-6 lg:px-8 py-10">
+    <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[#090910] px-4 sm:px-6 lg:px-8 py-10">
       <div className="max-w-7xl mx-auto space-y-6">
         <Skeleton className="w-40 h-6 rounded-lg" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-5 space-y-4">
-            <div className="bg-white border border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-center space-y-4 min-h-[360px]">
+            <div className="bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 rounded-3xl p-8 flex flex-col items-center justify-center space-y-4 min-h-[360px]">
               <Skeleton className="w-28 h-28 rounded-2xl" />
               <Skeleton className="w-40 h-5 rounded-lg" />
             </div>
@@ -96,7 +96,7 @@ export function ProductDetailSkeleton() {
             </div>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className="lg:col-span-7 bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
             <div className="space-y-3">
               <Skeleton className="w-32 h-5 rounded-full" />
               <Skeleton className="w-3/4 h-9 rounded-xl" />
@@ -117,14 +117,14 @@ export function ProductDetailSkeleton() {
 
 export function ProductsCatalogSkeleton() {
   return (
-    <div className="w-full min-h-screen bg-[#f8fafc] px-4 sm:px-6 lg:px-8 py-10">
+    <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[#090910] px-4 sm:px-6 lg:px-8 py-10">
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="space-y-2 text-center max-w-2xl mx-auto">
           <Skeleton className="w-44 h-6 rounded-full mx-auto" />
           <Skeleton className="w-72 h-10 rounded-xl mx-auto" />
           <Skeleton className="w-96 max-w-full h-4 rounded mx-auto" />
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-4">
+        <div className="bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-4">
           <Skeleton className="w-full h-12 rounded-xl" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pt-2">

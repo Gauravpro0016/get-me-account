@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
-import { Product, PRODUCTS as DEFAULT_PRODUCTS } from "@/lib/products";
+import { Product, PRODUCTS as DEFAULT_PRODUCTS, mergeCatalogProducts } from "@/lib/products";
 import { getBlacklist } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
@@ -45,10 +45,8 @@ export async function GET() {
       allReviews = [];
     }
 
-    // Merge custom and default products, filtering out any that were removed
-    const merged = [...customProducts, ...DEFAULT_PRODUCTS].filter(
-      (p) => !removedIds.includes(p.id)
-    );
+    // Merge custom and default products uniquely by id, filtering out any that were removed
+    const merged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS, removedIds);
 
     const blacklist = await getBlacklist();
 
@@ -117,6 +115,9 @@ export async function GET() {
       if (override) {
         Object.assign(p, override);
       }
+      if (!p.badge || p.badge === "None") p.badge = undefined;
+      if (!p.customLogoUrl) p.customLogoUrl = undefined;
+      if (!p.customBgUrl) p.customBgUrl = undefined;
 
       const inv = inventories[idx] || [];
       const activeInventory = inv.filter((item) => !item.claimedAt);
@@ -185,9 +186,13 @@ export async function GET() {
     );
   } catch (err) {
     console.error("GET /api/products error:", err);
-    return NextResponse.json({
-      products: DEFAULT_PRODUCTS,
-      total: DEFAULT_PRODUCTS.length,
-    });
+    return NextResponse.json(
+      {
+        products: [],
+        total: 0,
+        error: "Failed to load products catalog",
+      },
+      { status: 500 }
+    );
   }
 }

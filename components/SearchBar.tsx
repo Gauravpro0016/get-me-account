@@ -121,17 +121,17 @@ export function SearchBar({
       </div>
 
       {showDropdown && isOpen && results.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
-          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-500">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl overflow-hidden max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
+          <div className="px-4 py-2.5 bg-slate-50 dark:bg-white/[0.03] border-b border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Found {results.length} matching products</span>
-            <span className="font-semibold text-emerald-600">Instant Delivery</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Instant Delivery</span>
           </div>
 
           <div className="p-2 space-y-1">
             {results.map((product) => (
               <div
                 key={product.id}
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition-all group"
+                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.05] transition-all group"
               >
                 <Link
                   href={`/product/${product.id}`}
@@ -146,11 +146,11 @@ export function SearchBar({
                     size={20}
                   />
                   <div className="truncate">
-                    <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-600 truncate transition-colors">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate transition-colors">
                       {product.name}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-xs font-bold text-blue-600">
+                      <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
                         {formatPrice(product.price)}
                       </span>
                       <span className="text-[10px] text-slate-400 uppercase tracking-wider">
@@ -164,7 +164,7 @@ export function SearchBar({
                   <button
                     type="button"
                     onClick={() => addToCart(product, 1)}
-                    className="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all cursor-pointer"
+                    className="p-2 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all cursor-pointer"
                     title="Add to cart"
                   >
                     <ShoppingCart className="w-3.5 h-3.5" />
@@ -172,7 +172,7 @@ export function SearchBar({
                   <Link
                     href={`/product/${product.id}`}
                     onClick={() => setIsOpen(false)}
-                    className="p-2 text-slate-400 hover:text-slate-900"
+                    className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -181,11 +181,11 @@ export function SearchBar({
             ))}
           </div>
 
-          <div className="p-2.5 text-center bg-slate-50 border-t border-slate-200">
+          <div className="p-2.5 text-center bg-slate-50 dark:bg-white/[0.03] border-t border-slate-200 dark:border-white/10">
             <Link
               href={`/products?search=${encodeURIComponent(query)}`}
               onClick={() => setIsOpen(false)}
-              className="text-xs font-bold text-blue-600 hover:underline"
+              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
             >
               View all results in products catalog &rarr;
             </Link>
