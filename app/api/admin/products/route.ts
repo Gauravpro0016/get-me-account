@@ -10,6 +10,11 @@ import { sendDiscordRestockNotification } from "@/lib/discord";
 import { sendTelegramRestockNotification } from "@/lib/telegram";
 import { verifyAdminAuth } from "@/lib/admin-auth";
 import { describeMongoError } from "@/lib/mongodb-client";
+import {
+  STOCK_LOCKS_KEY,
+  pruneAndCountLocks,
+  triggerBackgroundStockScan,
+} from "@/lib/stock-locks";
 
 export const dynamic = "force-dynamic";
 
@@ -46,15 +51,16 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // 1. Batch all catalog + blacklist docs into ONE MongoDB mget
-    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw] =
+    // 1. Batch all catalog + blacklist + active stock locks into ONE MongoDB mget
+    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw, locksRaw] =
       await mongoStore.mget<any>(
         CUSTOM_PRODUCTS_KEY,
         REMOVED_PRODUCTS_KEY,
         PRODUCT_OVERRIDES_KEY,
         REVIEWS_REDIS_KEY,
         DELETED_CREDENTIALS_KEY,
-        CLAIMED_CREDENTIALS_KEY
+        CLAIMED_CREDENTIALS_KEY,
+        STOCK_LOCKS_KEY
       );
 
     const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
@@ -63,6 +69,10 @@ export async function GET(req: NextRequest) {
       overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
     const allReviews: any[] = Array.isArray(reviewsRaw) ? reviewsRaw : [];
     const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
+    const { activeLocks, lockedByProduct, expiredOrderIds } = pruneAndCountLocks(locksRaw);
+    if (expiredOrderIds.length > 0 || Object.keys(activeLocks).length > 0) {
+      triggerBackgroundStockScan();
+    }
 
     const initialMerged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS);
 
@@ -155,29 +165,35 @@ export async function GET(req: NextRequest) {
       const activeInventory = inv.filter((item) => !item.claimedAt);
       p.inventory = activeInventory;
 
+      let rawCount = 0;
+      let rawInStock = false;
+
       if (override?.inStock === false) {
-        p.inStock = false;
-        p.stockCount = 0;
+        rawCount = 0;
+        rawInStock = false;
       } else if (activeInventory.length > 0) {
-        p.stockCount =
+        rawCount =
           override?.manualStock === true && typeof override?.stockCount === "number"
             ? Math.max(activeInventory.length, Number(override.stockCount))
             : activeInventory.length;
-        p.inStock = true;
+        rawInStock = true;
       } else if (override?.stockCount !== undefined) {
-        p.stockCount = Math.max(0, Number(override.stockCount));
-        p.inStock =
-          override?.inStock !== undefined ? Boolean(override.inStock) : p.stockCount > 0;
+        rawCount = Math.max(0, Number(override.stockCount));
+        rawInStock =
+          override?.inStock !== undefined ? Boolean(override.inStock) : rawCount > 0;
       } else if (override?.inStock === true) {
-        p.inStock = true;
-        p.stockCount = Math.max(1, p.stockCount || 1);
+        rawInStock = true;
+        rawCount = Math.max(1, prod.stockCount || 1);
       } else if (typeof prod.stockCount === "number" && prod.stockCount > 0) {
-        p.stockCount = prod.stockCount;
-        p.inStock = prod.inStock ?? true;
-      } else {
-        p.stockCount = 0;
-        p.inStock = false;
+        rawCount = prod.stockCount;
+        rawInStock = prod.inStock ?? true;
       }
+
+      const locked = lockedByProduct[p.id] || 0;
+      const availableCount = rawInStock ? Math.max(0, rawCount - locked) : 0;
+      p.stockCount = availableCount;
+      p.inStock = availableCount > 0;
+      (p as any).lockedStockCount = locked;
 
       const prodReviews = allReviews.filter((r) => r.productId === p.id);
       if (prodReviews.length > 0) {

@@ -51,12 +51,68 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
   const [smtpStatus, setSmtpStatus] = useState<{ type: "success" | "error"; text: string; details?: string } | null>(null);
   const [hasStoredPassword, setHasStoredPassword] = useState(false);
 
-  // Fetch current admin profile pic, favicon, and SMTP config on mount
+  // Atlos Crypto Gateway state
+  const [atlosMerchantId, setAtlosMerchantId] = useState("");
+  const [atlosSecretInput, setAtlosSecretInput] = useState("");
+  const [atlosHasSecret, setAtlosHasSecret] = useState(false);
+  const [atlosMaskedSecret, setAtlosMaskedSecret] = useState("");
+  const [atlosSaving, setAtlosSaving] = useState(false);
+  const [atlosStatus, setAtlosStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Fetch current admin profile pic, favicon, SMTP, and Atlos config on mount
   useEffect(() => {
     fetchProfilePic();
     fetchFaviconConfig();
     fetchSmtpConfig();
+    fetchAtlosConfig();
   }, [adminPassword]);
+
+  const fetchAtlosConfig = async () => {
+    try {
+      const res = await fetch("/api/admin/gateway", {
+        headers: adminPassword ? { "x-admin-password": adminPassword } : {},
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAtlosMerchantId(data.merchantId || "");
+        setAtlosHasSecret(Boolean(data.hasApiSecret));
+        setAtlosMaskedSecret(data.maskedSecret || "");
+      }
+    } catch {}
+  };
+
+  const handleSaveAtlosConfig = async () => {
+    setAtlosSaving(true);
+    setAtlosStatus(null);
+    try {
+      const res = await fetch("/api/admin/gateway", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(adminPassword ? { "x-admin-password": adminPassword } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          merchantId: atlosMerchantId.trim(),
+          apiSecret: atlosSecretInput.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to save Atlos config");
+      setAtlosHasSecret(Boolean(data.hasApiSecret));
+      setAtlosSecretInput("");
+      setAtlosStatus({ type: "success", text: data.message || "Atlos API credentials saved!" });
+      fetchAtlosConfig();
+    } catch (err: unknown) {
+      setAtlosStatus({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save Atlos config",
+      });
+    } finally {
+      setAtlosSaving(false);
+    }
+  };
 
   const fetchFaviconConfig = async () => {
     try {
@@ -828,6 +884,80 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                   <span>{faviconStatus.text}</span>
                 </div>
               )}
+            </div>
+
+            {/* Atlos Crypto API Gateway Credentials */}
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <Key className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Atlos Crypto Verification API
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Stored in MongoDB for automated TxID verification in production
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    atlosHasSecret
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/30"
+                      : "bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30"
+                  }`}
+                >
+                  {atlosHasSecret ? "Active" : "On-Chain Fallback"}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Atlos Merchant ID
+                  </label>
+                  <input
+                    type="text"
+                    value={atlosMerchantId}
+                    onChange={(e) => setAtlosMerchantId(e.target.value)}
+                    placeholder="ADK7QABYR0"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Atlos API Secret {atlosMaskedSecret ? `(Current: ${atlosMaskedSecret})` : ""}
+                  </label>
+                  <input
+                    type="password"
+                    value={atlosSecretInput}
+                    onChange={(e) => setAtlosSecretInput(e.target.value)}
+                    placeholder="Paste new ATLOS_API_SECRET to save or update..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveAtlosConfig}
+                  disabled={atlosSaving}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs transition-all cursor-pointer"
+                >
+                  {atlosSaving ? "Saving Atlos Credentials..." : "Save Atlos Gateway Config"}
+                </button>
+                {atlosStatus && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                      atlosStatus.type === "success"
+                        ? "bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                        : "bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    <span>{atlosStatus.text}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { fulfillOrder, getOrder } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
+import { getAtlosCredentials, verifyAtlosSignature } from "@/lib/atlos";
 
 export const maxDuration = 60;
 
@@ -29,13 +29,14 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-webhook-signature") ||
       req.headers.get("signature") ||
       req.headers.get("x-atlos-signature");
-    const atlosSecret = (process.env.ATLOS_API_SECRET || "").trim();
+    const atlosCreds = await getAtlosCredentials();
+    const atlosSecret = atlosCreds.apiSecret;
 
     console.log("POST /api/atlos/webhook received from Atlos. Signature present:", !!signature);
 
     // Cryptographic HMAC-SHA256 signature verification
     if (!atlosSecret) {
-      console.error("[ATLOS WEBHOOK] ATLOS_API_SECRET is not configured in environment. Rejecting webhook.");
+      console.error("[ATLOS WEBHOOK] ATLOS_API_SECRET is not configured. Rejecting webhook.");
       return NextResponse.json(
         { error: "Webhook verification secret not configured on server" },
         { status: 500 }
@@ -49,25 +50,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    try {
-      const expected = crypto.createHmac("sha256", atlosSecret).update(rawBody).digest("hex");
-      const sigBuf = Buffer.from(signature, "hex");
-      const expBuf = Buffer.from(expected, "hex");
-
-      const isMatch =
-        sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
-
-      if (!isMatch) {
-        console.warn("Invalid webhook signature from Atlos");
-        return NextResponse.json(
-          { error: "Invalid cryptographic signature" },
-          { status: 401 }
-        );
-      }
-    } catch (sigErr) {
-      console.warn("Signature verification failed:", sigErr);
+    if (!verifyAtlosSignature(rawBody, signature, atlosSecret)) {
+      console.warn("Invalid webhook signature from Atlos");
       return NextResponse.json(
-        { error: "Cryptographic signature verification error" },
+        { error: "Invalid cryptographic signature" },
         { status: 401 }
       );
     }

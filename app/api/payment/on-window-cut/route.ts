@@ -9,6 +9,7 @@ import {
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
+import { extendStockLock, releaseStockLock } from "@/lib/stock-locks";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 
 export const maxDuration = 45;
@@ -78,8 +79,15 @@ export async function POST(req: NextRequest) {
 
     // 1. Check if order was already fulfilled
     if (await isAlreadySent(orderId)) {
+      await releaseStockLock(orderId);
       console.log(`[WINDOW-CUT] Order ${orderId} is already fulfilled. No action needed.`);
       return NextResponse.json({ status: "already_fulfilled", orderId });
+    }
+
+    // Explicit buyer cancel (unpaid): release locked stock back to store immediately
+    if (payload.cancelled === true || payload.cancelled === "true") {
+      await releaseStockLock(orderId);
+      return NextResponse.json({ status: "cancelled", orderId });
     }
 
     // 2. Perform an immediate check with the payment gateway
@@ -128,7 +136,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. If not completed yet, ensure server background watcher is active
+    // 3. If not completed yet, keep stock lock reserved and run background watcher
+    await extendStockLock(orderId, 480);
     if (email) {
       console.log(`[WINDOW-CUT] Order ${orderId} still pending. Registering server watcher...`);
       startBackgroundOrderWatcher(orderId, email, method);

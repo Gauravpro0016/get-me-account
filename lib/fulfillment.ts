@@ -16,6 +16,13 @@ import {
   sendTelegramEmailFailureAlert,
 } from "@/lib/telegram";
 import { escapeHtml } from "@/lib/sanitize";
+import {
+  releaseStockLock,
+  pruneExpiredLocksOnly,
+  registerBackgroundSweepHandler,
+  ensureBackgroundStockScanner,
+} from "@/lib/stock-locks";
+import { verifyWithAtlosGateway } from "@/lib/atlos";
 
 export type Credential = {
   id: string;
@@ -1633,6 +1640,7 @@ export async function fulfillOrder({
 
   // Check if credentials have already been delivered
   if (await isAlreadySent(orderId)) {
+    void releaseStockLock(orderId);
     const existingList = await waitForFulfilled(4);
     if (existingList.length > 0) {
       return {
@@ -1767,8 +1775,11 @@ export async function fulfillOrder({
     return { success: false, error: "Stock is empty" };
   }
 
-  // Store fulfilled credentials in Redis for client display
-  await storeFulfilledCredentials(orderId, claimedList);
+  // Store fulfilled credentials in Redis for client display and immediately release any checkout stock lock
+  await Promise.all([
+    storeFulfilledCredentials(orderId, claimedList),
+    releaseStockLock(orderId),
+  ]);
 
   // Mark confirmed in global orders history
   await markOrderConfirmedInHistory({
@@ -2153,58 +2164,13 @@ export async function checkAtlosOrderStatus(orderId: string): Promise<{
   txid?: string;
   amount?: number;
 }> {
-  const atlosSecret = process.env.ATLOS_API_SECRET || "";
-  const merchantId = process.env.ATLOS_MERCHANT_ID || process.env.NEXT_PUBLIC_ATLOS_MERCHANT_ID || "";
-
-  if (!atlosSecret) {
-    return { status: "pending" };
+  const res = await verifyWithAtlosGateway({ orderId });
+  if (res.state === "confirmed") {
+    return { status: "success", txid: res.txid, amount: res.amount };
   }
-
-  try {
-    const res = await fetch("https://api.atlos.io/gateway/rest/Transaction/List", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ApiSecret: atlosSecret,
-      },
-      body: JSON.stringify({ MerchantId: merchantId, OrderId: orderId }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      const transactions = Array.isArray(data)
-        ? data
-        : data.Transactions || data.transactions || data.items || [];
-      const match = transactions.find(
-        (t: any) =>
-          t.OrderId === orderId ||
-          t.orderId === orderId ||
-          t.order_id === orderId
-      );
-
-      if (match) {
-        if (
-          match.Status === 100 ||
-          match.status === "success" ||
-          String(match.Status) === "100"
-        ) {
-          return {
-            status: "success",
-            txid: match.BlockchainHash || match.Txid || match.txid || match.hash,
-            amount: Number(match.PaidAmount || match.OrderAmount || match.amount),
-          };
-        }
-        if (match.Status === 10 || match.status === "pending_mempool") {
-          return {
-            status: "mempool_detected",
-          };
-        }
-      }
-    }
-  } catch (err) {}
-
+  if (res.state === "mempool") {
+    return { status: "mempool_detected", txid: res.txid };
+  }
   return { status: "pending" };
 }
 
@@ -2300,6 +2266,9 @@ export function startBackgroundOrderWatcher(
  */
 export async function reconcilePendingOrders(): Promise<{ checked: number; fulfilled: number }> {
   try {
+    // 0. Prune expired stock reservations first so locked units return immediately to available stock
+    await pruneExpiredLocksOnly().catch(() => {});
+
     const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
     const now = Date.now();
     const twoHoursAgo = now - 2 * 60 * 60 * 1000;
@@ -2314,15 +2283,42 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; fulfi
 
     for (const ord of pendingOrders) {
       if (await isAlreadySent(ord.orderId)) {
-        await markOrderConfirmedInHistory({
-          orderId: ord.orderId,
-          quantity: ord.quantity || 1,
-        });
+        await Promise.all([
+          markOrderConfirmedInHistory({
+            orderId: ord.orderId,
+            quantity: ord.quantity || 1,
+          }),
+          releaseStockLock(ord.orderId),
+        ]);
         fulfilledCount++;
         continue;
       }
 
-      // 1. Check UPI status
+      const isCryptoOrder =
+        ord.paymentMethod === "crypto" ||
+        ord.orderId.startsWith("ORD-CR-") ||
+        ord.orderId.startsWith("crypto_");
+
+      if (isCryptoOrder) {
+        const cryptoStatus = await checkAtlosOrderStatus(ord.orderId);
+        if (cryptoStatus.status === "success") {
+          console.log(`[RECONCILE] Automatically fulfilling paid crypto order ${ord.orderId} and sending email to ${ord.email}...`);
+          const result = await fulfillOrder({
+            orderId: ord.orderId,
+            email: ord.email,
+            utr: cryptoStatus.txid ? `CRYPTO:${cryptoStatus.txid}` : undefined,
+            amount: cryptoStatus.amount || ord.amount,
+            quantity: ord.quantity || 1,
+            productId: ord.productId,
+            productName: ord.productName,
+            cartItems: ord.cartItems,
+          });
+          if (result.success) fulfilledCount++;
+        }
+        continue;
+      }
+
+      // Check UPI status
       const upiStatus = await checkFamGatewayOrderStatus(ord.orderId);
       if (upiStatus.status === "success") {
         console.log(`[RECONCILE] Automatically fulfilling paid order ${ord.orderId} and sending email to ${ord.email}...`);
@@ -2338,24 +2334,8 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; fulfi
           cartItems: ord.cartItems,
         });
         if (result.success) fulfilledCount++;
-        continue;
-      }
-
-      // 2. Check Crypto status
-      const cryptoStatus = await checkAtlosOrderStatus(ord.orderId);
-      if (cryptoStatus.status === "success") {
-        console.log(`[RECONCILE] Automatically fulfilling paid crypto order ${ord.orderId} and sending email to ${ord.email}...`);
-        const result = await fulfillOrder({
-          orderId: ord.orderId,
-          email: ord.email,
-          utr: cryptoStatus.txid ? `CRYPTO:${cryptoStatus.txid}` : undefined,
-          amount: cryptoStatus.amount || ord.amount,
-          quantity: ord.quantity || 1,
-          productId: ord.productId,
-          productName: ord.productName,
-          cartItems: ord.cartItems,
-        });
-        if (result.success) fulfilledCount++;
+      } else if (upiStatus.status === "expired") {
+        await releaseStockLock(ord.orderId);
       }
     }
 
@@ -2365,6 +2345,10 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; fulfi
     return { checked: 0, fulfilled: 0 };
   }
 }
+
+registerBackgroundSweepHandler(async () => {
+  await reconcilePendingOrders();
+});
 
 export async function recordNewOrder(data: {
   orderId: string;
@@ -2456,6 +2440,7 @@ export async function recordNewOrder(data: {
       data.email,
       resolvedPaymentMethod
     );
+    ensureBackgroundStockScanner();
   } catch (e) {
     console.warn("Failed to launch background watcher:", e);
   }

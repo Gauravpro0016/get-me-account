@@ -15,6 +15,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { verifyWithAtlosGateway } from "@/lib/atlos";
 
 export const maxDuration = 45;
 
@@ -130,44 +131,14 @@ export async function POST(req: NextRequest) {
 
     // 3. Check Crypto Gateway (Atlos) if crypto order or blockchain hash
     if (isCrypto) {
-      const cryptoStatus = await checkAtlosOrderStatus(targetOrderId);
-      let isCryptoPaid = cryptoStatus.status === "success";
-      let cryptoTxid = cryptoStatus.txid;
-
-      if (!isCryptoPaid && (queryId.startsWith("0x") || queryId.length >= 64)) {
-        try {
-          const atlosSecret = (process.env.ATLOS_API_SECRET || "").trim();
-          const merchantId = (process.env.ATLOS_MERCHANT_ID || process.env.NEXT_PUBLIC_ATLOS_MERCHANT_ID || "").trim();
-          if (atlosSecret) {
-            const cleanHash = queryId.replace(/^CRYPTO:/i, "").trim();
-            const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ApiSecret: atlosSecret },
-              body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: cleanHash }),
-              cache: "no-store",
-              signal: AbortSignal.timeout(6000),
-            });
-            if (atlosRes.ok) {
-              const atlosData = await atlosRes.json();
-              const tx = atlosData?.Transaction || atlosData;
-              const txOrderId = tx?.OrderId || tx?.orderId;
-              const txStatus = tx?.Status !== undefined ? tx.Status : tx?.status;
-              const isCompleted =
-                txStatus === 100 ||
-                String(txStatus) === "100" ||
-                txStatus === "COMPLETED" ||
-                txStatus === "success";
-
-              if (isCompleted && txOrderId && txOrderId === targetOrderId) {
-                isCryptoPaid = true;
-                cryptoTxid = cleanHash;
-              }
-            }
-          }
-        } catch (e) {
-          console.warn("Atlos verify-tx FindByHash error:", e);
-        }
-      }
+      const hasHash = queryId.startsWith("0x") || queryId.length >= 64;
+      const cleanHash = hasHash ? queryId.replace(/^CRYPTO:/i, "").trim() : undefined;
+      const cryptoCheck = await verifyWithAtlosGateway({
+        orderId: targetOrderId,
+        txHash: cleanHash,
+      });
+      const isCryptoPaid = cryptoCheck.state === "confirmed";
+      const cryptoTxid = cryptoCheck.txid || cleanHash;
 
       if (isCryptoPaid) {
         const orderData = await getOrder(targetOrderId);

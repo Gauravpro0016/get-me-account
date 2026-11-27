@@ -3,6 +3,12 @@ import { mongoStore } from "@/lib/mongodb-store";
 import { Product, PRODUCTS as DEFAULT_PRODUCTS, mergeCatalogProducts } from "@/lib/products";
 import { DELETED_CREDENTIALS_KEY, CLAIMED_CREDENTIALS_KEY } from "@/lib/fulfillment";
 import { describeMongoError } from "@/lib/mongodb-client";
+import {
+  STOCK_LOCKS_KEY,
+  buildBlacklistSet,
+  pruneAndCountLocks,
+  triggerBackgroundStockScan,
+} from "@/lib/stock-locks";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -13,32 +19,18 @@ const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
 const PRODUCT_OVERRIDES_KEY = "trinitymart_product_overrides";
 const REVIEWS_REDIS_KEY = "trinitymart_reviews";
 
-function buildBlacklistSet(deleted: string[] | null, claimed: string[] | null): Set<string> {
-  const set = new Set<string>();
-  if (Array.isArray(deleted)) {
-    for (const d of deleted) {
-      if (d && typeof d === "string") set.add(d.trim().toLowerCase());
-    }
-  }
-  if (Array.isArray(claimed)) {
-    for (const c of claimed) {
-      if (c && typeof c === "string") set.add(c.trim().toLowerCase());
-    }
-  }
-  return set;
-}
-
 export async function GET() {
   try {
-    // 1. Fetch catalog metadata & blacklists in ONE single MongoDB mget round trip
-    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw] =
+    // 1. Fetch catalog metadata, blacklists & active checkout stock locks in ONE single MongoDB mget
+    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw, locksRaw] =
       await mongoStore.mget<any>(
         CUSTOM_PRODUCTS_KEY,
         REMOVED_PRODUCTS_KEY,
         PRODUCT_OVERRIDES_KEY,
         REVIEWS_REDIS_KEY,
         DELETED_CREDENTIALS_KEY,
-        CLAIMED_CREDENTIALS_KEY
+        CLAIMED_CREDENTIALS_KEY,
+        STOCK_LOCKS_KEY
       );
 
     const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
@@ -48,7 +40,11 @@ export async function GET() {
     const allReviews: any[] = Array.isArray(reviewsRaw) ? reviewsRaw : [];
     const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
 
-    // Merge custom and default products uniquely by id, filtering out removed products
+    const { activeLocks, lockedByProduct, expiredOrderIds } = pruneAndCountLocks(locksRaw);
+    if (expiredOrderIds.length > 0 || Object.keys(activeLocks).length > 0) {
+      triggerBackgroundStockScan();
+    }
+
     const merged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS, removedIds);
 
     // 2. Fetch ALL live inventories (+ credentials_pool fallback if needed) in ONE batched mget
@@ -117,29 +113,35 @@ export async function GET() {
       const inv = inventories[idx] || [];
       const activeInventory = inv.filter((item) => !item.claimedAt);
 
+      let rawCount = 0;
+      let rawInStock = false;
+
       if (override?.inStock === false) {
-        p.inStock = false;
-        p.stockCount = 0;
+        rawCount = 0;
+        rawInStock = false;
       } else if (activeInventory.length > 0) {
-        p.stockCount =
+        rawCount =
           override?.manualStock === true && typeof override?.stockCount === "number"
             ? Math.max(activeInventory.length, Number(override.stockCount))
             : activeInventory.length;
-        p.inStock = true;
+        rawInStock = true;
       } else if (override?.stockCount !== undefined) {
-        p.stockCount = Math.max(0, Number(override.stockCount));
-        p.inStock =
-          override?.inStock !== undefined ? Boolean(override.inStock) : p.stockCount > 0;
+        rawCount = Math.max(0, Number(override.stockCount));
+        rawInStock =
+          override?.inStock !== undefined ? Boolean(override.inStock) : rawCount > 0;
       } else if (override?.inStock === true) {
-        p.inStock = true;
-        p.stockCount = Math.max(1, p.stockCount || 1);
+        rawInStock = true;
+        rawCount = Math.max(1, prod.stockCount || 1);
       } else if (typeof prod.stockCount === "number" && prod.stockCount > 0) {
-        p.stockCount = prod.stockCount;
-        p.inStock = prod.inStock ?? true;
-      } else {
-        p.stockCount = 0;
-        p.inStock = false;
+        rawCount = prod.stockCount;
+        rawInStock = prod.inStock ?? true;
       }
+
+      // Deduct stock locked by active buyers currently in checkout
+      const locked = lockedByProduct[p.id] || 0;
+      const availableCount = rawInStock ? Math.max(0, rawCount - locked) : 0;
+      p.stockCount = availableCount;
+      p.inStock = availableCount > 0;
 
       // Security: Strip raw credentials before sending to public buyers
       delete (p as any).inventory;

@@ -5,42 +5,31 @@ import {
   getFulfilledCredentials,
   isAlreadySent,
   mongoStore,
+  startBackgroundOrderWatcher,
+  ORDERS_HISTORY_KEY,
+  StoredOrder,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { verifyWithAtlosGateway, probePublicBlockchainTx } from "@/lib/atlos";
+import { extendStockLock } from "@/lib/stock-locks";
 
 export const maxDuration = 45;
 
-/**
- * Validates whether a string matches common blockchain transaction hash patterns:
- * - EVM (Ethereum, Polygon, BSC, Arbitrum, Base, Optimism): 0x followed by 64 hex characters
- * - Bitcoin, Litecoin, Tron: 64 hex characters
- * - Solana: Base58 string between 64 and 88 characters
- */
 function isValidBlockchainTxHash(hash: string): boolean {
   if (!hash || typeof hash !== "string") return false;
   const clean = hash.trim();
-
-  // EVM hash (0x + 64 hex chars = 66 chars)
-  const isEvm = /^0x[a-fA-F0-9]{64}$/.test(clean);
-  if (isEvm) return true;
-
-  // BTC / LTC / TRX / Monero (64 hex characters)
-  const isHex64 = /^[a-fA-F0-9]{64}$/.test(clean);
-  if (isHex64) return true;
-
-  // Solana (Base58, typically 87-88 chars, at least 64 chars)
-  const isSolana = /^[1-9A-HJ-NP-za-km-z]{64,88}$/.test(clean);
-  if (isSolana) return true;
-
-  return false;
+  return (
+    /^0x[a-fA-F0-9]{64}$/.test(clean) ||
+    /^[a-fA-F0-9]{64}$/.test(clean) ||
+    /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(clean)
+  );
 }
 
 export async function POST(req: NextRequest) {
   try {
-    // 0. Maintenance Mode Check
     if (await isStorefrontOffline()) {
       return NextResponse.json(
         { error: "Storefront is currently offline for maintenance. Please try again later." },
@@ -48,10 +37,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Rate Limiting: Max 10 attempts per minute per IP
     const rateCheck = await checkRateLimit(req, {
       prefix: "verify-hash",
-      limit: 10,
+      limit: 12,
       windowSeconds: 60,
     });
     if (!rateCheck.allowed) {
@@ -63,7 +51,6 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
 
-    // Security check: Reject malicious XSS payloads immediately
     if (
       isSuspiciousPayload(body.orderId) ||
       isSuspiciousPayload(body.email) ||
@@ -91,7 +78,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Validate hash format
     if (!isValidBlockchainTxHash(txHash)) {
       return NextResponse.json(
         {
@@ -104,7 +90,6 @@ export async function POST(req: NextRequest) {
 
     const cleanHash = txHash.toLowerCase();
 
-    // 2. Prevent replay attacks & duplicate redemption
     try {
       const isClaimed = await mongoStore.sismember("used_crypto_hashes", cleanHash);
       if (isClaimed) {
@@ -119,7 +104,6 @@ export async function POST(req: NextRequest) {
       console.warn("Redis used_crypto_hashes check error:", e);
     }
 
-    // 3. Resolve order data & email
     const orderData = await getOrder(orderId);
     if (orderData?.email && email && orderData.email.toLowerCase() !== email.toLowerCase()) {
       return NextResponse.json(
@@ -137,7 +121,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Check if already fulfilled
+    // Check if already fulfilled by webhook or background poller
     const alreadySent = await isAlreadySent(orderId);
     if (alreadySent) {
       const credentialsList = await getFulfilledCredentials(orderId);
@@ -152,106 +136,107 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 5. Verify transaction with Atlos REST API strictly
-    const atlosSecret = process.env.ATLOS_API_SECRET || "";
-    const merchantId = process.env.ATLOS_MERCHANT_ID || process.env.NEXT_PUBLIC_ATLOS_MERCHANT_ID || "";
-    let gatewayVerified = false;
+    // Query Atlos API authoritatively across Transaction/FindByHash and Transaction/List
+    const atlosCheck = await verifyWithAtlosGateway({ orderId, txHash });
 
-    if (!atlosSecret) {
-      console.error("[CRYPTO ERROR] ATLOS_API_SECRET is not configured. Automated verification cannot proceed without secret.");
-      return NextResponse.json(
-        {
-          error:
-            "Automated cryptocurrency verification is currently undergoing maintenance. Please reach out to support with your TxID to receive your order.",
-        },
-        { status: 503 }
-      );
-    }
+    if (atlosCheck.state === "confirmed") {
+      try {
+        await mongoStore.sadd("used_crypto_hashes", cleanHash);
+      } catch (e) {
+        console.warn("Failed to record used_crypto_hashes:", e);
+      }
 
-    try {
-      const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ApiSecret: atlosSecret,
-        },
-        body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: txHash }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(6000),
+      const result = await fulfillOrder({
+        orderId,
+        email,
+        utr: `CRYPTO:${atlosCheck.txid || txHash}`,
+        amount: orderData?.amount || APP_CONFIG.price,
+        quantity: orderData?.quantity || 1,
+        productId: orderData?.productId,
+        productName: orderData?.productName,
+        cartItems: orderData?.cartItems,
       });
 
-      if (atlosRes.ok) {
-        const atlosData = await atlosRes.json();
-        const tx = atlosData?.Transaction || atlosData;
-
-        // Strict verification:
-        // Must be found, must match orderId, and must be completed (status 100)
-        const isFound = Boolean(atlosData?.IsFound ?? atlosData?.isFound ?? atlosData?.Transaction);
-        const txOrderId = tx?.OrderId || tx?.orderId || tx?.order_id;
-        const txStatus = tx?.Status !== undefined ? tx.Status : tx?.status;
-        const isCompleted =
-          txStatus === 100 ||
-          String(txStatus) === "100" ||
-          txStatus === "COMPLETED" ||
-          txStatus === "success";
-
-        if (isFound && isCompleted) {
-          // Strictly require transaction to be linked to this specific orderId
-          if (txOrderId && txOrderId === orderId) {
-            gatewayVerified = true;
-          } else {
-            console.warn(`[SECURITY] Tx ${txHash} has OrderId "${txOrderId}", expected "${orderId}"`);
-          }
-        }
-      } else {
-        console.warn("Atlos Transaction/FindByHash non-OK response:", atlosRes.status);
+      if (!result.success && result.error) {
+        return NextResponse.json(
+          { error: "Payment verified, but stock is currently low. Support has been notified." },
+          { status: 503 }
+        );
       }
-    } catch (err) {
-      console.warn("Atlos Transaction/FindByHash fetch error:", err);
+
+      return NextResponse.json({
+        success: true,
+        credential: result.credential || undefined,
+        credentials: result.credentials || (result.credential ? [result.credential] : []),
+        txHash: atlosCheck.txid || txHash,
+      });
     }
 
-    if (!gatewayVerified) {
+    if (atlosCheck.state === "mempool") {
+      await extendStockLock(orderId, 600);
+      startBackgroundOrderWatcher(orderId, email, "crypto");
       return NextResponse.json(
         {
-          error:
-            "Transaction could not be verified on the blockchain. If you just sent the payment, please allow 30-60 seconds for block confirmation and try again.",
+          pendingVerification: true,
+          status: "mempool_detected",
+          message:
+            "Transaction detected in mempool! Your stock is locked and credentials will auto-deliver to your email once block confirmations finish.",
         },
-        { status: 400 }
+        { status: 202 }
       );
     }
 
-    // 6. Record transaction hash to prevent double usage
-    try {
-      await mongoStore.sadd("used_crypto_hashes", cleanHash);
-    } catch (e) {
-      console.warn("Failed to save to used_crypto_hashes in Redis:", e);
-    }
+    // If Atlos API is unreachable/missing secret, check live public blockchain explorers so valid TXs are attached cleanly
+    if (atlosCheck.state === "unavailable") {
+      const chainProbe = await probePublicBlockchainTx(txHash);
+      if (!chainProbe.found) {
+        return NextResponse.json(
+          {
+            error:
+              "Transaction hash was not found on the blockchain yet. Please allow 30-60 seconds for network confirmation and try again.",
+          },
+          { status: 400 }
+        );
+      }
 
-    // 7. Fulfill order, claim credentials atomically, and send delivery email
-    const result = await fulfillOrder({
-      orderId,
-      email,
-      utr: `CRYPTO:${txHash}`,
-      amount: orderData?.amount || APP_CONFIG.price,
-      quantity: orderData?.quantity || 1,
-      productId: orderData?.productId,
-      productName: orderData?.productName,
-      cartItems: orderData?.cartItems,
-    });
+      await Promise.allSettled([
+        extendStockLock(orderId, 900),
+        mongoStore.hset(`order_meta:${orderId}`, {
+          pendingTxHash: txHash,
+          detectedChain: chainProbe.network || "On-Chain",
+          txDetectedAt: new Date().toISOString(),
+        }),
+        (async () => {
+          const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
+          const idx = history.findIndex((o) => o.orderId === orderId);
+          if (idx !== -1) {
+            history[idx].utr = `CRYPTO:${txHash}`;
+            await mongoStore.set(ORDERS_HISTORY_KEY, history);
+          }
+        })(),
+      ]);
 
-    if (!result.success && result.error) {
+      startBackgroundOrderWatcher(orderId, email, "crypto");
+
       return NextResponse.json(
-        { error: "Payment verified, but stock is currently low. Support has been notified." },
-        { status: 503 }
+        {
+          pendingVerification: true,
+          status: "pending_settlement",
+          chainDetected: chainProbe.network,
+          message: `Transaction detected on ${chainProbe.network || "blockchain"} and linked to Order #${orderId}. Your stock is locked and auto-delivery will complete shortly.`,
+        },
+        { status: 202 }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      credential: result.credential || undefined,
-      credentials: result.credentials || (result.credential ? [result.credential] : []),
-      txHash,
-    });
+    // Gateway answered cleanly and tx is not settled for this order yet
+    return NextResponse.json(
+      {
+        error:
+          "Transaction could not be confirmed for this order yet. If you just sent the payment, please wait 30-60 seconds for block confirmation and retry.",
+      },
+      { status: 400 }
+    );
   } catch (err) {
     console.error("Crypto verify-hash endpoint error:", err);
     return NextResponse.json(

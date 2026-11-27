@@ -110,6 +110,7 @@ export function CheckoutModal() {
   const [cryptoHashInput, setCryptoHashInput] = useState("");
   const [verifyingCryptoHash, setVerifyingCryptoHash] = useState(false);
   const [cryptoHashError, setCryptoHashError] = useState("");
+  const [cryptoHashNotice, setCryptoHashNotice] = useState("");
   const [mempoolDetected, setMempoolDetected] = useState(false);
 
   // Coupon / Promo code state
@@ -351,8 +352,8 @@ export function CheckoutModal() {
     deliveredList,
   ]);
 
-  // Dispatch beacon when user cuts, refreshes, or closes the payment window
-  const notifyWindowCut = () => {
+  // Dispatch beacon when user cuts, refreshes, cancels, or closes the payment window
+  const notifyWindowCut = (isCancel: boolean = false) => {
     const activeId = cryptoOrder?.order_id || order?.order_id;
     if (!activeId) return;
     const targetEmail = email?.trim().toLowerCase();
@@ -360,6 +361,7 @@ export function CheckoutModal() {
       orderId: activeId,
       email: targetEmail,
       method: paymentMethod,
+      ...(isCancel ? { cancelled: true } : {}),
     });
     try {
       if (typeof navigator !== "undefined" && navigator.sendBeacon) {
@@ -423,6 +425,7 @@ export function CheckoutModal() {
     setVerificationError("");
     setCryptoHashInput("");
     setCryptoHashError("");
+    setCryptoHashNotice("");
     setMempoolDetected(false);
     setShowCancelConfirm(false);
     setAppliedCoupon(null);
@@ -437,7 +440,7 @@ export function CheckoutModal() {
 
   const handleForceClose = () => {
     if (paymentStatus === "pending") {
-      notifyWindowCut();
+      notifyWindowCut(true);
     }
     try {
       localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
@@ -713,6 +716,7 @@ export function CheckoutModal() {
 
     setVerifyingCryptoHash(true);
     setCryptoHashError("");
+    setCryptoHashNotice("");
 
     try {
       const res = await fetch("/api/crypto/verify-hash", {
@@ -745,6 +749,12 @@ export function CheckoutModal() {
           spread: 80,
           origin: { y: 0.6 },
         });
+      } else if (data.pendingVerification) {
+        setMempoolDetected(true);
+        setCryptoHashNotice(
+          data.message ||
+            "Transaction detected on-chain and attached to your order. Your stock is locked and auto-delivery will email you shortly."
+        );
       } else {
         setCryptoHashError(
           data.error ||
@@ -1427,6 +1437,12 @@ export function CheckoutModal() {
                         )}
                       </button>
                     </div>
+
+                    {cryptoHashNotice && (
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-2 font-semibold">
+                        {cryptoHashNotice}
+                      </p>
+                    )}
 
                     {cryptoHashError && (
                       <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">{cryptoHashError}</p>

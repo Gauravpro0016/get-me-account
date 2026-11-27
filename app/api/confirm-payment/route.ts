@@ -11,6 +11,7 @@ import {
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { releaseStockLock, triggerBackgroundStockScan } from "@/lib/stock-locks";
 
 export const maxDuration = 45;
 
@@ -160,11 +161,15 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
     }
 
     if (fgStatus.status === "expired") {
+      await releaseStockLock(cleanOrderId);
       return NextResponse.json({
         status: "failed",
         reason: "UPI payment window expired (5 minutes). Please start a new payment.",
       });
     }
+
+    // Trigger non-blocking background scan to clear any stale locks across the store
+    triggerBackgroundStockScan();
 
     // Still pending
     return NextResponse.json({ status: "pending" });

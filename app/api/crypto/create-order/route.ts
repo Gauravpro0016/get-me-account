@@ -1,16 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recordNewOrder, mongoStore, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
+import {
+  recordNewOrder,
+  mongoStore,
+  sendOrderInitiatedEmail,
+  calculateAuthoritativeAmount,
+} from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { getAtlosCredentials } from "@/lib/atlos";
+import { acquireStockLock, normalizeLockItems } from "@/lib/stock-locks";
 
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
-    // 0. Maintenance Mode Check
     if (await isStorefrontOffline()) {
       return NextResponse.json(
         { error: "Storefront is currently offline for maintenance. Please check back shortly." },
@@ -18,7 +24,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Rate Limiting: Max 12 order creation requests per minute per IP
     const rateCheck = await checkRateLimit(req, {
       prefix: "create-order-crypto",
       limit: 12,
@@ -41,7 +46,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Security check: Reject malicious XSS payloads
     if (
       isSuspiciousPayload(body.email) ||
       isSuspiciousPayload(body.couponCode) ||
@@ -72,7 +76,23 @@ export async function POST(req: NextRequest) {
     const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
     const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
 
-    // Server-side authoritative price calculation (prevents client price tampering)
+    const orderId = `ORD-CR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+    // Lock stock atomically for this checkout session (prevents concurrent overselling)
+    const lockItems = normalizeLockItems({ productId, quantity, cartItems });
+    const lockRes = await acquireStockLock({
+      orderId,
+      email,
+      paymentMethod: "crypto",
+      items: lockItems,
+    });
+    if (!lockRes.ok) {
+      return NextResponse.json(
+        { error: lockRes.error || "Selected product stock is currently reserved in another checkout." },
+        { status: 409 }
+      );
+    }
+
     const priceCalc = await calculateAuthoritativeAmount({
       productId,
       quantity,
@@ -83,16 +103,10 @@ export async function POST(req: NextRequest) {
     const amountInr = priceCalc.finalAmount;
     const discountAmount = priceCalc.discountAmount;
 
-    // Convert INR to USD for Atlos widget (Atlos accepts USD or major fiat/crypto)
     const rate = APP_CONFIG.inrToUsdRate || 0.0118;
     const rawUsd = amountInr * rate;
-    // Set practical minimum of $0.01 (1 cent) so 1 INR maps to $0.01 instead of being inflated to $0.05 (5 INR)
     const amountUsd = Math.max(0.01, Number(rawUsd.toFixed(2)));
 
-    // Generate unique crypto order identifier
-    const orderId = `ORD-CR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-
-    // Persist order in Redis order records
     await recordNewOrder({
       orderId,
       email,
@@ -106,7 +120,6 @@ export async function POST(req: NextRequest) {
       paymentMethod: "crypto",
     });
 
-    // Send order ID and live tracking link to customer email
     try {
       sendOrderInitiatedEmail({
         orderId,
@@ -121,7 +134,6 @@ export async function POST(req: NextRequest) {
       console.warn("Could not dispatch crypto initiated order email:", e);
     }
 
-    // Save crypto-specific meta info
     try {
       await mongoStore.hset(`order_meta:${orderId}`, {
         paymentMethod: "crypto_atlos",
@@ -138,10 +150,7 @@ export async function POST(req: NextRequest) {
       console.warn("Could not record crypto order_meta:", e);
     }
 
-    const merchantId =
-      process.env.ATLOS_MERCHANT_ID ||
-      APP_CONFIG.atlosMerchantId ||
-      "ADK7QABYR0";
+    const atlosCreds = await getAtlosCredentials();
 
     return NextResponse.json({
       status: "success",
@@ -150,7 +159,7 @@ export async function POST(req: NextRequest) {
         amount_inr: amountInr,
         amount_usd: amountUsd,
         quantity,
-        merchant_id: merchantId,
+        merchant_id: atlosCreds.merchantId,
         email,
         productName: productName || APP_CONFIG.productName,
       },

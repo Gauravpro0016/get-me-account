@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readPool, recordNewOrder, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
+import { recordNewOrder, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import {
+  acquireStockLock,
+  checkAvailableStock,
+  normalizeLockItems,
+} from "@/lib/stock-locks";
 
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
-    // 0. Maintenance Mode Check
     if (await isStorefrontOffline()) {
       return NextResponse.json(
         { error: "Storefront is currently offline for maintenance. Please check back shortly." },
@@ -18,7 +22,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Rate Limiting: Max 12 order creation requests per minute per IP
     const rateCheck = await checkRateLimit(req, {
       prefix: "create-order-famgateway",
       limit: 12,
@@ -41,7 +44,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Security check: Reject malicious XSS payloads
     if (
       isSuspiciousPayload(body.email) ||
       isSuspiciousPayload(body.couponCode) ||
@@ -76,7 +78,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Determine current site base URL for webhook & redirect
+    const productId = typeof body.productId === "string" ? sanitizeText(body.productId.trim(), 80) : undefined;
+    const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
+    const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
+    const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
+
+    // Pre-check available unlocked stock before calling FamGateway
+    const lockItems = normalizeLockItems({ productId, quantity, cartItems });
+    const stockCheck = await checkAvailableStock(lockItems);
+    if (!stockCheck.ok) {
+      return NextResponse.json(
+        { error: stockCheck.error || "Selected item is currently reserved or out of stock." },
+        { status: 409 }
+      );
+    }
+
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
     const proto = req.headers.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
     const appUrl = (
@@ -88,14 +104,8 @@ export async function POST(req: NextRequest) {
 
     const webhookUrl = `${baseUrl}/api/webhook`;
     const redirectUrl = `${baseUrl}/orders/lookup?payment_success=1`;
-
     const cleanUsername = email.split("@")[0].slice(0, 30);
-    const productId = typeof body.productId === "string" ? sanitizeText(body.productId.trim(), 80) : undefined;
-    const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
-    const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
-    const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
 
-    // Server-side authoritative price calculation (prevents client price tampering)
     const priceCalc = await calculateAuthoritativeAmount({
       productId,
       quantity,
@@ -105,14 +115,6 @@ export async function POST(req: NextRequest) {
     });
     const amount = priceCalc.finalAmount;
     const discountAmount = priceCalc.discountAmount;
-
-    console.log("Creating FamGateway order:", {
-      quantity,
-      amount,
-      discountAmount,
-      email,
-      webhookUrl,
-    });
 
     const res = await fetch("https://famgateway.in/api/create-order", {
       method: "POST",
@@ -149,7 +151,20 @@ export async function POST(req: NextRequest) {
     const orderDetails = data.data;
     const orderId = orderDetails.order_id;
 
-    // Persist order in Redis and global orders history
+    // Acquire stock lock for this order so another buyer cannot claim the same unit during checkout
+    const lockRes = await acquireStockLock({
+      orderId,
+      email,
+      paymentMethod: "upi",
+      items: lockItems,
+    });
+    if (!lockRes.ok) {
+      return NextResponse.json(
+        { error: lockRes.error || "Selected item was reserved by another buyer just now." },
+        { status: 409 }
+      );
+    }
+
     await recordNewOrder({
       orderId,
       email,
@@ -163,7 +178,6 @@ export async function POST(req: NextRequest) {
       paymentMethod: "upi",
     });
 
-    // Send order ID and live tracking link to customer email
     try {
       sendOrderInitiatedEmail({
         orderId,
