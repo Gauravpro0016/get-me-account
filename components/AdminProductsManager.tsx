@@ -747,11 +747,17 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       }
 
       if (json.product) {
-        setActiveProducts((prev) => [json.product, ...prev.filter((p) => p.id !== json.product.id)]);
+        setActiveProducts((prev) => {
+          const next = [json.product, ...prev.filter((p) => p.id !== json.product.id)];
+          try {
+            localStorage.setItem(ACTIVE_PRODUCTS_CACHE_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
       }
 
       setStatusMsg({ type: "success", text: `Product "${name.trim()}" added successfully with ${finalInitialStock.length} stock items!` });
-      await loadProducts();
+      void loadProducts();
 
       // Reset form
       setName("");
@@ -969,11 +975,29 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         type: "success",
         text: `Product "${editName.trim()}" updated successfully in database!`,
       });
+      setActiveProducts((prev) => {
+        const next = prev.map((p) =>
+          p.id === editingProduct.id
+            ? {
+                ...p,
+                ...(data.updatedProduct || {}),
+                badge:
+                  data.updatedProduct?.badge === "" || !data.updatedProduct?.badge
+                    ? undefined
+                    : data.updatedProduct.badge,
+              }
+            : p
+        );
+        try {
+          localStorage.setItem(ACTIVE_PRODUCTS_CACHE_KEY, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
       setNewFeatureText("");
       setEditModalError("");
       setIsEditModalOpen(false);
       setEditingProduct(null);
-      await loadProducts();
+      void loadProducts();
     } catch (err: any) {
       const msg = err.message || "Failed to update product";
       setEditModalError(msg);

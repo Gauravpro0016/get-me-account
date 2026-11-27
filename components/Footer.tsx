@@ -53,7 +53,7 @@ export function Footer() {
               href={discordUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-white transition-colors"
+              className="text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white transition-colors"
             >
               Discord Community
             </a>
@@ -62,7 +62,7 @@ export function Footer() {
 
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Safe Payments:</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Safe Payments:</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {["UPI", "GPay", "PhonePe", "USDT", "BTC", "ETH", "SOL"].map((channel) => (
                 <span
@@ -75,7 +75,7 @@ export function Footer() {
             </div>
           </div>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
             © {new Date().getFullYear()} Trinitymart. Verified digital marketplace powered by MongoDB.
           </p>
         </div>

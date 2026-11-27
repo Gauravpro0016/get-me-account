@@ -89,7 +89,7 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
               />
               {!isOutOfStock ? `${product.stockCount} in stock` : "Sold out"}
             </span>
-            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
               {product.category || "Digital"}
             </span>
           </div>
@@ -128,7 +128,7 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
             <span className="text-xl font-extrabold text-slate-900 dark:text-white">
               {currency === "USD" ? `$${usdPrice}` : `₹${product.price}`}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5">
+            <span className="text-xs text-slate-600 dark:text-slate-300 ml-1.5">
               {currency === "USD" ? `/ ₹${product.price}` : `/ $${usdPrice}`}
             </span>
           </div>

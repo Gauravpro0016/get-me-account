@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Crosshair,
@@ -176,24 +177,24 @@ export function GtaHomeShowcase() {
   };
 
   return (
-    <div className="relative w-full min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 overflow-hidden transition-colors duration-300">
+    <div className="relative w-full min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 overflow-x-clip transition-colors duration-300">
       {/* SCROLL-LINKED BULLET TRAJECTORY HUD BAR */}
       <div className="sticky top-16 z-30 w-full bg-white/80 dark:bg-[#0d0f1a]/85 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 px-4 sm:px-6 py-2">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 shrink-0">
-            <Crosshair className="w-3.5 h-3.5 text-rose-500" />
+            <Crosshair className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />
             <span className="hidden sm:inline">Leonida Dossier</span>
-            <span className="text-blue-600 dark:text-pink-400 font-mono">
+            <span className="text-blue-700 dark:text-pink-400 font-mono">
               {Math.round(scrollPct)}%
             </span>
           </div>
 
-          {/* Trajectory Rail with Moving Bullet */}
+          {/* Trajectory Rail with GPU-Composited Moving Bullet */}
           <div className="relative flex-1 h-5 flex items-center">
             <div className="w-full h-1 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500 transition-[width] duration-75"
-                style={{ width: `${scrollPct}%` }}
+                className="h-full w-full origin-left bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500 transition-transform duration-75"
+                style={{ transform: `scaleX(${Math.max(0.001, scrollPct / 100)})` }}
               />
             </div>
             <div
@@ -292,12 +293,16 @@ export function GtaHomeShowcase() {
 
           {/* Hero Framed Key Art */}
           <div className="lg:col-span-6">
-            <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-white/15 shadow-2xl shadow-rose-900/10 dark:shadow-black/60 group">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+            <div className="relative h-[320px] sm:h-[410px] rounded-3xl overflow-hidden border border-slate-200 dark:border-white/15 shadow-2xl shadow-rose-900/10 dark:shadow-black/60 group">
+              <Image
                 src="/characters/vice-skyline.jpg"
                 alt="Vice City Sunset Duo Key Art"
-                className="w-full h-[320px] sm:h-[410px] object-cover group-hover:scale-105 transition-transform duration-700"
+                fill
+                priority
+                fetchPriority="high"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                quality={82}
+                className="object-cover group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-white">
@@ -359,19 +364,21 @@ export function GtaHomeShowcase() {
                   className={`lg:col-span-5 ${isReversed ? "lg:order-2" : ""}`}
                 >
                   <div
-                    className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/15 shadow-lg transition-transform duration-300"
+                    className="relative h-[360px] sm:h-[430px] rounded-2xl overflow-hidden border border-slate-200 dark:border-white/15 shadow-lg transition-transform duration-300"
                     style={{ transform: `translate3d(0, ${parallaxShift}px, 0)` }}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <Image
                       src={char.image}
-                      alt={char.name}
-                      className="w-full h-[360px] sm:h-[430px] object-cover hover:scale-105 transition-transform duration-700"
+                      alt={`${char.name} — ${char.alias}`}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 42vw"
+                      quality={80}
+                      className="object-cover hover:scale-105 transition-transform duration-700"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
                     <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-black/45 backdrop-blur-md px-3 py-1 rounded-full border border-white/15">
-                        <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-black/55 backdrop-blur-md px-3 py-1 rounded-full border border-white/15">
+                        <MapPin className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />
                         {char.location}
                       </span>
                     </div>
@@ -424,7 +431,7 @@ export function GtaHomeShowcase() {
 
                   {/* Loadout Tags */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300 mr-1">
                       Signature Loadout:
                     </span>
                     {char.loadout.map((item) => (
@@ -446,12 +453,12 @@ export function GtaHomeShowcase() {
       {/* 3. BOTTOM CTA BAR (LINKS TO /products, /orders/lookup, /support) */}
       <section className="px-4 sm:px-6 lg:px-8 pb-16 max-w-7xl mx-auto">
         <ScrollReveal direction="zoom">
-          <div className="rounded-3xl bg-gradient-to-r from-rose-500 via-fuchsia-600 to-blue-600 p-8 sm:p-10 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl shadow-rose-500/20">
+          <div className="rounded-3xl bg-gradient-to-r from-rose-600 via-fuchsia-600 to-blue-600 p-8 sm:p-10 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl shadow-rose-500/20">
             <div className="space-y-2 text-center md:text-left">
-              <h3 className="text-2xl sm:text-3xl font-black tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                 Ready for Game Keys, Passes &amp; Instant Delivery?
-              </h3>
-              <p className="text-sm text-white/90 max-w-xl">
+              </h2>
+              <p className="text-sm text-white/95 max-w-xl">
                 Browse our dedicated products store on the Products route—backed by 100% buyer protection, automated fulfillment, and MongoDB support.
               </p>
             </div>

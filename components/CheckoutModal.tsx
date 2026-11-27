@@ -130,6 +130,18 @@ export function CheckoutModal() {
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const isPollingRef = useRef(false);
 
+  // Lazy-load Atlos payment script only when checkout modal opens
+  useEffect(() => {
+    if (!isCheckoutOpen || typeof window === "undefined") return;
+    if ((window as any).atlos || document.querySelector('script[src="https://atlos.io/packages/app/atlos.js"]')) {
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://atlos.io/packages/app/atlos.js";
+    script.async = true;
+    document.body.appendChild(script);
+  }, [isCheckoutOpen]);
+
   // Automatically recommend crypto for USD users and UPI for INR users (after states are initialized)
   useEffect(() => {
     if (isCheckoutOpen && paymentStatus === "idle") {

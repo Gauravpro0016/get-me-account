@@ -2945,16 +2945,25 @@ export async function getAllOrders(): Promise<StoredOrder[]> {
  */
 export async function getOrderById(orderId: string): Promise<StoredOrder | null> {
   const cleanId = orderId.trim();
-  const history = await getAllOrders();
+  const [historyRaw, fallbackRaw, deliveredRaw, fulfilledRaw] = await mongoStore.mget<any>(
+    ORDERS_HISTORY_KEY,
+    ORDER_KEY(cleanId),
+    SENT_KEY(cleanId),
+    FULFILLED_KEY(cleanId)
+  );
+
+  const history: StoredOrder[] = Array.isArray(historyRaw) ? historyRaw : [];
   const match = history.find((o) => o.orderId.toLowerCase() === cleanId.toLowerCase());
   if (match) return match;
 
-  // Fallback to individual redis key
-  const fallback = await getOrder(cleanId);
+  const fallback = fallbackRaw as OrderData | null;
   if (!fallback) return null;
 
-  const delivered = await isAlreadySent(cleanId);
-  const deliveredCreds = await getFulfilledCredentials(cleanId);
+  const deliveredCreds: Credential[] = !fulfilledRaw
+    ? []
+    : Array.isArray(fulfilledRaw)
+      ? fulfilledRaw
+      : [fulfilledRaw];
 
   return {
     orderId: fallback.orderId,
@@ -2964,7 +2973,7 @@ export async function getOrderById(orderId: string): Promise<StoredOrder | null>
     productId: fallback.productId,
     productName: fallback.productName,
     cartItems: fallback.cartItems,
-    status: delivered ? "confirmed" : "pending",
+    status: deliveredRaw ? "confirmed" : "pending",
     deliveredCredentials: deliveredCreds.length > 0 ? deliveredCreds : undefined,
     createdAt: new Date(fallback.createdAt || Date.now()).toISOString(),
   };

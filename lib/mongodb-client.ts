@@ -1,18 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { MongoClient, Db, Collection } from "mongodb";
+import { MongoClient, MongoClientOptions, Db, Collection } from "mongodb";
 import dns from "dns";
 import fs from "fs";
 import path from "path";
 
-// Prefer public DNS resolvers on Windows environments where 127.0.0.1 refuses SRV queries
-try {
-  dns.setServers(["8.8.8.8", "1.1.1.1"]);
-  dns.promises.setServers(["8.8.8.8", "1.1.1.1"]);
-} catch {}
-
 declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
   var _mongoResolvedUriMap: Record<string, string> | undefined;
+  var _mongoEnvCache: { uri?: string; checkedAt: number } | undefined;
 }
 
 function readEnvLocalMongoUri(): string | undefined {
@@ -39,15 +34,55 @@ function readEnvLocalMongoUri(): string | undefined {
 }
 
 export function getMongoDbUri(): string | undefined {
-  const fromDisk = readEnvLocalMongoUri()?.trim().replace(/^["']|["']$/g, "");
-  const envVal = (process.env.MONGODB_URI || process.env.MONGO_URI)?.trim().replace(/^["']|["']$/g, "");
-  return fromDisk || envVal || undefined;
+  const envVal = (process.env.MONGODB_URI || process.env.MONGO_URI)
+    ?.trim()
+    .replace(/^["']|["']$/g, "");
+
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+    if (envVal) return envVal;
+  }
+
+  const now = Date.now();
+  if (!global._mongoEnvCache || now - global._mongoEnvCache.checkedAt > 5000) {
+    global._mongoEnvCache = {
+      uri: readEnvLocalMongoUri()?.trim().replace(/^["']|["']$/g, ""),
+      checkedAt: now,
+    };
+  }
+
+  return global._mongoEnvCache.uri || envVal || undefined;
 }
 
 /**
- * Resolves any `mongodb+srv://` URI into a direct `mongodb://` replica-set URI
- * using an isolated DNS resolver (8.8.8.8 / 1.1.1.1) with DoH fallback so
- * Next.js server workers on Windows never fail with `querySrv ECONNREFUSED`.
+ * Formats low-level MongoDB/TLS errors with actionable diagnostics.
+ */
+export function describeMongoError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err || "Unknown database error");
+  if (
+    msg.includes("SSL alert number 80") ||
+    msg.includes("tlsv1 alert internal error") ||
+    msg.includes("MongoServerSelectionError")
+  ) {
+    return `${msg} — Ensure MongoDB Atlas Network Access allows 0.0.0.0/0 for serverless deployments and that MONGODB_URI is valid.`;
+  }
+  return msg;
+}
+
+function isSrvDnsError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  return (
+    msg.includes("querySrv") ||
+    msg.includes("queryTxt") ||
+    msg.includes("ECONNREFUSED") ||
+    msg.includes("ESERVFAIL") ||
+    msg.includes("ENOTFOUND")
+  );
+}
+
+/**
+ * Resolves a `mongodb+srv://` URI into a direct `mongodb://` replica-set URI
+ * using an isolated DNS resolver (8.8.8.8 / 1.1.1.1) with DoH fallback when
+ * the local OS DNS resolver refuses `_mongodb._tcp` SRV queries.
  */
 async function resolveDirectMongoUri(rawUri: string): Promise<string> {
   if (!rawUri.startsWith("mongodb+srv://")) {
@@ -90,10 +125,9 @@ async function resolveDirectMongoUri(rawUri: string): Promise<string> {
         txtParams = txtRecords.flat().join("&");
       } catch {}
     } catch {
-      // DNS-over-HTTPS fallback if UDP 53 is blocked
       const srvRes = await fetch(
         `https://dns.google/resolve?name=${encodeURIComponent(`_mongodb._tcp.${host}`)}&type=SRV`,
-        { signal: AbortSignal.timeout(5000) }
+        { signal: AbortSignal.timeout(4000) }
       );
       const srvJson: any = await srvRes.json();
       if (Array.isArray(srvJson?.Answer)) {
@@ -108,7 +142,7 @@ async function resolveDirectMongoUri(rawUri: string): Promise<string> {
       try {
         const txtRes = await fetch(
           `https://dns.google/resolve?name=${encodeURIComponent(host)}&type=TXT`,
-          { signal: AbortSignal.timeout(5000) }
+          { signal: AbortSignal.timeout(4000) }
         );
         const txtJson: any = await txtRes.json();
         if (Array.isArray(txtJson?.Answer)) {
@@ -123,7 +157,7 @@ async function resolveDirectMongoUri(rawUri: string): Promise<string> {
 
     if (hosts.length > 0) {
       const params = new URLSearchParams(txtParams);
-      params.set("ssl", "true");
+      params.set("tls", "true");
       if (existingQuery) {
         const extra = new URLSearchParams(existingQuery);
         extra.forEach((v, k) => params.set(k, v));
@@ -137,6 +171,21 @@ async function resolveDirectMongoUri(rawUri: string): Promise<string> {
   }
 
   return rawUri;
+}
+
+function buildClientOptions(uri: string): MongoClientOptions {
+  const isSrvOrTls = uri.startsWith("mongodb+srv://") || uri.includes("tls=true") || uri.includes("ssl=true");
+  return {
+    maxPoolSize: 10,
+    minPoolSize: 0,
+    maxIdleTimeMS: 15000,
+    serverSelectionTimeoutMS: 5000,
+    connectTimeoutMS: 5000,
+    socketTimeoutMS: 30000,
+    family: 4,
+    autoSelectFamily: false,
+    ...(isSrvOrTls ? { tls: true } : {}),
+  };
 }
 
 export function isMongoDbConfigured(): boolean {
@@ -160,15 +209,26 @@ export async function getMongoClient(): Promise<MongoClient> {
 
   if (!global._mongoClientPromise) {
     global._mongoClientPromise = (async () => {
-      const uri = await resolveDirectMongoUri(rawUri);
-      const client = new MongoClient(uri, {
-        maxPoolSize: 10,
-        minPoolSize: 1,
-        serverSelectionTimeoutMS: 10000,
-        connectTimeoutMS: 10000,
-        socketTimeoutMS: 45000,
-      });
-      return client.connect();
+      // If a resolved URI is already cached for this process, use it right away
+      const cachedDirect = global._mongoResolvedUriMap?.[rawUri];
+      const primaryUri = cachedDirect || rawUri;
+
+      const primaryClient = new MongoClient(primaryUri, buildClientOptions(primaryUri));
+      try {
+        return await primaryClient.connect();
+      } catch (err) {
+        await primaryClient.close().catch(() => {});
+
+        // Local Windows DNS fallback: retry using isolated 8.8.8.8 / 1.1.1.1 / DoH SRV resolution
+        if (!cachedDirect && rawUri.startsWith("mongodb+srv://") && isSrvDnsError(err)) {
+          const directUri = await resolveDirectMongoUri(rawUri);
+          if (directUri !== rawUri) {
+            const fallbackClient = new MongoClient(directUri, buildClientOptions(directUri));
+            return await fallbackClient.connect();
+          }
+        }
+        throw new Error(describeMongoError(err));
+      }
     })().catch((err) => {
       global._mongoClientPromise = undefined;
       throw err;
@@ -210,15 +270,10 @@ export async function getKvCollection(): Promise<Collection<KvDocument>> {
   const collection = db.collection<KvDocument>("trinitymart_kv");
 
   if (!indexInitialized) {
-    try {
-      await collection.createIndex(
-        { expiresAt: 1 },
-        { expireAfterSeconds: 0, sparse: true, background: true }
-      );
-      indexInitialized = true;
-    } catch {
-      indexInitialized = true;
-    }
+    indexInitialized = true;
+    collection
+      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, sparse: true, background: true })
+      .catch(() => {});
   }
 
   return collection;

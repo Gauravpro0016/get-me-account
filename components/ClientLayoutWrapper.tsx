@@ -43,7 +43,11 @@ export function ClientLayoutWrapper({
   useEffect(() => {
     if (isAdmin) return;
     checkStatus();
-    const interval = setInterval(checkStatus, 10000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        checkStatus();
+      }
+    }, 60000);
     return () => clearInterval(interval);
   }, [isAdmin, checkStatus]);
 

@@ -33,6 +33,7 @@ function ProductsContent() {
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [catalogError, setCatalogError] = useState<string>("");
 
   useEffect(() => {
     if (hasCachedClientProducts()) {
@@ -44,7 +45,8 @@ function ProductsContent() {
       try {
         const res = await fetch("/api/products", { cache: "no-store" });
         const data = await res.json();
-        if (!data.error && Array.isArray(data.products)) {
+        if (res.ok && !data.error && Array.isArray(data.products)) {
+          setCatalogError("");
           setAllProducts(data.products);
           try {
             localStorage.setItem(ACTIVE_PRODUCTS_CACHE_KEY, JSON.stringify(data.products));
@@ -52,9 +54,12 @@ function ProductsContent() {
               localStorage.setItem(REMOVED_IDS_CACHE_KEY, JSON.stringify(data.removedIds));
             }
           } catch {}
+        } else if (data?.error) {
+          setCatalogError(data.error);
         }
       } catch (e) {
         console.warn("Could not fetch latest products catalog:", e);
+        setCatalogError("Unable to reach the catalog server. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -96,61 +101,58 @@ function ProductsContent() {
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 py-8 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Header Banner */}
-        <ScrollReveal>
-          <div className="text-center max-w-2xl mx-auto space-y-3 pt-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold shadow-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>VERIFIED DIGITAL LICENSES &amp; ACCOUNTS</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-              All Verified Products
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
-              Browse our complete catalog of streaming keys, gaming accounts, and software licenses with instant automated delivery and replacement warranty.
-            </p>
+        {/* Header Banner — paints immediately on initial load for optimal LCP */}
+        <div className="text-center max-w-2xl mx-auto space-y-3 pt-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold shadow-xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>VERIFIED DIGITAL LICENSES &amp; ACCOUNTS</span>
           </div>
-        </ScrollReveal>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
+            All Verified Products
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+            Browse our complete catalog of streaming keys, gaming accounts, and software licenses with instant automated delivery and replacement warranty.
+          </p>
+        </div>
 
         {/* Search & Filter Bar */}
-        <ScrollReveal delay={60}>
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
-            <SearchBar
-              className="flex-1 max-w-xl"
-              products={allProducts}
-              onSearchChange={(q, c) => {
-                setSearchQuery(q);
-                if (c && c !== "All") setSelectedCategory(c);
-              }}
-            />
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
+          <SearchBar
+            className="flex-1 max-w-xl"
+            products={allProducts}
+            onSearchChange={(q, c) => {
+              setSearchQuery(q);
+              if (c && c !== "All") setSelectedCategory(c);
+            }}
+          />
 
-            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={inStockOnly}
-                  onChange={(e) => setInStockOnly(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 accent-blue-600"
-                />
-                <span>In Stock Only</span>
-              </label>
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => setInStockOnly(e.target.checked)}
+                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 accent-blue-600"
+              />
+              <span>In Stock Only</span>
+            </label>
 
-              <div className="flex items-center gap-1.5 text-xs">
-                <ArrowUpDown className="w-3.5 h-3.5 text-blue-600 dark:text-pink-400" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer"
-                >
-                  <option value="featured">Popular &amp; Best Selling</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Highest Rated</option>
-                </select>
-              </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <ArrowUpDown className="w-3.5 h-3.5 text-blue-600 dark:text-pink-400" aria-hidden="true" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort products"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer"
+              >
+                <option value="featured">Popular &amp; Best Selling</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+                <option value="rating">Highest Rated</option>
+              </select>
             </div>
           </div>
-        </ScrollReveal>
+        </div>
 
         {/* Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
@@ -192,11 +194,13 @@ function ProductsContent() {
           <ProductsCatalogSkeleton />
         ) : sorted.length === 0 ? (
           <div className="text-center py-20 p-8 rounded-3xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
-            <Sparkles className="w-10 h-10 text-slate-400 mx-auto" />
+            <Sparkles className="w-10 h-10 text-slate-500 dark:text-slate-400 mx-auto" aria-hidden="true" />
             <p className="text-base font-bold text-slate-900 dark:text-white">
-              {allProducts.length === 0
-                ? "No active products listed in catalog yet."
-                : "No products found matching your filter."}
+              {catalogError
+                ? catalogError
+                : allProducts.length === 0
+                  ? "No active products listed in catalog yet."
+                  : "No products found matching your filter."}
             </p>
             {(searchQuery || selectedCategory !== "All" || inStockOnly) && (
               <button

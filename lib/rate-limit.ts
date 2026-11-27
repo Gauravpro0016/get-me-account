@@ -33,10 +33,7 @@ export async function checkRateLimit(
   const key = `ratelimit:${options.prefix}:${ip}`;
 
   try {
-    const current = await mongoStore.incr(key);
-    if (current === 1) {
-      await mongoStore.expire(key, options.windowSeconds);
-    }
+    const current = await mongoStore.incr(key, options.windowSeconds);
 
     if (current > options.limit) {
       return { allowed: false, remaining: 0 };

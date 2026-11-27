@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   env: {
     ATLOS_MERCHANT_ID: process.env.ATLOS_MERCHANT_ID || "ADK7QABYR0",
     INR_TO_USD_RATE:
@@ -19,6 +23,19 @@ const nextConfig: NextConfig = {
       process.env.PRICE_INR ||
       process.env.NEXT_PUBLIC_PRICE_INR ||
       "1",
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
   },
 };
 

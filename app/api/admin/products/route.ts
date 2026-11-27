@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
 import { Product, InventoryItem, PRODUCTS as DEFAULT_PRODUCTS, mergeCatalogProducts } from "@/lib/products";
-import { getBlacklist, markCredentialDeleted, unblacklistCredentials } from "@/lib/fulfillment";
+import {
+  DELETED_CREDENTIALS_KEY,
+  CLAIMED_CREDENTIALS_KEY,
+  markCredentialDeleted,
+} from "@/lib/fulfillment";
 import { sendDiscordRestockNotification } from "@/lib/discord";
 import { sendTelegramRestockNotification } from "@/lib/telegram";
+import { verifyAdminAuth } from "@/lib/admin-auth";
+import { describeMongoError } from "@/lib/mongodb-client";
 
 export const dynamic = "force-dynamic";
-
-
 
 const CUSTOM_PRODUCTS_KEY = "trinitymart_custom_products";
 const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
@@ -15,12 +19,24 @@ const PRODUCT_OVERRIDES_KEY = "trinitymart_product_overrides";
 const REVIEWS_REDIS_KEY = "trinitymart_reviews";
 export const INVENTORY_KEY = (id: string) => `trinitymart_inventory_${id}`;
 
-import { verifyAdminAuth } from "@/lib/admin-auth";
-
-// Verify admin authorization
 async function checkAdminAuth(req: NextRequest): Promise<boolean> {
   const auth = await verifyAdminAuth(req);
   return auth.authenticated;
+}
+
+function buildBlacklistSet(deleted: string[] | null, claimed: string[] | null): Set<string> {
+  const set = new Set<string>();
+  if (Array.isArray(deleted)) {
+    for (const d of deleted) {
+      if (d && typeof d === "string") set.add(d.trim().toLowerCase());
+    }
+  }
+  if (Array.isArray(claimed)) {
+    for (const c of claimed) {
+      if (c && typeof c === "string") set.add(c.trim().toLowerCase());
+    }
+  }
+  return set;
 }
 
 // GET: Returns all active products and removed products with live database stock, overrides, and reviews
@@ -30,114 +46,100 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    let customProducts: Product[] = [];
-    let removedIds: string[] = [];
-    let overrides: Record<string, any> = {};
-    let allReviews: any[] = [];
+    // 1. Batch all catalog + blacklist docs into ONE MongoDB mget
+    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw] =
+      await mongoStore.mget<any>(
+        CUSTOM_PRODUCTS_KEY,
+        REMOVED_PRODUCTS_KEY,
+        PRODUCT_OVERRIDES_KEY,
+        REVIEWS_REDIS_KEY,
+        DELETED_CREDENTIALS_KEY,
+        CLAIMED_CREDENTIALS_KEY
+      );
 
-    try {
-      customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-    } catch (e) {
-      console.warn("Failed to fetch custom products from redis:", e);
-    }
-
-    try {
-      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
-    } catch (e) {
-      console.warn("Failed to fetch removed IDs from redis:", e);
-    }
-
-    try {
-      overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-    } catch (e) {
-      console.warn("Failed to fetch overrides from redis:", e);
-    }
-
-    try {
-      allReviews = (await mongoStore.get<any[]>(REVIEWS_REDIS_KEY)) || [];
-    } catch (e) {
-      console.warn("Failed to fetch reviews from redis:", e);
-    }
+    const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+    const removedIds: string[] = Array.isArray(removedRaw) ? removedRaw : [];
+    const overrides: Record<string, any> =
+      overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+    const allReviews: any[] = Array.isArray(reviewsRaw) ? reviewsRaw : [];
+    const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
 
     const initialMerged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS);
 
-    const blacklist = await getBlacklist();
+    // 2. Batch all product inventory keys (+ credentials_pool) into ONE MongoDB mget
+    const hasNitro = initialMerged.some((p) => p.id === "discord-nitro-booster");
+    const invKeys = initialMerged.map((p) => INVENTORY_KEY(p.id));
+    if (hasNitro) invKeys.push("credentials_pool");
 
-    // Fetch live database inventories for all products in parallel
-    const inventories = await Promise.all(
-      initialMerged.map(async (prod) => {
-        try {
-          const inv = await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(prod.id));
-          if (inv && Array.isArray(inv)) {
-            // Automatically purge any previously claimed or blacklisted items from database inventory
-            const activeOnly = inv.filter((item) => {
-              if (!item || item.claimedAt) return false;
-              const itemId = String(item.id || "").trim().toLowerCase();
-              const f = item.fields || {};
-              const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
-              const itemToken = String(f.token || f.key || "").trim().toLowerCase();
-              if (itemId && blacklist.has(itemId)) return false;
-              if (itemEmail && blacklist.has(itemEmail)) return false;
-              if (itemToken && blacklist.has(itemToken)) return false;
-              return true;
-            });
+    const invDocs = invKeys.length > 0 ? await mongoStore.mget<any[]>(invKeys) : [];
+    const poolDoc = hasNitro ? invDocs[initialMerged.length] : null;
 
-            if (activeOnly.length !== inv.length) {
-              await mongoStore.set(INVENTORY_KEY(prod.id), activeOnly);
-            }
-            return activeOnly;
-          }
+    const inventories: InventoryItem[][] = initialMerged.map((prod, idx) => {
+      const inv = invDocs[idx];
+      if (inv && Array.isArray(inv)) {
+        const activeOnly = inv.filter((item) => {
+          if (!item || item.claimedAt) return false;
+          const itemId = String(item.id || "").trim().toLowerCase();
+          const f = item.fields || {};
+          const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
+          const itemToken = String(f.token || f.key || "").trim().toLowerCase();
+          if (itemId && blacklist.has(itemId)) return false;
+          if (itemEmail && blacklist.has(itemEmail)) return false;
+          if (itemToken && blacklist.has(itemToken)) return false;
+          return true;
+        });
 
-          // If custom product has inventory embedded but not in key, migrate it
-          if (prod.inventory && Array.isArray(prod.inventory) && prod.inventory.length > 0) {
-            const cleanCustomInv = prod.inventory.filter((item) => {
-              if (!item || item.claimedAt) return false;
-              const itemId = String(item.id || "").trim().toLowerCase();
-              const f = item.fields || {};
-              const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
-              const itemToken = String(f.token || f.key || "").trim().toLowerCase();
-              return !blacklist.has(itemId) && !blacklist.has(itemEmail) && (!itemToken || !blacklist.has(itemToken));
-            });
-            await mongoStore.set(INVENTORY_KEY(prod.id), cleanCustomInv);
-            return cleanCustomInv;
-          }
-
-          // If discord-nitro-booster and inventory is empty, sync from credentials_pool
-          if (prod.id === "discord-nitro-booster") {
-            const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
-            if (Array.isArray(pool) && pool.length > 0) {
-              const cleanPool = pool.filter((item: any) => {
-                const id = String(item.id || "").trim().toLowerCase();
-                const em = String(item.email || "").trim().toLowerCase();
-                const tok = String(item.token || "").trim().toLowerCase();
-                return !blacklist.has(id) && !blacklist.has(em) && (!tok || !blacklist.has(tok));
-              });
-
-              if (cleanPool.length > 0) {
-                const migrated: InventoryItem[] = cleanPool.map((item: any) => ({
-                  id: item.id || `inv-nitro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                  fields: {
-                    id: item.email || item.id || "DiscordNitroUser",
-                    email: item.email,
-                    password: item.discordPassword || item.password || item.emailPassword,
-                    emailPassword: item.emailPassword,
-                    token: item.token,
-                    domain: item.domain || "Outlook.com",
-                  },
-                  addedAt: item.addedAt || new Date().toISOString(),
-                }));
-                await mongoStore.set(INVENTORY_KEY(prod.id), migrated);
-                return migrated;
-              }
-            }
-          }
-
-          return inv && Array.isArray(inv) ? inv : [];
-        } catch {
-          return [];
+        if (activeOnly.length !== inv.length) {
+          mongoStore.set(INVENTORY_KEY(prod.id), activeOnly).catch(() => {});
         }
-      })
-    );
+        return activeOnly;
+      }
+
+      if (prod.inventory && Array.isArray(prod.inventory) && prod.inventory.length > 0) {
+        const cleanCustomInv = prod.inventory.filter((item) => {
+          if (!item || item.claimedAt) return false;
+          const itemId = String(item.id || "").trim().toLowerCase();
+          const f = item.fields || {};
+          const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
+          const itemToken = String(f.token || f.key || "").trim().toLowerCase();
+          return (
+            !blacklist.has(itemId) &&
+            !blacklist.has(itemEmail) &&
+            (!itemToken || !blacklist.has(itemToken))
+          );
+        });
+        mongoStore.set(INVENTORY_KEY(prod.id), cleanCustomInv).catch(() => {});
+        return cleanCustomInv;
+      }
+
+      if (prod.id === "discord-nitro-booster" && Array.isArray(poolDoc) && poolDoc.length > 0) {
+        const cleanPool = poolDoc.filter((item: any) => {
+          const id = String(item.id || "").trim().toLowerCase();
+          const em = String(item.email || "").trim().toLowerCase();
+          const tok = String(item.token || "").trim().toLowerCase();
+          return !blacklist.has(id) && !blacklist.has(em) && (!tok || !blacklist.has(tok));
+        });
+
+        if (cleanPool.length > 0) {
+          const migrated: InventoryItem[] = cleanPool.map((item: any) => ({
+            id: item.id || `inv-nitro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            fields: {
+              id: item.email || item.id || "DiscordNitroUser",
+              email: item.email,
+              password: item.discordPassword || item.password || item.emailPassword,
+              emailPassword: item.emailPassword,
+              token: item.token,
+              domain: item.domain || "Outlook.com",
+            },
+            addedAt: item.addedAt || new Date().toISOString(),
+          }));
+          mongoStore.set(INVENTORY_KEY(prod.id), migrated).catch(() => {});
+          return migrated;
+        }
+      }
+
+      return Array.isArray(inv) ? inv : [];
+    });
 
     const merged = initialMerged.map((prod, idx) => {
       const p = { ...prod };
@@ -153,7 +155,6 @@ export async function GET(req: NextRequest) {
       const activeInventory = inv.filter((item) => !item.claimedAt);
       p.inventory = activeInventory;
 
-      // Live stock resolution prioritizing active credentials, then admin overrides
       if (override?.inStock === false) {
         p.inStock = false;
         p.stockCount = 0;
@@ -166,9 +167,7 @@ export async function GET(req: NextRequest) {
       } else if (override?.stockCount !== undefined) {
         p.stockCount = Math.max(0, Number(override.stockCount));
         p.inStock =
-          override?.inStock !== undefined
-            ? Boolean(override.inStock)
-            : p.stockCount > 0;
+          override?.inStock !== undefined ? Boolean(override.inStock) : p.stockCount > 0;
       } else if (override?.inStock === true) {
         p.inStock = true;
         p.stockCount = Math.max(1, p.stockCount || 1);
@@ -180,7 +179,6 @@ export async function GET(req: NextRequest) {
         p.inStock = false;
       }
 
-      // Real reviews from database
       const prodReviews = allReviews.filter((r) => r.productId === p.id);
       if (prodReviews.length > 0) {
         p.reviews = prodReviews;
@@ -191,7 +189,6 @@ export async function GET(req: NextRequest) {
         );
         p.rating = Number((totalRating / prodReviews.length).toFixed(1));
       } else {
-        // If no real reviews in database, set to 0 reviews and rating 5
         p.reviews = [];
         p.reviewsCount = 0;
         p.rating = 5.0;
@@ -211,15 +208,16 @@ export async function GET(req: NextRequest) {
       removedIds,
     });
   } catch (err) {
-    console.error("GET /api/admin/products error:", err);
+    const detailed = describeMongoError(err);
+    console.error("GET /api/admin/products error:", detailed);
     return NextResponse.json(
-      { error: "Failed to retrieve products" },
-      { status: 500 }
+      { error: `Failed to retrieve products: ${detailed}` },
+      { status: 503 }
     );
   }
 }
 
-// POST: Add a new custom product with custom options (id, pass, key, pin, etc.)
+// POST: Add a new custom product with minimal DB round trips
 export async function POST(req: NextRequest) {
   if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -254,14 +252,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate unique slug id
-    const slug =
+    const baseSlug =
       name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") +
-      "-" +
-      Date.now().toString().slice(-4);
+        .replace(/^-|-$/g, "") || "product";
+    const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
 
     const stockItems = Array.isArray(initialStock) ? initialStock : [];
 
@@ -273,7 +269,7 @@ export async function POST(req: NextRequest) {
       price: Number(price),
       originalPrice: Number(originalPrice) || Number(price),
       rating: 5.0,
-      reviewsCount: 1,
+      reviewsCount: 0,
       shortDescription:
         shortDescription || `Genuine ${name} with instant automated delivery.`,
       description:
@@ -299,16 +295,7 @@ export async function POST(req: NextRequest) {
       logoSize: logoSize || "medium",
       customBgUrl: customBgUrl || undefined,
       bgSize: bgSize || "cover",
-      reviews: [
-        {
-          id: `rev-initial-${Date.now()}`,
-          userName: "Admin Verified",
-          rating: 5,
-          date: "Recently",
-          comment: "Official product added with guaranteed warranty and instant fulfillment.",
-          verified: true,
-        },
-      ],
+      reviews: [],
       customFields:
         Array.isArray(customFields) && customFields.length > 0
           ? customFields
@@ -324,22 +311,49 @@ export async function POST(req: NextRequest) {
       isCustom: true,
     };
 
-    if (newProduct.inventory && newProduct.inventory.length > 0) {
-      const idsToUnblacklist: string[] = [];
+    // Single batched read before parallel write
+    const hasStock = Boolean(newProduct.inventory && newProduct.inventory.length > 0);
+    const readKeys = hasStock
+      ? [CUSTOM_PRODUCTS_KEY, DELETED_CREDENTIALS_KEY, CLAIMED_CREDENTIALS_KEY]
+      : [CUSTOM_PRODUCTS_KEY];
+
+    const [existingRaw, deletedRaw, claimedRaw] = await mongoStore.mget<any>(readKeys);
+    const existing: Product[] = Array.isArray(existingRaw) ? existingRaw : [];
+    const updated = [newProduct, ...existing];
+
+    const writeOps: Promise<any>[] = [mongoStore.set(CUSTOM_PRODUCTS_KEY, updated)];
+
+    if (hasStock && newProduct.inventory) {
+      writeOps.push(mongoStore.set(INVENTORY_KEY(slug), newProduct.inventory));
+
+      const idsToUnblacklist = new Set<string>();
       for (const item of newProduct.inventory) {
-        if (item.id) idsToUnblacklist.push(item.id);
+        if (item.id) idsToUnblacklist.add(item.id.trim().toLowerCase());
         const f = (item as any).fields || {};
-        if (f.id) idsToUnblacklist.push(String(f.id));
-        if (f.email) idsToUnblacklist.push(String(f.email));
-        if (f.token) idsToUnblacklist.push(String(f.token));
-      }
-      if (idsToUnblacklist.length > 0) {
-        await unblacklistCredentials(idsToUnblacklist);
+        if (f.id) idsToUnblacklist.add(String(f.id).trim().toLowerCase());
+        if (f.email) idsToUnblacklist.add(String(f.email).trim().toLowerCase());
+        if (f.token) idsToUnblacklist.add(String(f.token).trim().toLowerCase());
       }
 
-      await mongoStore.set(INVENTORY_KEY(slug), newProduct.inventory);
+      if (idsToUnblacklist.size > 0) {
+        if (Array.isArray(deletedRaw) && deletedRaw.length > 0) {
+          const filtered = deletedRaw.filter(
+            (d: string) => d && !idsToUnblacklist.has(String(d).trim().toLowerCase())
+          );
+          if (filtered.length !== deletedRaw.length) {
+            writeOps.push(mongoStore.set(DELETED_CREDENTIALS_KEY, filtered));
+          }
+        }
+        if (Array.isArray(claimedRaw) && claimedRaw.length > 0) {
+          const filtered = claimedRaw.filter(
+            (c: string) => c && !idsToUnblacklist.has(String(c).trim().toLowerCase())
+          );
+          if (filtered.length !== claimedRaw.length) {
+            writeOps.push(mongoStore.set(CLAIMED_CREDENTIALS_KEY, filtered));
+          }
+        }
+      }
 
-      // Automated Discord & Telegram Restock Notification
       const newProductImage =
         (newProduct.customBgUrl?.startsWith("http") ? newProduct.customBgUrl : undefined) ||
         (newProduct.customLogoUrl?.startsWith("http") ? newProduct.customLogoUrl : undefined);
@@ -369,15 +383,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let existing: Product[] = [];
-    try {
-      existing = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-    } catch {
-      existing = [];
-    }
-
-    const updated = [newProduct, ...existing];
-    await mongoStore.set(CUSTOM_PRODUCTS_KEY, updated);
+    await Promise.all(writeOps);
 
     return NextResponse.json({
       success: true,
@@ -385,10 +391,11 @@ export async function POST(req: NextRequest) {
       totalCustom: updated.length,
     });
   } catch (err: any) {
-    console.error("POST /api/admin/products error:", err);
+    const detailed = describeMongoError(err);
+    console.error("POST /api/admin/products error:", detailed);
     return NextResponse.json(
-      { error: err?.message || "Failed to create custom product" },
-      { status: 500 }
+      { error: detailed || "Failed to create custom product" },
+      { status: 503 }
     );
   }
 }
@@ -403,35 +410,29 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
-      return NextResponse.json(
-        { error: "Product id is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Product id is required" }, { status: 400 });
     }
 
-    // 1. If it's a custom product, remove it from custom products list
-    let existingCustom: Product[] = [];
-    try {
-      existingCustom = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-      const filteredCustom = existingCustom.filter((p) => p.id !== id);
-      if (filteredCustom.length !== existingCustom.length) {
-        await mongoStore.set(CUSTOM_PRODUCTS_KEY, filteredCustom);
-      }
-    } catch (e) {
-      console.warn("Error removing from custom list:", e);
-    }
+    const [existingCustomRaw, removedRaw] = await mongoStore.mget<any>(
+      CUSTOM_PRODUCTS_KEY,
+      REMOVED_PRODUCTS_KEY
+    );
 
-    // 2. Add id to removed products list so default products are also hidden
-    let removedIds: string[] = [];
-    try {
-      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
-    } catch {
-      removedIds = [];
-    }
+    const existingCustom: Product[] = Array.isArray(existingCustomRaw) ? existingCustomRaw : [];
+    const removedIds: string[] = Array.isArray(removedRaw) ? [...removedRaw] : [];
+    const filteredCustom = existingCustom.filter((p) => p.id !== id);
 
+    const writeOps: Promise<any>[] = [];
+    if (filteredCustom.length !== existingCustom.length) {
+      writeOps.push(mongoStore.set(CUSTOM_PRODUCTS_KEY, filteredCustom));
+    }
     if (!removedIds.includes(id)) {
       removedIds.push(id);
-      await mongoStore.set(REMOVED_PRODUCTS_KEY, removedIds);
+      writeOps.push(mongoStore.set(REMOVED_PRODUCTS_KEY, removedIds));
+    }
+
+    if (writeOps.length > 0) {
+      await Promise.all(writeOps);
     }
 
     return NextResponse.json({
@@ -440,15 +441,16 @@ export async function DELETE(req: NextRequest) {
       totalRemoved: removedIds.length,
     });
   } catch (err) {
-    console.error("DELETE /api/admin/products error:", err);
+    const detailed = describeMongoError(err);
+    console.error("DELETE /api/admin/products error:", detailed);
     return NextResponse.json(
-      { error: "Failed to remove product" },
-      { status: 500 }
+      { error: `Failed to remove product: ${detailed}` },
+      { status: 503 }
     );
   }
 }
 
-// PUT: Add inventory/credentials, update price/stock, OR RESTORE a removed product
+// PUT: Add inventory/credentials, update price/stock, edit product, or restore a removed product
 export async function PUT(req: NextRequest) {
   if (!(await checkAdminAuth(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -462,15 +464,9 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Product id is required" }, { status: 400 });
     }
 
-    // If restore is requested, remove from REMOVED_PRODUCTS_KEY
     if (restore) {
-      let removedIds: string[] = [];
-      try {
-        removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
-      } catch {
-        removedIds = [];
-      }
-
+      const removedRaw = await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY);
+      const removedIds: string[] = Array.isArray(removedRaw) ? removedRaw : [];
       const filtered = removedIds.filter((item) => item !== id);
       await mongoStore.set(REMOVED_PRODUCTS_KEY, filtered);
 
@@ -481,7 +477,7 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // Handle full product edit
+    // Handle full product edit in ONE batched read + ONE parallel write
     if (body.action === "edit") {
       const {
         name,
@@ -505,24 +501,28 @@ export async function PUT(req: NextRequest) {
         bgSize,
       } = body;
 
-      // 1. Update in custom products if custom
-      let customProducts: Product[] = [];
-      try {
-        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-      } catch {
-        customProducts = [];
-      }
+      const [customRaw, overridesRaw] = await mongoStore.mget<any>(
+        CUSTOM_PRODUCTS_KEY,
+        PRODUCT_OVERRIDES_KEY
+      );
+
+      const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+      const overrides: Record<string, any> =
+        overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+
+      const writeOps: Promise<any>[] = [];
 
       const customIndex = customProducts.findIndex((p) => p.id === id);
       if (customIndex !== -1) {
-        const prod = customProducts[customIndex];
+        const prod = { ...customProducts[customIndex] };
         if (name) prod.name = String(name).trim();
         if (category) prod.category = String(category);
         if (editPrice !== undefined) prod.price = Number(editPrice);
         if (editOrigPrice !== undefined) prod.originalPrice = Number(editOrigPrice);
         if (editStock !== undefined) prod.stockCount = Math.max(0, Number(editStock));
         if (editInStock !== undefined) prod.inStock = Boolean(editInStock);
-        if (editBadge !== undefined) prod.badge = editBadge === "None" || !editBadge ? undefined : editBadge;
+        if (editBadge !== undefined)
+          prod.badge = editBadge === "None" || !editBadge ? undefined : editBadge;
         if (editDelivery) prod.deliveryType = editDelivery;
         if (editWarranty) prod.warranty = editWarranty;
         if (editShortDesc !== undefined) prod.shortDescription = String(editShortDesc).trim();
@@ -531,21 +531,15 @@ export async function PUT(req: NextRequest) {
         if (Array.isArray(editCustomFields)) prod.customFields = editCustomFields;
         if (bannerGradient) prod.bannerGradient = String(bannerGradient);
         if (iconType) prod.iconType = String(iconType);
-        if (customLogoUrl !== undefined) prod.customLogoUrl = customLogoUrl ? String(customLogoUrl).trim() : undefined;
+        if (customLogoUrl !== undefined)
+          prod.customLogoUrl = customLogoUrl ? String(customLogoUrl).trim() : undefined;
         if (logoSize !== undefined) prod.logoSize = logoSize;
-        if (customBgUrl !== undefined) prod.customBgUrl = customBgUrl ? String(customBgUrl).trim() : undefined;
+        if (customBgUrl !== undefined)
+          prod.customBgUrl = customBgUrl ? String(customBgUrl).trim() : undefined;
         if (bgSize !== undefined) prod.bgSize = bgSize;
 
         customProducts[customIndex] = prod;
-        await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
-      }
-
-      // 2. Save into PRODUCT_OVERRIDES_KEY for ANY product (custom or default)
-      let overrides: Record<string, any> = {};
-      try {
-        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-      } catch {
-        overrides = {};
+        writeOps.push(mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts));
       }
 
       const existingOverride = overrides[id] || {};
@@ -558,16 +552,19 @@ export async function PUT(req: NextRequest) {
         ...(editOrigPrice !== undefined ? { originalPrice: Number(editOrigPrice) } : {}),
         ...(editStock !== undefined || editInStock !== undefined
           ? (() => {
-              const count = editStock !== undefined ? Math.max(0, Number(editStock)) : (existingOverride.stockCount || 0);
-              const inStock = editInStock !== undefined ? Boolean(editInStock) : count > 0;
+              const count =
+                editStock !== undefined
+                  ? Math.max(0, Number(editStock))
+                  : existingOverride.stockCount || 0;
+              const isAvail = editInStock !== undefined ? Boolean(editInStock) : count > 0;
               return {
-                stockCount: inStock ? (count > 0 ? count : 1) : 0,
-                inStock,
+                stockCount: isAvail ? (count > 0 ? count : 1) : 0,
+                inStock: isAvail,
                 manualStock: true,
               };
             })()
           : {}),
-        badge: editBadge === "None" ? "" : (editBadge || existingOverride.badge || ""),
+        badge: editBadge === "None" ? "" : editBadge || existingOverride.badge || "",
         ...(editDelivery ? { deliveryType: editDelivery } : {}),
         ...(editWarranty ? { warranty: editWarranty } : {}),
         ...(editShortDesc !== undefined ? { shortDescription: String(editShortDesc).trim() } : {}),
@@ -576,15 +573,21 @@ export async function PUT(req: NextRequest) {
         ...(Array.isArray(editCustomFields) ? { customFields: editCustomFields } : {}),
         ...(bannerGradient ? { bannerGradient: String(bannerGradient) } : {}),
         ...(iconType ? { iconType: String(iconType) } : {}),
-        ...(customLogoUrl !== undefined ? { customLogoUrl: customLogoUrl ? String(customLogoUrl).trim() : "" } : {}),
+        ...(customLogoUrl !== undefined
+          ? { customLogoUrl: customLogoUrl ? String(customLogoUrl).trim() : "" }
+          : {}),
         ...(logoSize !== undefined ? { logoSize } : {}),
-        ...(customBgUrl !== undefined ? { customBgUrl: customBgUrl ? String(customBgUrl).trim() : "" } : {}),
+        ...(customBgUrl !== undefined
+          ? { customBgUrl: customBgUrl ? String(customBgUrl).trim() : "" }
+          : {}),
         ...(bgSize !== undefined ? { bgSize } : {}),
         updatedAt: new Date().toISOString(),
       };
 
       overrides[id] = newOverride;
-      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
+      writeOps.push(mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides));
+
+      await Promise.all(writeOps);
 
       return NextResponse.json({
         success: true,
@@ -600,51 +603,42 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ error: "inventoryItemId is required" }, { status: 400 });
       }
 
-      let inventory: InventoryItem[] = [];
-      try {
-        inventory = (await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
-      } catch {
-        inventory = [];
-      }
+      const [invRaw, overridesRaw, customRaw, poolRaw] = await mongoStore.mget<any>(
+        INVENTORY_KEY(id),
+        PRODUCT_OVERRIDES_KEY,
+        CUSTOM_PRODUCTS_KEY,
+        "credentials_pool"
+      );
 
+      const inventory: InventoryItem[] = Array.isArray(invRaw) ? invRaw : [];
       const targetItem = inventory.find((item) => item.id === inventoryItemId);
       const updatedInventory = inventory.filter((item) => item.id !== inventoryItemId);
-      await mongoStore.set(INVENTORY_KEY(id), updatedInventory);
+      const activeCount = updatedInventory.filter((item) => !item.claimedAt).length;
 
-      // Permanently blacklist so it can NEVER be sent or claimed
+      const writeOps: Promise<any>[] = [mongoStore.set(INVENTORY_KEY(id), updatedInventory)];
+
       const identifiersToBlacklist = [inventoryItemId];
       if (targetItem?.fields?.email) identifiersToBlacklist.push(targetItem.fields.email);
       if (targetItem?.fields?.id) identifiersToBlacklist.push(targetItem.fields.id);
       if (targetItem?.fields?.token) identifiersToBlacklist.push(targetItem.fields.token);
-      await markCredentialDeleted(identifiersToBlacklist);
+      writeOps.push(markCredentialDeleted(identifiersToBlacklist));
 
-      // Also clean up credentials_pool if present
-      try {
-        const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
-        if (Array.isArray(pool) && pool.length > 0) {
-          const filteredPool = pool.filter(
-            (c) =>
-              c.id !== inventoryItemId &&
-              (!targetItem?.fields?.email || (c.email !== targetItem.fields.email && c.id !== targetItem.fields.email)) &&
-              (!targetItem?.fields?.id || (c.email !== targetItem.fields.id && c.id !== targetItem.fields.id))
-          );
-          if (filteredPool.length !== pool.length) {
-            await mongoStore.set("credentials_pool", filteredPool);
-          }
+      if (Array.isArray(poolRaw) && poolRaw.length > 0) {
+        const filteredPool = poolRaw.filter(
+          (c: any) =>
+            c.id !== inventoryItemId &&
+            (!targetItem?.fields?.email ||
+              (c.email !== targetItem.fields.email && c.id !== targetItem.fields.email)) &&
+            (!targetItem?.fields?.id ||
+              (c.email !== targetItem.fields.id && c.id !== targetItem.fields.id))
+        );
+        if (filteredPool.length !== poolRaw.length) {
+          writeOps.push(mongoStore.set("credentials_pool", filteredPool));
         }
-      } catch (e) {
-        console.warn("Could not sync credentials_pool on stock item delete:", e);
       }
 
-      const activeCount = updatedInventory.filter((item) => !item.claimedAt).length;
-
-      // Update overrides with live database stock count
-      let overrides: Record<string, any> = {};
-      try {
-        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-      } catch {
-        overrides = {};
-      }
+      const overrides: Record<string, any> =
+        overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
       overrides[id] = {
         ...(overrides[id] || {}),
         id,
@@ -652,22 +646,18 @@ export async function PUT(req: NextRequest) {
         inStock: activeCount > 0,
         updatedAt: new Date().toISOString(),
       };
-      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
+      writeOps.push(mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides));
 
-      // Also update custom products if custom
-      let customProducts: Product[] = [];
-      try {
-        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-        const cIdx = customProducts.findIndex((p) => p.id === id);
-        if (cIdx !== -1) {
-          customProducts[cIdx].inventory = updatedInventory;
-          customProducts[cIdx].stockCount = activeCount;
-          customProducts[cIdx].inStock = activeCount > 0;
-          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
-        }
-      } catch (e) {
-        console.warn("Could not sync custom products list on delete:", e);
+      const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+      const cIdx = customProducts.findIndex((p) => p.id === id);
+      if (cIdx !== -1) {
+        customProducts[cIdx].inventory = updatedInventory;
+        customProducts[cIdx].stockCount = activeCount;
+        customProducts[cIdx].inStock = activeCount > 0;
+        writeOps.push(mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts));
       }
+
+      await Promise.all(writeOps);
 
       return NextResponse.json({
         success: true,
@@ -687,12 +677,22 @@ export async function PUT(req: NextRequest) {
     }
 
     if (itemsToAdd.length > 0) {
-      let inventory: InventoryItem[] = [];
-      try {
-        inventory = (await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
-      } catch {
-        inventory = [];
-      }
+      const readKeys = [
+        INVENTORY_KEY(id),
+        PRODUCT_OVERRIDES_KEY,
+        CUSTOM_PRODUCTS_KEY,
+        DELETED_CREDENTIALS_KEY,
+        CLAIMED_CREDENTIALS_KEY,
+      ];
+      if (id === "discord-nitro-booster") readKeys.push("credentials_pool");
+
+      const [invRaw, overridesRaw, customRaw, deletedRaw, claimedRaw, poolRaw] =
+        await mongoStore.mget<any>(readKeys);
+
+      const inventory: InventoryItem[] = Array.isArray(invRaw) ? invRaw : [];
+      const overrides: Record<string, any> =
+        overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+      const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
 
       const nowIso = new Date().toISOString();
       const newItems: InventoryItem[] = itemsToAdd.map((fields, idx) => ({
@@ -701,55 +701,9 @@ export async function PUT(req: NextRequest) {
         addedAt: nowIso,
       }));
 
-      // Unblacklist all identifiers in the restocked items so they won't be purged on subsequent requests
-      const idsToUnblacklist: string[] = [];
-      for (const item of newItems) {
-        if (item.id) idsToUnblacklist.push(item.id);
-        const f = item.fields || {};
-        if (f.id) idsToUnblacklist.push(String(f.id));
-        if (f.email) idsToUnblacklist.push(String(f.email));
-        if (f.token) idsToUnblacklist.push(String(f.token));
-        if (f.key) idsToUnblacklist.push(String(f.key));
-        if (f.login) idsToUnblacklist.push(String(f.login));
-      }
-      if (idsToUnblacklist.length > 0) {
-        await unblacklistCredentials(idsToUnblacklist);
-      }
-
-      // Sync into credentials_pool if product is discord-nitro-booster
-      if (id === "discord-nitro-booster") {
-        try {
-          const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
-          const additions = newItems.map((item) => ({
-            id: item.id,
-            email: item.fields?.email || item.fields?.id || "NitroUser",
-            emailPassword: item.fields?.emailPassword,
-            discordPassword: item.fields?.discordPassword,
-            password: item.fields?.password,
-            token: item.fields?.token,
-            domain: item.fields?.domain,
-            twoFactorKey: item.fields?.twoFactorKey || item.fields?.pin,
-            keyweb: item.fields?.keyweb,
-            addedAt: item.addedAt,
-          }));
-          await mongoStore.set("credentials_pool", [...pool, ...additions]);
-        } catch (e) {
-          console.warn("Could not sync credentials_pool on stock add:", e);
-        }
-      }
-
       const updatedInventory = [...inventory, ...newItems];
-      await mongoStore.set(INVENTORY_KEY(id), updatedInventory);
-
       const activeCount = updatedInventory.filter((item) => !item.claimedAt).length;
 
-      // Update overrides
-      let overrides: Record<string, any> = {};
-      try {
-        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-      } catch {
-        overrides = {};
-      }
       overrides[id] = {
         ...(overrides[id] || {}),
         id,
@@ -757,24 +711,69 @@ export async function PUT(req: NextRequest) {
         inStock: activeCount > 0,
         updatedAt: nowIso,
       };
-      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
-      // Also update custom products if applicable
-      let customProducts: Product[] = [];
-      try {
-        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-        const cIdx = customProducts.findIndex((p) => p.id === id);
-        if (cIdx !== -1) {
-          customProducts[cIdx].inventory = updatedInventory;
-          customProducts[cIdx].stockCount = activeCount;
-          customProducts[cIdx].inStock = activeCount > 0;
-          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
-        }
-      } catch (e) {
-        console.warn("Could not sync custom products list on add:", e);
+      const writeOps: Promise<any>[] = [
+        mongoStore.set(INVENTORY_KEY(id), updatedInventory),
+        mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides),
+      ];
+
+      const cIdx = customProducts.findIndex((p) => p.id === id);
+      if (cIdx !== -1) {
+        customProducts[cIdx].inventory = updatedInventory;
+        customProducts[cIdx].stockCount = activeCount;
+        customProducts[cIdx].inStock = activeCount > 0;
+        writeOps.push(mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts));
       }
 
-      // Resolve product metadata for Discord Restock Notification
+      if (id === "discord-nitro-booster") {
+        const pool = Array.isArray(poolRaw) ? poolRaw : [];
+        const additions = newItems.map((item) => ({
+          id: item.id,
+          email: item.fields?.email || item.fields?.id || "NitroUser",
+          emailPassword: item.fields?.emailPassword,
+          discordPassword: item.fields?.discordPassword,
+          password: item.fields?.password,
+          token: item.fields?.token,
+          domain: item.fields?.domain,
+          twoFactorKey: item.fields?.twoFactorKey || item.fields?.pin,
+          keyweb: item.fields?.keyweb,
+          addedAt: item.addedAt,
+        }));
+        writeOps.push(mongoStore.set("credentials_pool", [...pool, ...additions]));
+      }
+
+      const idsToUnblacklist = new Set<string>();
+      for (const item of newItems) {
+        if (item.id) idsToUnblacklist.add(item.id.trim().toLowerCase());
+        const f = item.fields || {};
+        if (f.id) idsToUnblacklist.add(String(f.id).trim().toLowerCase());
+        if (f.email) idsToUnblacklist.add(String(f.email).trim().toLowerCase());
+        if (f.token) idsToUnblacklist.add(String(f.token).trim().toLowerCase());
+        if (f.key) idsToUnblacklist.add(String(f.key).trim().toLowerCase());
+        if (f.login) idsToUnblacklist.add(String(f.login).trim().toLowerCase());
+      }
+
+      if (idsToUnblacklist.size > 0) {
+        if (Array.isArray(deletedRaw) && deletedRaw.length > 0) {
+          const filtered = deletedRaw.filter(
+            (d: string) => d && !idsToUnblacklist.has(String(d).trim().toLowerCase())
+          );
+          if (filtered.length !== deletedRaw.length) {
+            writeOps.push(mongoStore.set(DELETED_CREDENTIALS_KEY, filtered));
+          }
+        }
+        if (Array.isArray(claimedRaw) && claimedRaw.length > 0) {
+          const filtered = claimedRaw.filter(
+            (c: string) => c && !idsToUnblacklist.has(String(c).trim().toLowerCase())
+          );
+          if (filtered.length !== claimedRaw.length) {
+            writeOps.push(mongoStore.set(CLAIMED_CREDENTIALS_KEY, filtered));
+          }
+        }
+      }
+
+      await Promise.all(writeOps);
+
       let targetName = id;
       let targetCategory = "Digital Goods";
       let targetPrice: number | string | undefined = overrides[id]?.price;
@@ -801,7 +800,6 @@ export async function PUT(req: NextRequest) {
       else if (overrides[id]?.customLogoUrl?.startsWith("http")) targetImage = overrides[id].customLogoUrl;
       else if (defaultProd?.customLogoUrl?.startsWith("http")) targetImage = defaultProd.customLogoUrl;
 
-      // Trigger automated Discord & Telegram Restock Notifications in background
       sendDiscordRestockNotification({
         productName: targetName,
         productId: id,
@@ -834,14 +832,13 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    // Otherwise handle price/inStock toggle
     if (price !== undefined || inStock !== undefined) {
-      let overrides: Record<string, any> = {};
-      try {
-        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-      } catch {
-        overrides = {};
-      }
+      const [overridesRaw, customRaw] = await mongoStore.mget<any>(
+        PRODUCT_OVERRIDES_KEY,
+        CUSTOM_PRODUCTS_KEY
+      );
+      const overrides: Record<string, any> =
+        overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
       const existing = overrides[id] || {};
       const newInStock = inStock !== undefined ? Boolean(inStock) : existing.inStock;
       overrides[id] = {
@@ -849,24 +846,24 @@ export async function PUT(req: NextRequest) {
         id,
         ...(price !== undefined ? { price: Number(price) } : {}),
         ...(inStock !== undefined ? { inStock: newInStock } : {}),
-        ...(inStock === true && (!existing.stockCount || existing.stockCount <= 0) ? { stockCount: 1, manualStock: true } : {}),
+        ...(inStock === true && (!existing.stockCount || existing.stockCount <= 0)
+          ? { stockCount: 1, manualStock: true }
+          : {}),
         ...(inStock === false ? { stockCount: 0 } : {}),
         updatedAt: new Date().toISOString(),
       };
-      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
-      let customProducts: Product[] = [];
-      try {
-        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-        const cIdx = customProducts.findIndex((p) => p.id === id);
-        if (cIdx !== -1) {
-          if (price !== undefined) customProducts[cIdx].price = Number(price);
-          if (inStock !== undefined) customProducts[cIdx].inStock = Boolean(inStock);
-          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
-        }
-      } catch (e) {
-        console.warn("Could not sync custom products on price change:", e);
+      const writeOps: Promise<any>[] = [mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides)];
+
+      const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+      const cIdx = customProducts.findIndex((p) => p.id === id);
+      if (cIdx !== -1) {
+        if (price !== undefined) customProducts[cIdx].price = Number(price);
+        if (inStock !== undefined) customProducts[cIdx].inStock = Boolean(inStock);
+        writeOps.push(mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts));
       }
+
+      await Promise.all(writeOps);
 
       return NextResponse.json({
         success: true,
@@ -879,10 +876,11 @@ export async function PUT(req: NextRequest) {
       message: "Product state unchanged",
     });
   } catch (err: any) {
-    console.error("PUT /api/admin/products error:", err);
+    const detailed = describeMongoError(err);
+    console.error("PUT /api/admin/products error:", detailed);
     return NextResponse.json(
-      { error: err?.message || "Failed to update product" },
-      { status: 500 }
+      { error: detailed || "Failed to update product" },
+      { status: 503 }
     );
   }
 }

@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import { mongoStore } from "@/lib/mongodb-store";
 import { getClientIp } from "@/lib/rate-limit";
 
@@ -16,8 +18,54 @@ export interface AdminSession {
   expiresAt: string;
 }
 
+declare global {
+  var _adminSessionCache: Map<string, { session: AdminSession; cachedAt: number }> | undefined;
+  var _adminPasswordCache: { value: string; checkedAt: number } | undefined;
+}
+
+function getSessionCache() {
+  if (!global._adminSessionCache) {
+    global._adminSessionCache = new Map();
+  }
+  return global._adminSessionCache;
+}
+
 /**
- * Creates a new secure admin session in MongoDB and returns the token and session object.
+ * Resolves ADMIN_PASSWORD from process.env or local .env.local fallback.
+ */
+export function getConfiguredAdminPassword(): string {
+  const fromEnv = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
+  if (fromEnv) return fromEnv;
+
+  const now = Date.now();
+  if (global._adminPasswordCache && now - global._adminPasswordCache.checkedAt < 5000) {
+    return global._adminPasswordCache.value;
+  }
+
+  let fromDisk = "";
+  try {
+    const envPath = path.join(process.cwd(), ".env.local");
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, "utf-8");
+      for (const line of content.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith("#")) {
+          const idx = trimmed.indexOf("=");
+          if (idx !== -1 && trimmed.substring(0, idx).trim() === "ADMIN_PASSWORD") {
+            fromDisk = trimmed.substring(idx + 1).trim().replace(/^["']|["']$/g, "");
+            break;
+          }
+        }
+      }
+    }
+  } catch {}
+
+  global._adminPasswordCache = { value: fromDisk, checkedAt: now };
+  return fromDisk;
+}
+
+/**
+ * Creates a new secure admin session in MongoDB and caches it locally for low-latency bursts.
  */
 export async function createAdminSession(req: NextRequest): Promise<AdminSession> {
   const token = crypto.randomBytes(32).toString("hex");
@@ -35,9 +83,13 @@ export async function createAdminSession(req: NextRequest): Promise<AdminSession
     expiresAt: expires.toISOString(),
   };
 
+  getSessionCache().set(token, { session, cachedAt: Date.now() });
+
   try {
-    await mongoStore.set(`${ADMIN_SESSION_PREFIX}${token}`, session, { ex: SESSION_TTL_SECONDS });
-    await mongoStore.sadd(ADMIN_SESSIONS_SET, token);
+    await Promise.all([
+      mongoStore.set(`${ADMIN_SESSION_PREFIX}${token}`, session, { ex: SESSION_TTL_SECONDS }),
+      mongoStore.sadd(ADMIN_SESSIONS_SET, token),
+    ]);
   } catch (err) {
     console.error("[ADMIN SESSIONS] Failed to write session to MongoDB:", err);
   }
@@ -47,7 +99,7 @@ export async function createAdminSession(req: NextRequest): Promise<AdminSession
 
 /**
  * Validates admin authentication on incoming requests:
- * 1. Checks for active session token in cookie or headers (x-admin-session or Bearer)
+ * 1. Checks fast L1 session cache + MongoDB session token in cookie or headers
  * 2. Falls back to direct x-admin-password (for backward compatibility)
  */
 export async function verifyAdminAuth(req: NextRequest): Promise<{
@@ -56,7 +108,7 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
   ip: string;
 }> {
   const ip = getClientIp(req);
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
+  const adminPassword = getConfiguredAdminPassword();
 
   const cookieToken = req.cookies.get("admin_session_token")?.value;
   const headerToken = req.headers.get("x-admin-session");
@@ -66,12 +118,22 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
   const candidateToken = (cookieToken || headerToken || bearerToken || "").trim();
 
   if (candidateToken && candidateToken.length >= 32) {
+    const cache = getSessionCache();
+    const cached = cache.get(candidateToken);
+    if (cached && Date.now() - cached.cachedAt < 20000) {
+      return { authenticated: true, session: cached.session, ip };
+    }
+
     try {
       const session = await mongoStore.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${candidateToken}`);
       if (session && session.id) {
-        const nowIso = new Date().toISOString();
-        session.lastActiveAt = nowIso;
-        mongoStore.set(`${ADMIN_SESSION_PREFIX}${candidateToken}`, session, { ex: SESSION_TTL_SECONDS }).catch(() => {});
+        const lastActiveMs = new Date(session.lastActiveAt).getTime();
+        session.lastActiveAt = new Date().toISOString();
+        cache.set(candidateToken, { session, cachedAt: Date.now() });
+        // Update activity asynchronously at most once per minute
+        if (!lastActiveMs || Date.now() - lastActiveMs > 60000) {
+          mongoStore.set(`${ADMIN_SESSION_PREFIX}${candidateToken}`, session, { ex: SESSION_TTL_SECONDS }).catch(() => {});
+        }
         return { authenticated: true, session, ip };
       }
     } catch (err) {
@@ -83,7 +145,9 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
     req.headers.get("x-admin-password") ||
     (candidateToken === adminPassword ? candidateToken : "") ||
     ""
-  ).trim().replace(/^["']|["']$/g, "");
+  )
+    .trim()
+    .replace(/^["']|["']$/g, "");
 
   if (adminPassword && providedPassword === adminPassword) {
     return { authenticated: true, ip };
@@ -93,13 +157,16 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
 }
 
 /**
- * Destroys a session in MongoDB and removes it from the active sessions set.
+ * Destroys a session in MongoDB and evicts it from L1 cache.
  */
 export async function destroyAdminSession(token: string): Promise<boolean> {
   if (!token) return false;
+  getSessionCache().delete(token);
   try {
-    await mongoStore.del(`${ADMIN_SESSION_PREFIX}${token}`);
-    await mongoStore.srem(ADMIN_SESSIONS_SET, token);
+    await Promise.all([
+      mongoStore.del(`${ADMIN_SESSION_PREFIX}${token}`),
+      mongoStore.srem(ADMIN_SESSIONS_SET, token),
+    ]);
     return true;
   } catch (err) {
     console.warn("[ADMIN SESSIONS] Failed to destroy session:", err);
@@ -108,33 +175,33 @@ export async function destroyAdminSession(token: string): Promise<boolean> {
 }
 
 /**
- * Retrieves all active admin sessions from MongoDB.
+ * Retrieves all active admin sessions from MongoDB in one batched fetch.
  */
 export async function getAllAdminSessions(): Promise<AdminSession[]> {
   try {
     const tokens = await mongoStore.smembers<string[]>(ADMIN_SESSIONS_SET);
     if (!tokens || tokens.length === 0) return [];
 
+    const validTokens = tokens.filter(Boolean);
+    const docs = await mongoStore.mget<AdminSession>(
+      validTokens.map((t) => `${ADMIN_SESSION_PREFIX}${t}`)
+    );
+
     const sessions: AdminSession[] = [];
     const deadTokens: string[] = [];
 
-    for (const token of tokens) {
-      if (!token) continue;
-      const s = await mongoStore.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${token}`);
-      if (s) {
-        sessions.push(s);
-      } else {
-        deadTokens.push(token);
-      }
-    }
+    docs.forEach((s, idx) => {
+      if (s) sessions.push(s);
+      else deadTokens.push(validTokens[idx]);
+    });
 
     if (deadTokens.length > 0) {
-      for (const dt of deadTokens) {
-        await mongoStore.srem(ADMIN_SESSIONS_SET, dt).catch(() => {});
-      }
+      mongoStore.srem(ADMIN_SESSIONS_SET, deadTokens).catch(() => {});
     }
 
-    return sessions.sort((a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime());
+    return sessions.sort(
+      (a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime()
+    );
   } catch (err) {
     console.error("[ADMIN SESSIONS] Failed to list sessions:", err);
     return [];
@@ -144,14 +211,10 @@ export async function getAllAdminSessions(): Promise<AdminSession[]> {
 export async function revokeAllOtherAdminSessions(currentToken: string): Promise<number> {
   try {
     const all = await getAllAdminSessions();
-    let revoked = 0;
-    for (const s of all) {
-      if (s.id !== currentToken) {
-        await destroyAdminSession(s.id);
-        revoked++;
-      }
-    }
-    return revoked;
+    const toRevoke = all.filter((s) => s.id !== currentToken);
+    if (toRevoke.length === 0) return 0;
+    await Promise.all(toRevoke.map((s) => destroyAdminSession(s.id)));
+    return toRevoke.length;
   } catch {
     return 0;
   }

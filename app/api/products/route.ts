@@ -1,114 +1,109 @@
 import { NextResponse } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
 import { Product, PRODUCTS as DEFAULT_PRODUCTS, mergeCatalogProducts } from "@/lib/products";
-import { getBlacklist } from "@/lib/fulfillment";
+import { DELETED_CREDENTIALS_KEY, CLAIMED_CREDENTIALS_KEY } from "@/lib/fulfillment";
+import { describeMongoError } from "@/lib/mongodb-client";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const fetchCache = "force-no-store";
-
-
 
 const CUSTOM_PRODUCTS_KEY = "trinitymart_custom_products";
 const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
 const PRODUCT_OVERRIDES_KEY = "trinitymart_product_overrides";
 const REVIEWS_REDIS_KEY = "trinitymart_reviews";
 
+function buildBlacklistSet(deleted: string[] | null, claimed: string[] | null): Set<string> {
+  const set = new Set<string>();
+  if (Array.isArray(deleted)) {
+    for (const d of deleted) {
+      if (d && typeof d === "string") set.add(d.trim().toLowerCase());
+    }
+  }
+  if (Array.isArray(claimed)) {
+    for (const c of claimed) {
+      if (c && typeof c === "string") set.add(c.trim().toLowerCase());
+    }
+  }
+  return set;
+}
+
 export async function GET() {
   try {
-    let customProducts: Product[] = [];
-    let removedIds: string[] = [];
-    let overrides: Record<string, any> = {};
-    let allReviews: any[] = [];
+    // 1. Fetch catalog metadata & blacklists in ONE single MongoDB mget round trip
+    const [customRaw, removedRaw, overridesRaw, reviewsRaw, deletedRaw, claimedRaw] =
+      await mongoStore.mget<any>(
+        CUSTOM_PRODUCTS_KEY,
+        REMOVED_PRODUCTS_KEY,
+        PRODUCT_OVERRIDES_KEY,
+        REVIEWS_REDIS_KEY,
+        DELETED_CREDENTIALS_KEY,
+        CLAIMED_CREDENTIALS_KEY
+      );
 
-    try {
-      customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
-    } catch {
-      customProducts = [];
-    }
+    const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+    const removedIds: string[] = Array.isArray(removedRaw) ? removedRaw : [];
+    const overrides: Record<string, any> =
+      overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+    const allReviews: any[] = Array.isArray(reviewsRaw) ? reviewsRaw : [];
+    const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
 
-    try {
-      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
-    } catch {
-      removedIds = [];
-    }
-
-    try {
-      overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
-    } catch {
-      overrides = {};
-    }
-
-    try {
-      allReviews = (await mongoStore.get<any[]>(REVIEWS_REDIS_KEY)) || [];
-    } catch {
-      allReviews = [];
-    }
-
-    // Merge custom and default products uniquely by id, filtering out any that were removed
+    // Merge custom and default products uniquely by id, filtering out removed products
     const merged = mergeCatalogProducts(customProducts, DEFAULT_PRODUCTS, removedIds);
 
-    const blacklist = await getBlacklist();
+    // 2. Fetch ALL live inventories (+ credentials_pool fallback if needed) in ONE batched mget
+    const hasNitro = merged.some((p) => p.id === "discord-nitro-booster");
+    const invKeys = merged.map((p) => `trinitymart_inventory_${p.id}`);
+    if (hasNitro) invKeys.push("credentials_pool");
 
-    // Fetch live inventory for all active products in parallel
-    const inventories = await Promise.all(
-      merged.map(async (prod) => {
-        try {
-          let inv = await mongoStore.get<any[]>(`trinitymart_inventory_${prod.id}`);
-          if (inv && Array.isArray(inv)) {
-            // Filter out any blacklisted or deleted credentials
-            const cleanInv = inv.filter((item) => {
-              if (!item || item.claimedAt) return false;
-              const itemId = String(item.id || "").trim().toLowerCase();
-              const f = item.fields || {};
-              const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
-              const itemToken = String(f.token || f.key || "").trim().toLowerCase();
-              if (itemId && blacklist.has(itemId)) return false;
-              if (itemEmail && blacklist.has(itemEmail)) return false;
-              if (itemToken && blacklist.has(itemToken)) return false;
-              return true;
-            });
-            return cleanInv;
-          }
+    const invDocs = invKeys.length > 0 ? await mongoStore.mget<any[]>(invKeys) : [];
+    const poolDoc = hasNitro ? invDocs[merged.length] : null;
 
-          // Auto-sync nitro booster from credentials_pool only if clean items exist
-          if (prod.id === "discord-nitro-booster") {
-            const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
-            if (Array.isArray(pool) && pool.length > 0) {
-              const cleanPool = pool.filter((item: any) => {
-                const id = String(item.id || "").trim().toLowerCase();
-                const em = String(item.email || "").trim().toLowerCase();
-                const tok = String(item.token || "").trim().toLowerCase();
-                return !blacklist.has(id) && !blacklist.has(em) && (!tok || !blacklist.has(tok));
-              });
+    const inventories = merged.map((prod, idx) => {
+      const inv = invDocs[idx];
+      if (inv && Array.isArray(inv)) {
+        return inv.filter((item) => {
+          if (!item || item.claimedAt) return false;
+          const itemId = String(item.id || "").trim().toLowerCase();
+          const f = item.fields || {};
+          const itemEmail = String(f.email || f.id || "").trim().toLowerCase();
+          const itemToken = String(f.token || f.key || "").trim().toLowerCase();
+          if (itemId && blacklist.has(itemId)) return false;
+          if (itemEmail && blacklist.has(itemEmail)) return false;
+          if (itemToken && blacklist.has(itemToken)) return false;
+          return true;
+        });
+      }
 
-              if (cleanPool.length > 0) {
-                const migrated = cleanPool.map((item: any) => ({
-                  id: item.id || `inv-nitro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                  fields: {
-                    id: item.email || item.id || "DiscordNitroUser",
-                    email: item.email,
-                    password: item.discordPassword || item.password || item.emailPassword,
-                    emailPassword: item.emailPassword,
-                    token: item.token,
-                    domain: item.domain || "Outlook.com",
-                  },
-                  addedAt: item.addedAt || new Date().toISOString(),
-                }));
-                await mongoStore.set(`trinitymart_inventory_${prod.id}`, migrated);
-                return migrated;
-              }
-            }
-          }
+      if (prod.id === "discord-nitro-booster" && Array.isArray(poolDoc) && poolDoc.length > 0) {
+        const cleanPool = poolDoc.filter((item: any) => {
+          const id = String(item.id || "").trim().toLowerCase();
+          const em = String(item.email || "").trim().toLowerCase();
+          const tok = String(item.token || "").trim().toLowerCase();
+          return !blacklist.has(id) && !blacklist.has(em) && (!tok || !blacklist.has(tok));
+        });
 
-          return Array.isArray(inv) ? inv : [];
-        } catch {
-          return [];
+        if (cleanPool.length > 0) {
+          const migrated = cleanPool.map((item: any) => ({
+            id: item.id || `inv-nitro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            fields: {
+              id: item.email || item.id || "DiscordNitroUser",
+              email: item.email,
+              password: item.discordPassword || item.password || item.emailPassword,
+              emailPassword: item.emailPassword,
+              token: item.token,
+              domain: item.domain || "Outlook.com",
+            },
+            addedAt: item.addedAt || new Date().toISOString(),
+          }));
+          mongoStore.set(`trinitymart_inventory_${prod.id}`, migrated).catch(() => {});
+          return migrated;
         }
-      })
-    );
+      }
 
-    // Apply database overrides, real stock counts, and real reviews
+      return Array.isArray(inv) ? inv : [];
+    });
+
     const all = merged.map((prod, idx) => {
       const p = { ...prod };
       const override = overrides[p.id];
@@ -122,7 +117,6 @@ export async function GET() {
       const inv = inventories[idx] || [];
       const activeInventory = inv.filter((item) => !item.claimedAt);
 
-      // Stock resolution prioritizing live database inventory, then admin overrides
       if (override?.inStock === false) {
         p.inStock = false;
         p.stockCount = 0;
@@ -135,9 +129,7 @@ export async function GET() {
       } else if (override?.stockCount !== undefined) {
         p.stockCount = Math.max(0, Number(override.stockCount));
         p.inStock =
-          override?.inStock !== undefined
-            ? Boolean(override.inStock)
-            : p.stockCount > 0;
+          override?.inStock !== undefined ? Boolean(override.inStock) : p.stockCount > 0;
       } else if (override?.inStock === true) {
         p.inStock = true;
         p.stockCount = Math.max(1, p.stockCount || 1);
@@ -152,7 +144,6 @@ export async function GET() {
       // Security: Strip raw credentials before sending to public buyers
       delete (p as any).inventory;
 
-      // Real reviews from database
       const prodReviews = allReviews.filter((r) => r.productId === p.id);
       if (prodReviews.length > 0) {
         p.reviews = prodReviews;
@@ -163,7 +154,6 @@ export async function GET() {
         );
         p.rating = Number((totalRating / prodReviews.length).toFixed(1));
       } else {
-        // If no real reviews in database, set to 0 reviews and rating 5
         p.reviews = [];
         p.reviewsCount = 0;
         p.rating = 5.0;
@@ -185,14 +175,15 @@ export async function GET() {
       }
     );
   } catch (err) {
-    console.error("GET /api/products error:", err);
+    const detailed = describeMongoError(err);
+    console.error("GET /api/products error:", detailed);
     return NextResponse.json(
       {
         products: [],
         total: 0,
-        error: "Failed to load products catalog",
+        error: "Unable to connect to catalog database right now. Please try again shortly.",
       },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }

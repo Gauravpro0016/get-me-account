@@ -2,15 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrderById, getOrdersByEmail } from "@/lib/fulfillment";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isSuspiciousPayload } from "@/lib/sanitize";
+import { describeMongoError } from "@/lib/mongodb-client";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const rate = await checkRateLimit(req, { prefix: "order-lookup", limit: 30, windowSeconds: 60 });
-  if (!rate.allowed) {
-    return NextResponse.json({ error: "Too many search requests. Please wait a minute." }, { status: 429 });
-  }
-
   const { searchParams } = new URL(req.url);
-  const query = (searchParams.get("query") || searchParams.get("orderId") || searchParams.get("order_id") || searchParams.get("email") || "").trim();
+  const query = (
+    searchParams.get("query") ||
+    searchParams.get("orderId") ||
+    searchParams.get("order_id") ||
+    searchParams.get("email") ||
+    ""
+  ).trim();
 
   if (!query) {
     return NextResponse.json(
@@ -26,10 +30,24 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const isEmailQuery = query.includes("@");
+
   try {
-    // 1. If query contains "@", search by email
-    if (query.includes("@")) {
-      const orders = await getOrdersByEmail(query);
+    // Run rate limiting & order lookup in parallel for minimal latency
+    const [rate, lookupResult] = await Promise.all([
+      checkRateLimit(req, { prefix: "order-lookup", limit: 30, windowSeconds: 60 }),
+      isEmailQuery ? getOrdersByEmail(query) : getOrderById(query),
+    ]);
+
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many search requests. Please wait a minute." },
+        { status: 429 }
+      );
+    }
+
+    if (isEmailQuery) {
+      const orders = Array.isArray(lookupResult) ? lookupResult : [];
       return NextResponse.json({
         type: "email",
         query,
@@ -38,11 +56,12 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 2. Otherwise search by Order ID
-    const order = await getOrderById(query);
+    const order = !Array.isArray(lookupResult) ? lookupResult : null;
     if (!order) {
       return NextResponse.json(
-        { error: `No order found with ID "${query}". Please check your order ID or try searching by email.` },
+        {
+          error: `No order found with ID "${query}". Please check your order ID or try searching by email.`,
+        },
         { status: 404 }
       );
     }
@@ -53,19 +72,24 @@ export async function GET(req: NextRequest) {
       order: sanitizeOrderForCustomer(order, false),
     });
   } catch (err: any) {
-    console.error("[ORDER LOOKUP ERROR]:", err);
+    const detailed = describeMongoError(err);
+    console.error("[ORDER LOOKUP ERROR]:", detailed);
+    const isDbError =
+      detailed.includes("SSL") ||
+      detailed.includes("Mongo") ||
+      detailed.includes("ECONNREFUSED") ||
+      detailed.includes("MONGODB_URI");
     return NextResponse.json(
-      { error: "Failed to look up order. Please try again shortly." },
-      { status: 500 }
+      {
+        error: isDbError
+          ? "Database connection failed in production. Please check MongoDB Atlas Network Access (0.0.0.0/0) and MONGODB_URI."
+          : "Failed to look up order. Please try again shortly.",
+      },
+      { status: isDbError ? 503 : 500 }
     );
   }
 }
 
-/**
- * Sanitizes order object for customer view:
- * Keeps delivery credentials if confirmed AND accessed via specific Order ID.
- * When searched by email alone, credentials are kept secure and can be resent to the verified mailbox.
- */
 function sanitizeOrderForCustomer(order: any, isEmailLookup: boolean = false) {
   return {
     orderId: order.orderId,
@@ -81,12 +105,10 @@ function sanitizeOrderForCustomer(order: any, isEmailLookup: boolean = false) {
     utr: order.utr,
     paymentMethod: order.paymentMethod,
     isEmailLookup,
-    // Delivered credentials (only visible if confirmed and accessed with capability orderId)
     deliveredCredentials:
       !isEmailLookup && order.status === "confirmed"
         ? order.deliveredCredentials || (order.deliveredCredential ? [order.deliveredCredential] : [])
         : [],
-    // Email delivery receipt status
     emailStatus: order.emailStatus,
     emailSentAt: order.emailSentAt,
     emailOpened: order.emailOpened,

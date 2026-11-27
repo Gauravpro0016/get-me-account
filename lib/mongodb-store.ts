@@ -120,21 +120,26 @@ export class MongoKVStore {
     return res.deletedCount;
   }
 
-  async incr(key: string): Promise<number> {
+  async incr(key: string, ttlSeconds?: number): Promise<number> {
     const col = await getKvCollection();
-    const existing = await col.findOne({ _id: key });
-
-    if (existing && existing.expiresAt && new Date(existing.expiresAt).getTime() <= Date.now()) {
-      await col.deleteOne({ _id: key });
-    }
+    const now = new Date();
+    const expiresAt = ttlSeconds ? new Date(now.getTime() + ttlSeconds * 1000) : undefined;
 
     try {
+      const update: any = {
+        $inc: { value: 1 },
+        $set: { type: "string", updatedAt: now },
+      };
+      if (expiresAt) {
+        update.$setOnInsert = { expiresAt };
+      }
+
       const res = await (col as any).findOneAndUpdate(
-        { _id: key },
         {
-          $inc: { value: 1 },
-          $set: { type: "string", updatedAt: new Date() },
+          _id: key,
+          $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
         },
+        update,
         { upsert: true, returnDocument: "after" }
       );
 
@@ -143,15 +148,18 @@ export class MongoKVStore {
       if (val !== undefined && val !== null && !isNaN(Number(val))) return Number(val);
       return 1;
     } catch {
-      const doc = await col.findOne({ _id: key });
-      const current = Number(doc?.value) || 0;
-      const next = current + 1;
-      await col.updateOne(
+      // Handle expired key upsert collision (E11000) cleanly in one replace
+      await col.replaceOne(
         { _id: key },
-        { $set: { value: next, type: "string", updatedAt: new Date() } },
+        {
+          value: 1,
+          type: "string",
+          updatedAt: now,
+          ...(expiresAt ? { expiresAt } : {}),
+        },
         { upsert: true }
       );
-      return next;
+      return 1;
     }
   }
 
@@ -261,30 +269,26 @@ export class MongoKVStore {
   }
 
   async sadd(key: string, ...members: (string | string[])[]): Promise<number> {
-    const flatMembers = members.flat().filter(Boolean).map(String);
+    const flatMembers = Array.from(new Set(members.flat().filter(Boolean).map(String)));
     if (flatMembers.length === 0) return 0;
 
     const col = await getKvCollection();
-    const existing = await col.findOne({ _id: key });
-
-    if (!existing || !Array.isArray(existing.value) || (existing.expiresAt && new Date(existing.expiresAt).getTime() <= Date.now())) {
-      const unique = Array.from(new Set(flatMembers));
+    try {
       await col.updateOne(
         { _id: key },
-        { $set: { value: unique, type: "set", updatedAt: new Date() } },
+        {
+          $addToSet: { value: { $each: flatMembers } } as any,
+          $set: { type: "set", updatedAt: new Date() },
+        },
         { upsert: true }
       );
-      return unique.length;
+    } catch {
+      await col.updateOne(
+        { _id: key },
+        { $set: { value: flatMembers, type: "set", updatedAt: new Date() } },
+        { upsert: true }
+      );
     }
-
-    await col.updateOne(
-      { _id: key },
-      {
-        $addToSet: { value: { $each: flatMembers } } as any,
-        $set: { type: "set", updatedAt: new Date() },
-      },
-      { upsert: true }
-    );
     return flatMembers.length;
   }
 

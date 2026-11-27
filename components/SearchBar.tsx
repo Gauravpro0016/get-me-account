@@ -88,7 +88,8 @@ export function SearchBar({
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border-none outline-none cursor-pointer hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors"
+          aria-label="Filter by product category"
+          className="bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold px-3 py-2 rounded-xl border-none outline-none cursor-pointer hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors"
         >
           {CATEGORIES.map((cat) => (
             <option key={cat} value={cat} className="bg-white dark:bg-[#131624] text-slate-900 dark:text-white">
@@ -98,14 +99,15 @@ export function SearchBar({
         </select>
 
         <div className="relative flex-1 flex items-center pl-3">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => query.trim() && setIsOpen(true)}
+            aria-label="Search digital products"
             placeholder="Search Netflix, Discord Nitro, Steam, Spotify, keys..."
-            className="w-full bg-transparent px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+            className="w-full bg-transparent px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
           />
         </div>
 
@@ -113,7 +115,8 @@ export function SearchBar({
           <button
             type="button"
             onClick={handleClear}
-            className="p-1.5 text-slate-400 hover:text-slate-700 mr-1 cursor-pointer"
+            aria-label="Clear search query"
+            className="p-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white mr-1 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
