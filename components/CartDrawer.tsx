@@ -9,14 +9,12 @@ import {
   ShoppingCart,
   ArrowRight,
   ShieldCheck,
-  Zap,
   Tag,
-  Headset,
+  LifeBuoy,
 } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { useCurrency } from "@/lib/currency-context";
 import { ProductIcon } from "./ProductIcons";
-import { APP_CONFIG } from "@/lib/config";
 import Link from "next/link";
 
 export function CartDrawer() {
@@ -35,7 +33,7 @@ export function CartDrawer() {
     removePromo,
     openCheckoutWithCart,
   } = useCart();
-  const { currency, formatPrice } = useCurrency();
+  const { formatPrice } = useCurrency();
 
   const [inputCode, setInputCode] = useState("");
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
@@ -70,61 +68,62 @@ export function CartDrawer() {
       {/* Backdrop */}
       <div
         onClick={() => setIsCartOpen(false)}
-        className="absolute inset-0 bg-black/80 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 animate-in fade-in"
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-md bg-[#0f131c] shadow-2xl flex flex-col border-l border-[#262a33] transition-transform duration-300 animate-in slide-in-from-right text-[#dfe2ee]">
+        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-slate-200 transition-transform duration-300 animate-in slide-in-from-right text-slate-900">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-[#262a33] bg-[#0a0e16]/95">
+          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 bg-slate-50">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-[#262a33] text-[#8083ff] border border-[#31353e]">
+              <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
                 <ShoppingCart className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold tracking-tight text-[#dfe2ee]">
-                  Your Virtual Cart
+                <h2 className="text-base font-bold tracking-tight text-slate-900">
+                  Your Shopping Cart
                 </h2>
-                <p className="font-mono text-xs text-[#4edea3]">
-                  {totalItems} {totalItems === 1 ? "item" : "items"} reserved
+                <p className="text-xs font-medium text-emerald-700">
+                  {totalItems} {totalItems === 1 ? "item" : "items"} ready for instant delivery
                 </p>
               </div>
             </div>
             <button
               onClick={() => setIsCartOpen(false)}
-              className="p-2 rounded-xl text-[#908fa0] hover:text-white hover:bg-[#1c2028] transition-all cursor-pointer"
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-all cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5 bg-slate-50/40">
             {validItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center py-16 space-y-4">
-                <div className="w-20 h-20 rounded-full bg-[#1c2028] border border-[#262a33] flex items-center justify-center text-[#908fa0]">
-                  <ShoppingCart className="w-10 h-10 stroke-1" />
+                <div className="w-20 h-20 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                  <ShoppingCart className="w-9 h-9 stroke-1" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#dfe2ee]">
+                  <h3 className="text-base font-bold text-slate-900">
                     Your cart is empty
                   </h3>
-                  <p className="text-xs text-[#908fa0] mt-1 max-w-[260px] leading-relaxed">
-                    Select any virtual assets, subscriptions, or gaming keys to initiate instant dispatch.
+                  <p className="text-xs text-slate-500 mt-1 max-w-[260px] leading-relaxed">
+                    Browse our verified digital keys and subscriptions for instant automated delivery.
                   </p>
                 </div>
-                <button
+                <Link
+                  href="/products"
                   onClick={() => setIsCartOpen(false)}
-                  className="px-5 py-2.5 rounded-xl bg-[#8083ff] text-[#0d0096] font-bold text-xs hover:bg-[#6366f1] hover:text-white transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-semibold text-xs hover:bg-blue-700 transition-all shadow-sm"
                 >
-                  Explore Storefront
-                </button>
+                  Browse Products
+                </Link>
               </div>
             ) : (
               validItems.map(({ product, quantity }) => (
                 <div
                   key={product.id}
-                  className="flex items-center gap-3.5 p-3.5 rounded-xl bg-[#181c24] border border-[#262a33] hover:border-[#8083ff]/40 transition-all group"
+                  className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-blue-300 transition-all shadow-xs group"
                 >
                   <ProductIcon
                     type={product.iconType}
@@ -137,40 +136,40 @@ export function CartDrawer() {
                     <Link
                       href={`/product/${product.id}`}
                       onClick={() => setIsCartOpen(false)}
-                      className="text-sm font-bold text-[#dfe2ee] hover:text-[#8083ff] truncate block transition-colors"
+                      className="text-sm font-bold text-slate-900 hover:text-blue-600 truncate block transition-colors"
                     >
                       {product.name}
                     </Link>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="font-mono text-sm font-bold text-[#dfe2ee]">
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      <span className="text-sm font-bold text-slate-900">
                         {formatPrice(product.price)}
                       </span>
                       {product.originalPrice > product.price && (
-                        <span className="font-mono text-xs text-[#908fa0] line-through">
+                        <span className="text-xs text-slate-400 line-through">
                           {formatPrice(product.originalPrice)}
                         </span>
                       )}
                       {!product.inStock || (product.stockCount !== undefined && product.stockCount <= 0) ? (
-                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-[#93000a]/20 text-[#ffb4ab] border border-[#ffb4ab]/30">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                           Out of Stock
                         </span>
                       ) : (
-                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-[#00a572]/20 text-[#4edea3] border border-[#00a572]/30">
-                          Instant Auto-Dispatch
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Instant Delivery
                         </span>
                       )}
                     </div>
 
                     {/* Quantity controls */}
                     <div className="flex items-center gap-3 mt-2.5">
-                      <div className="flex items-center rounded-lg border border-[#262a33] bg-[#0a0e16] overflow-hidden">
+                      <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 overflow-hidden">
                         <button
                           onClick={() => updateQuantity(product.id, quantity - 1)}
-                          className="px-2 py-1 text-[#c7c4d7] hover:text-white hover:bg-[#1c2028] transition-colors cursor-pointer"
+                          className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="px-2.5 font-mono text-xs font-bold text-white">
+                        <span className="px-2.5 text-xs font-bold text-slate-900">
                           {quantity}
                         </span>
                         <button
@@ -179,7 +178,7 @@ export function CartDrawer() {
                             quantity >= product.stockCount
                           }
                           onClick={() => updateQuantity(product.id, quantity + 1)}
-                          className="px-2 py-1 text-[#c7c4d7] hover:text-white hover:bg-[#1c2028] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -187,7 +186,7 @@ export function CartDrawer() {
 
                       <button
                         onClick={() => removeFromCart(product.id)}
-                        className="flex items-center gap-1 text-[11px] font-mono text-[#908fa0] hover:text-[#ffb4ab] px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                        className="flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Remove</span>
@@ -201,38 +200,38 @@ export function CartDrawer() {
 
           {/* Footer & Checkout Area */}
           {validItems.length > 0 && (
-            <div className="p-6 border-t border-[#262a33] bg-[#0a0e16]/95 space-y-4">
+            <div className="p-6 border-t border-slate-200 bg-white space-y-4">
               {/* Promo code field */}
               <form onSubmit={handleApplyPromo} className="flex gap-2">
                 <div className="relative flex-1">
-                  <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#908fa0]" />
+                  <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="PROMO / COUPON CODE"
+                    placeholder="Promo / Coupon code"
                     value={inputCode}
                     onChange={(e) => setInputCode(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#181c24] border border-[#262a33] text-[#dfe2ee] placeholder:text-[#908fa0] focus:outline-none focus:border-[#8083ff] uppercase font-mono font-bold"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 uppercase font-mono font-semibold"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isApplyingPromo || !inputCode.trim()}
-                  className="px-4 py-2 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] font-mono text-xs font-bold transition-all cursor-pointer border border-[#31353e] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold transition-all cursor-pointer border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isApplyingPromo ? "Checking..." : "Apply"}
                 </button>
               </form>
 
               {promoError && (
-                <p className="font-mono text-xs text-[#ffb4ab]">{promoError}</p>
+                <p className="text-xs font-medium text-rose-600">{promoError}</p>
               )}
 
               {promoCode && (
-                <div className="flex items-center justify-between font-mono text-xs py-1 px-2.5 rounded bg-[#00a572]/20 text-[#4edea3] border border-[#00a572]/30">
-                  <span>PROMO &apos;{promoCode}&apos; APPLIED!</span>
+                <div className="flex items-center justify-between text-xs font-semibold py-1.5 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span>Promo &apos;{promoCode}&apos; applied!</span>
                   <button
                     onClick={removePromo}
-                    className="underline text-[#908fa0] hover:text-[#ffb4ab] cursor-pointer"
+                    className="underline text-slate-500 hover:text-rose-600 cursor-pointer"
                   >
                     Remove
                   </button>
@@ -240,66 +239,65 @@ export function CartDrawer() {
               )}
 
               {/* Subtotal calculation */}
-              <div className="space-y-1.5 font-mono text-xs text-[#c7c4d7]">
+              <div className="space-y-1.5 text-xs text-slate-600">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span className="font-bold text-[#dfe2ee]">
+                  <span className="font-bold text-slate-900">
                     {formatPrice(rawSubtotal)}
                   </span>
                 </div>
                 {discount > 0 && (
-                  <div className="flex justify-between text-[#4edea3]">
+                  <div className="flex justify-between text-emerald-700">
                     <span>Discount</span>
                     <span className="font-bold">-{formatPrice(discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Dispatch Fee</span>
-                  <span className="text-[#4edea3] font-semibold">FREE</span>
+                  <span>Delivery Fee</span>
+                  <span className="text-emerald-700 font-semibold">FREE</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-[#dfe2ee] pt-2 border-t border-[#262a33]">
+                <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
                   <span>Total Payable</span>
-                  <span className="text-[#8083ff] text-base">
+                  <span className="text-blue-700 text-base">
                     {formatPrice(subtotal)}
                   </span>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2.5 pt-1">
                 <button
                   disabled={hasOutOfStockItems}
                   onClick={openCheckoutWithCart}
                   className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all cursor-pointer ${
                     hasOutOfStockItems
-                      ? "bg-[#262a33] text-[#ffb4ab] border border-[#ffb4ab]/30 cursor-not-allowed opacity-80"
-                      : "bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white shadow-lg hover:shadow-[0_0_16px_rgba(128,131,255,0.4)]"
+                      ? "bg-slate-100 text-rose-600 border border-rose-200 cursor-not-allowed"
+                      : "bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20"
                   }`}
                 >
                   {hasOutOfStockItems ? (
                     <span>Remove Out-of-Stock Items</span>
                   ) : (
                     <>
-                      <span>Proceed to Instant Checkout</span>
+                      <span>Proceed to Secure Checkout</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
 
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#908fa0] px-1 pt-1">
-                  <div className="flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#4edea3]" />
-                    <span>256-Bit SSL Encrypted</span>
+                <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                  <div className="flex items-center gap-1 text-emerald-700 font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>256-Bit SSL Protected</span>
                   </div>
-                  <a
-                    href={APP_CONFIG.discordLink || "/discord"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[#8083ff] hover:underline"
+                  <Link
+                    href="/support"
+                    onClick={() => setIsCartOpen(false)}
+                    className="flex items-center gap-1 text-blue-600 hover:underline font-medium"
                   >
-                    <Headset className="w-3.5 h-3.5" />
-                    <span>Discord Support</span>
-                  </a>
+                    <LifeBuoy className="w-3.5 h-3.5" />
+                    <span>Need Help?</span>
+                  </Link>
                 </div>
               </div>
             </div>

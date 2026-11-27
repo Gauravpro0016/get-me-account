@@ -4,7 +4,7 @@ import {
   getOrder,
   getFulfilledCredentials,
   isAlreadySent,
-  redis,
+  mongoStore,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Prevent replay attacks & duplicate redemption
     try {
-      const isClaimed = await redis.sismember("used_crypto_hashes", cleanHash);
+      const isClaimed = await mongoStore.sismember("used_crypto_hashes", cleanHash);
       if (isClaimed) {
         return NextResponse.json(
           {
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest) {
 
     // 6. Record transaction hash to prevent double usage
     try {
-      await redis.sadd("used_crypto_hashes", cleanHash);
+      await mongoStore.sadd("used_crypto_hashes", cleanHash);
     } catch (e) {
       console.warn("Failed to save to used_crypto_hashes in Redis:", e);
     }

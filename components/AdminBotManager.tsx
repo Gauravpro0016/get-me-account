@@ -135,15 +135,15 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-[#181c24] border border-[#262a33] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xl">🤖</span>
-            <h2 className="text-lg font-bold text-[#dfe2ee] tracking-tight">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               Discord &amp; Telegram Bot Center
             </h2>
           </div>
-          <p className="text-xs font-mono text-[#908fa0]">
+          <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
             Get live alerts on Telegram &amp; Discord whenever items are purchased, stock is depleted, or an email fails.
           </p>
         </div>
@@ -153,7 +153,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
             type="button"
             onClick={fetchBotSettings}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#dfe2ee] font-mono text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Reload</span>
@@ -179,13 +179,13 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
       )}
 
       {/* Quick Test Bar */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-3 font-mono text-xs">
-        <div className="flex items-center justify-between border-b border-[#262a33] pb-2">
-          <span className="font-bold text-[#dfe2ee] flex items-center gap-1.5">
-            <Bell className="w-3.5 h-3.5 text-[#8083ff]" />
+      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
+          <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <Bell className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             Live Alert Test Triggers
           </span>
-          <span className="text-[11px] text-[#908fa0]">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
             Verify your channel endpoints in 1 click
           </span>
         </div>
@@ -195,7 +195,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
             type="button"
             onClick={() => handleTest("discord")}
             disabled={testingType !== null}
-            className="px-3.5 py-2 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-[#8083ff] border border-[#5865F2]/40 font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-blue-600 dark:text-blue-400 border border-[#5865F2]/40 font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{testingType === "discord" ? "Sending…" : "Test Discord Purchase Alert"}</span>
@@ -236,34 +236,34 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
       {/* Main Settings Form */}
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Telegram Configuration */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-5 font-mono text-xs">
-          <div className="flex items-center justify-between border-b border-[#262a33] pb-3">
+        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-5 font-mono text-xs">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
             <div className="flex items-center gap-2">
               <Send className="w-4 h-4 text-sky-400" />
-              <h3 className="font-bold text-sm text-[#dfe2ee]">Telegram Bot Setup</h3>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Telegram Bot Setup</h3>
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="w-4 h-4 rounded bg-[#0a0e16] border-[#262a33] text-[#8083ff] focus:ring-0"
+                className="w-4 h-4 rounded bg-slate-50 dark:bg-[#090910] border-slate-200 dark:border-white/10 text-blue-600 dark:text-blue-400 focus:ring-0"
               />
-              <span className="text-xs text-[#dfe2ee] font-bold">Enabled</span>
+              <span className="text-xs text-slate-900 dark:text-slate-100 font-bold">Enabled</span>
             </label>
           </div>
 
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-[#908fa0] uppercase">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">
                   Telegram Bot Token
                 </label>
                 <a
                   href="https://t.me/BotFather"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-[#8083ff] hover:underline flex items-center gap-0.5"
+                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
                 >
                   <span>Create via @BotFather</span>
                   <ExternalLink className="w-2.5 h-2.5" />
@@ -274,20 +274,20 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 value={botToken}
                 onChange={(e) => setBotToken(e.target.value)}
                 placeholder="e.g. 1234567890:ABCdefGHIjklMNOpqrSTUvwxYZ"
-                className="w-full px-3 py-2.5 bg-[#0a0e16] border border-[#262a33] rounded-xl text-[#dfe2ee] placeholder-[#908fa0]/50 focus:outline-none focus:border-[#8083ff]"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-[#908fa0] uppercase">
+                <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">
                   Admin Telegram Chat ID
                 </label>
                 <a
                   href="https://t.me/userinfobot"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-[#8083ff] hover:underline flex items-center gap-0.5"
+                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
                 >
                   <span>Get ID via @userinfobot</span>
                   <ExternalLink className="w-2.5 h-2.5" />
@@ -298,12 +298,12 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 value={chatId}
                 onChange={(e) => setChatId(e.target.value)}
                 placeholder="e.g. 1928381920 or -1001928381920"
-                className="w-full px-3 py-2.5 bg-[#0a0e16] border border-[#262a33] rounded-xl text-[#dfe2ee] placeholder-[#908fa0]/50 focus:outline-none focus:border-[#8083ff]"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-[#908fa0] uppercase block mb-1">
+              <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase block mb-1">
                 Low Stock Warning Threshold
               </label>
               <div className="flex items-center gap-3">
@@ -313,52 +313,52 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   max={50}
                   value={lowStockThreshold}
                   onChange={(e) => setLowStockThreshold(Number(e.target.value))}
-                  className="w-24 px-3 py-2 bg-[#0a0e16] border border-[#262a33] rounded-xl text-amber-300 font-bold focus:outline-none focus:border-[#8083ff]"
+                  className="w-24 px-3 py-2 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-amber-300 font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
                 />
-                <span className="text-[#908fa0] text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                   Alerts will trigger when product stock falls &le; this number
                 </span>
               </div>
             </div>
 
             {/* Notification Checkboxes */}
-            <div className="space-y-2 pt-2 border-t border-[#262a33]">
-              <span className="text-[10px] uppercase font-bold text-[#908fa0] block">
+            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">
                 Trigger Notifications On:
               </span>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[#0a0e16] border border-[#262a33]/60 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnSale}
                   onChange={(e) => setNotifyOnSale(e.target.checked)}
-                  className="w-4 h-4 rounded text-[#8083ff] focus:ring-0"
+                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
                 />
-                <span className="text-[#dfe2ee]">
+                <span className="text-slate-900 dark:text-slate-100">
                   💰 <b>New Purchase &amp; Order Fulfillment</b>
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[#0a0e16] border border-[#262a33]/60 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnLowStock}
                   onChange={(e) => setNotifyOnLowStock(e.target.checked)}
-                  className="w-4 h-4 rounded text-[#8083ff] focus:ring-0"
+                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
                 />
-                <span className="text-[#dfe2ee]">
+                <span className="text-slate-900 dark:text-slate-100">
                   ⚠️ <b>Low Inventory &amp; Out-of-Stock Warnings</b>
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[#0a0e16] border border-[#262a33]/60 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnEmailError}
                   onChange={(e) => setNotifyOnEmailError(e.target.checked)}
-                  className="w-4 h-4 rounded text-[#8083ff] focus:ring-0"
+                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
                 />
-                <span className="text-[#dfe2ee]">
+                <span className="text-slate-900 dark:text-slate-100">
                   🚨 <b>Customer SMTP Email Delivery Failures</b>
                 </span>
               </label>
@@ -368,7 +368,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#8083ff] to-[#6366f1] hover:from-[#6d70ff] hover:to-[#5558e6] text-[#0d0096] hover:text-white font-mono font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-[#8083ff]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#8083ff] to-[#6366f1] hover:from-[#6d70ff] hover:to-[#5558e6] text-white hover:text-white font-mono font-bold text-xs tracking-wider uppercase transition-all shadow-md shadow-[#8083ff]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? "Saving…" : "Save Bot Configuration"}</span>
@@ -378,11 +378,11 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
         {/* Right Column: Discord Webhook Status & Bot Commands Guide */}
         <div className="space-y-6">
           {/* Discord Webhook Configuration Card */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-4 font-mono text-xs">
-            <div className="flex items-center justify-between border-b border-[#262a33] pb-3">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#8083ff]" />
-                <h3 className="font-bold text-sm text-[#dfe2ee]">Discord Webhook Integration</h3>
+                <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Discord Webhook Integration</h3>
               </div>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -397,7 +397,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-[#dfe2ee] font-bold mb-1">
+                <label className="block text-slate-900 dark:text-slate-100 font-bold mb-1">
                   Sales Webhook URL (Purchases &amp; Orders)
                 </label>
                 <input
@@ -405,15 +405,15 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   value={salesWebhookUrl}
                   onChange={(e) => setSalesWebhookUrl(e.target.value)}
                   placeholder="https://discord.com/api/webhooks/..."
-                  className="w-full px-3 py-2 rounded-xl bg-[#0a0e16] border border-[#262a33] text-[#dfe2ee] focus:border-[#8083ff] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-blue-500 dark:border-blue-400 focus:outline-none"
                 />
-                <p className="text-[10px] text-[#908fa0] mt-1">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   Announces new paid orders to customer-facing vouches/orders channels.
                 </p>
               </div>
 
               <div>
-                <label className="block text-[#dfe2ee] font-bold mb-1">
+                <label className="block text-slate-900 dark:text-slate-100 font-bold mb-1">
                   Restock Webhook URL (Restock &amp; Inventory Alerts)
                 </label>
                 <input
@@ -421,16 +421,16 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   value={restockWebhookUrl}
                   onChange={(e) => setRestockWebhookUrl(e.target.value)}
                   placeholder="https://discord.com/api/webhooks/... (leave blank to use sales webhook)"
-                  className="w-full px-3 py-2 rounded-xl bg-[#0a0e16] border border-[#262a33] text-[#dfe2ee] focus:border-[#8083ff] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-blue-500 dark:border-blue-400 focus:outline-none"
                 />
-                <p className="text-[10px] text-[#908fa0] mt-1">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   Announces when new stock is loaded or restocked into the store.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#0a0e16] border border-[#262a33] space-y-1">
-              <span className="text-[10px] uppercase font-bold text-[#908fa0] block">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 space-y-1">
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">
                 Automatic Features:
               </span>
               <p className="text-emerald-400 text-[11px]">
@@ -446,48 +446,48 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
           </div>
 
           {/* Telegram Bot Commands Cheatsheet */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-3 font-mono text-xs">
-            <div className="flex items-center justify-between border-b border-[#262a33] pb-2">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-emerald-400" />
-                <h3 className="font-bold text-sm text-[#dfe2ee]">Telegram Bot Slash Commands</h3>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Telegram Bot Slash Commands</h3>
               </div>
-              <span className="text-[10px] text-[#4edea3] font-bold">Live Remote Control</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Live Remote Control</span>
             </div>
 
-            <p className="text-[#908fa0]">
+            <p className="text-slate-500 dark:text-slate-400">
               You can message your Telegram bot directly to inspect or manage your store from anywhere:
             </p>
 
             <div className="space-y-2 pt-1">
-              <div className="p-2.5 rounded-lg bg-[#0a0e16] border border-[#262a33] flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-sky-400 font-bold">/stock</span>
-                  <span className="text-[#908fa0] block text-[11px]">Check inventory remaining for all products</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Check inventory remaining for all products</span>
                 </div>
-                <span className="text-[10px] text-[#8083ff] bg-[#8083ff]/10 px-2 py-0.5 rounded">Inventory</span>
+                <span className="text-[10px] text-blue-600 dark:text-blue-400 bg-blue-600/10 px-2 py-0.5 rounded">Inventory</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#0a0e16] border border-[#262a33] flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-emerald-400 font-bold">/orders</span>
-                  <span className="text-[#908fa0] block text-[11px]">Today&apos;s revenue &amp; recent buyer list</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Today&apos;s revenue &amp; recent buyer list</span>
                 </div>
                 <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">Sales</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#0a0e16] border border-[#262a33] flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-amber-400 font-bold">/pending</span>
-                  <span className="text-[#908fa0] block text-[11px]">View pending customer checkout sessions</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">View pending customer checkout sessions</span>
                 </div>
                 <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">Queue</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-[#0a0e16] border border-[#262a33] flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
-                  <span className="text-[#8083ff] font-bold">/fulfill &lt;orderId&gt;</span>
-                  <span className="text-[#908fa0] block text-[11px]">Manually assign stock &amp; email credentials to buyer</span>
+                  <span className="text-blue-600 dark:text-blue-400 font-bold">/fulfill &lt;orderId&gt;</span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Manually assign stock &amp; email credentials to buyer</span>
                 </div>
                 <span className="text-[10px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">Action</span>
               </div>

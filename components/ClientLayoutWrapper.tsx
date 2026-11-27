@@ -34,7 +34,7 @@ export function ClientLayoutWrapper({
         }
       }
     } catch {
-      // If network fails, leave existing state
+      // Leave existing state on transient network error
     } finally {
       setIsChecking(false);
     }
@@ -43,18 +43,14 @@ export function ClientLayoutWrapper({
   useEffect(() => {
     if (isAdmin) return;
     checkStatus();
-
-    // Poll site status every 8 seconds so reopening is seamless and immediate
-    const interval = setInterval(checkStatus, 8000);
+    const interval = setInterval(checkStatus, 10000);
     return () => clearInterval(interval);
   }, [isAdmin, checkStatus]);
 
-  // On /admin route (including password page and dashboard), hide store Navbar, Cart & Footer
   if (isAdmin) {
     return <main className="flex-1 w-full min-h-screen">{children}</main>;
   }
 
-  // If Storefront is in Maintenance Mode / Turned OFF, show secure offline screen
   if (isMaintenance) {
     return (
       <StoreMaintenanceScreen
@@ -65,7 +61,6 @@ export function ClientLayoutWrapper({
     );
   }
 
-  // On public store routes, render Navbar, cart widgets, and Footer
   return (
     <>
       <Navbar />

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import {
   ORDERS_HISTORY_KEY,
   POOL_KEY,
@@ -10,10 +10,7 @@ import { PRODUCTS as DEFAULT_PRODUCTS, Product } from "@/lib/products";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 const CUSTOM_PRODUCTS_KEY = "trinitymart_custom_products";
 const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
@@ -66,12 +63,12 @@ export async function GET() {
   try {
     const [historyRaw, poolRaw, blacklist, customProdsRaw, removedIdsRaw, overridesRaw] =
       await Promise.all([
-        redis.get<any[]>(ORDERS_HISTORY_KEY).catch(() => []),
-        redis.get<any[]>(POOL_KEY).catch(() => []),
+        mongoStore.get<any[]>(ORDERS_HISTORY_KEY).catch(() => []),
+        mongoStore.get<any[]>(POOL_KEY).catch(() => []),
         getBlacklist().catch(() => new Set<string>()),
-        redis.get<Product[]>(CUSTOM_PRODUCTS_KEY).catch(() => []),
-        redis.get<string[]>(REMOVED_PRODUCTS_KEY).catch(() => []),
-        redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY).catch(() => ({} as Record<string, any>)),
+        mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY).catch(() => []),
+        mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY).catch(() => []),
+        mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY).catch(() => ({} as Record<string, any>)),
       ]);
 
     let history: any[] = [];
@@ -212,7 +209,7 @@ export async function GET() {
 
     for (const p of allActiveCatalog) {
       try {
-        const inv = await redis.get<any[]>(`trinitymart_inventory_${p.id}`);
+        const inv = await mongoStore.get<any[]>(`trinitymart_inventory_${p.id}`);
         if (Array.isArray(inv) && inv.length > 0) {
           const activeInv = inv.filter((item) => {
             if (!item || item.claimedAt) return false;

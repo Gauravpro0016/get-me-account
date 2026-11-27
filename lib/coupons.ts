@@ -1,4 +1,4 @@
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 
 export interface Coupon {
   id: string;
@@ -15,12 +15,7 @@ export interface Coupon {
   description?: string;
 }
 
-export const COUPONS_REDIS_KEY = "trinitymart_coupons";
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+export const COUPONS_MONGO_KEY = "trinitymart_coupons";
 
 export const DEFAULT_COUPONS: Coupon[] = [
   {
@@ -56,35 +51,29 @@ export const DEFAULT_COUPONS: Coupon[] = [
  */
 export async function getAllCoupons(): Promise<Coupon[]> {
   try {
-    const raw = await redis.get<Coupon[]>(COUPONS_REDIS_KEY);
+    const raw = await mongoStore.get<Coupon[]>(COUPONS_MONGO_KEY);
     if (Array.isArray(raw) && raw.length > 0) {
-      // Automatically purge legacy/old coupon code TRINITY10 from database
       const cleaned = raw.filter(
         (c) => c && c.code && c.code.toUpperCase() !== "TRINITY10"
       );
       if (cleaned.length !== raw.length) {
-        await redis.set(COUPONS_REDIS_KEY, cleaned);
+        await mongoStore.set(COUPONS_MONGO_KEY, cleaned);
       }
       return cleaned;
     }
-    // Initialize defaults if not present
-    await redis.set(COUPONS_REDIS_KEY, DEFAULT_COUPONS);
+    await mongoStore.set(COUPONS_MONGO_KEY, DEFAULT_COUPONS);
     return DEFAULT_COUPONS;
   } catch (err) {
-    console.warn("getAllCoupons: Redis fetch failed, falling back to in-memory defaults:", err);
+    console.warn("getAllCoupons: MongoDB fetch failed, falling back to defaults:", err);
     return DEFAULT_COUPONS;
   }
 }
 
-/**
- * Saves all coupons array to Redis
- */
 export async function saveAllCoupons(coupons: Coupon[]): Promise<void> {
-  // Ensure TRINITY10 is never saved to the database
   const cleaned = coupons.filter(
     (c) => c && c.code && c.code.toUpperCase() !== "TRINITY10"
   );
-  await redis.set(COUPONS_REDIS_KEY, cleaned);
+  await mongoStore.set(COUPONS_MONGO_KEY, cleaned);
 }
 
 /**

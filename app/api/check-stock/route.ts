@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { APP_CONFIG } from "@/lib/config";
 import { getBlacklist } from "@/lib/fulfillment";
 import { isSuspiciousPayload } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 const POOL_KEY = "credentials_pool";
 
@@ -27,9 +26,9 @@ export async function GET(req: NextRequest) {
 
     if (productId) {
       try {
-        let inv = await redis.get<any[]>(`trinitymart_inventory_${productId}`);
+        let inv = await mongoStore.get<any[]>(`trinitymart_inventory_${productId}`);
         if ((!inv || inv.length === 0) && productId === "discord-nitro-booster") {
-          const pool = await redis.get<any[]>(POOL_KEY);
+          const pool = await mongoStore.get<any[]>(POOL_KEY);
           if (Array.isArray(pool) && pool.length > 0) {
             const cleanPool = pool.filter((item: any) => {
               const id = String(item.id || "").trim().toLowerCase();
@@ -55,7 +54,7 @@ export async function GET(req: NextRequest) {
         // If inventory was empty, check custom products
         if (!inv || inv.length === 0) {
           try {
-            const customProducts = (await redis.get<any[]>("trinitymart_custom_products")) || [];
+            const customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
             const prod = customProducts.find((p) => p.id === productId);
             if (prod && Array.isArray(prod.inventory) && prod.inventory.length > 0) {
               inv = prod.inventory;
@@ -63,7 +62,11 @@ export async function GET(req: NextRequest) {
           } catch {}
         }
 
-        if (inv && Array.isArray(inv)) {
+        const overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+        const override = overrides[productId];
+
+        let activeCount = 0;
+        if (inv && Array.isArray(inv) && inv.length > 0) {
           const active = inv.filter((item) => {
             if (!item || item.claimedAt) return false;
             const itemId = String(item.id || "").trim().toLowerCase();
@@ -75,36 +78,65 @@ export async function GET(req: NextRequest) {
             if (itemToken && blacklist.has(itemToken)) return false;
             return true;
           });
+          activeCount = active.length;
+        }
 
+        if (activeCount > 0) {
+          if (override?.inStock === false) {
+            return NextResponse.json(
+              { inStock: false, count: 0, productId },
+              { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+            );
+          }
           return NextResponse.json(
             {
-              inStock: active.length > 0,
-              count: active.length,
+              inStock: true,
+              count: override?.manualStock && typeof override?.stockCount === "number"
+                ? Math.max(activeCount, Number(override.stockCount))
+                : activeCount,
               productId,
             },
-            {
-              headers: {
-                "Cache-Control": "no-store, no-cache, must-revalidate",
-              },
-            }
+            { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
           );
         }
 
-        // Check if override has manual stock count configured
-        const overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
-        if (overrides && overrides[productId]?.stockCount !== undefined) {
-          const count = Math.max(0, Number(overrides[productId].stockCount) || 0);
+        // If no credentials in inventory, check overrides
+        if (override) {
+          if (override.inStock === false) {
+            return NextResponse.json(
+              { inStock: false, count: 0, productId },
+              { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+            );
+          }
+          if (override.stockCount !== undefined) {
+            const count = Math.max(0, Number(override.stockCount) || 0);
+            return NextResponse.json(
+              {
+                inStock: override.inStock !== undefined ? Boolean(override.inStock) : count > 0,
+                count,
+                productId,
+              },
+              { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+            );
+          }
+          if (override.inStock === true) {
+            return NextResponse.json(
+              { inStock: true, count: 1, productId },
+              { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+            );
+          }
+        }
+
+        // Check default product definition
+        const defaultProd = (await import("@/lib/products")).PRODUCTS.find((p) => p.id === productId);
+        if (defaultProd && defaultProd.stockCount > 0) {
           return NextResponse.json(
             {
-              inStock: count > 0,
-              count,
+              inStock: defaultProd.inStock,
+              count: defaultProd.stockCount,
               productId,
             },
-            {
-              headers: {
-                "Cache-Control": "no-store, no-cache, must-revalidate",
-              },
-            }
+            { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
           );
         }
 
@@ -142,9 +174,9 @@ export async function GET(req: NextRequest) {
     let activePrice = APP_CONFIG.price;
     try {
       const [pool, nitroInv, overrides] = await Promise.all([
-        redis.get<any[]>(POOL_KEY),
-        redis.get<any[]>("trinitymart_inventory_discord-nitro-booster"),
-        redis.get<Record<string, any>>("trinitymart_product_overrides"),
+        mongoStore.get<any[]>(POOL_KEY),
+        mongoStore.get<any[]>("trinitymart_inventory_discord-nitro-booster"),
+        mongoStore.get<Record<string, any>>("trinitymart_product_overrides"),
       ]);
 
       const poolClean = (Array.isArray(pool) ? pool : []).filter((item: any) => {

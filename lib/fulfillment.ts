@@ -1,7 +1,7 @@
 import nodemailer, { type SendMailOptions, type SentMessageInfo } from "nodemailer";
 import fs from "fs";
 import path from "path";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { APP_CONFIG } from "@/lib/config";
 import { incrementCouponUsage, validateCoupon } from "@/lib/coupons";
 import { PRODUCTS as DEFAULT_PRODUCTS } from "@/lib/products";
@@ -53,10 +53,7 @@ export type OrderData = {
   discountAmount?: number;
 };
 
-export const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+export { mongoStore } from "@/lib/mongodb-store";
 
 export const POOL_KEY = "credentials_pool";
 export const DELETED_CREDENTIALS_KEY = "trinitymart_deleted_credentials";
@@ -72,8 +69,8 @@ export const FULFILLED_KEY = (orderId: string) => `fulfilled:${orderId}`;
 export async function getBlacklist(): Promise<Set<string>> {
   try {
     const [deleted, claimed] = await Promise.all([
-      redis.get<string[]>(DELETED_CREDENTIALS_KEY),
-      redis.get<string[]>(CLAIMED_CREDENTIALS_KEY),
+      mongoStore.get<string[]>(DELETED_CREDENTIALS_KEY),
+      mongoStore.get<string[]>(CLAIMED_CREDENTIALS_KEY),
     ]);
     const set = new Set<string>();
     if (Array.isArray(deleted)) {
@@ -102,10 +99,10 @@ export async function markCredentialDeleted(identifiers: (string | undefined | n
   if (valid.length === 0) return;
 
   try {
-    const existing = (await redis.get<string[]>(DELETED_CREDENTIALS_KEY)) || [];
+    const existing = (await mongoStore.get<string[]>(DELETED_CREDENTIALS_KEY)) || [];
     const set = new Set(Array.isArray(existing) ? existing.map((x) => String(x).toLowerCase()) : []);
     for (const v of valid) set.add(v);
-    await redis.set(DELETED_CREDENTIALS_KEY, Array.from(set));
+    await mongoStore.set(DELETED_CREDENTIALS_KEY, Array.from(set));
   } catch (err) {
     console.warn("Failed to mark credential as deleted:", err);
   }
@@ -121,10 +118,10 @@ export async function markCredentialClaimed(identifiers: (string | undefined | n
   if (valid.length === 0) return;
 
   try {
-    const existing = (await redis.get<string[]>(CLAIMED_CREDENTIALS_KEY)) || [];
+    const existing = (await mongoStore.get<string[]>(CLAIMED_CREDENTIALS_KEY)) || [];
     const set = new Set(Array.isArray(existing) ? existing.map((x) => String(x).toLowerCase()) : []);
     for (const v of valid) set.add(v);
-    await redis.set(CLAIMED_CREDENTIALS_KEY, Array.from(set));
+    await mongoStore.set(CLAIMED_CREDENTIALS_KEY, Array.from(set));
   } catch (err) {
     console.warn("Failed to mark credential as claimed:", err);
   }
@@ -144,21 +141,21 @@ export async function unblacklistCredentials(identifiers: (string | undefined | 
 
   try {
     const [deleted, claimed] = await Promise.all([
-      redis.get<string[]>(DELETED_CREDENTIALS_KEY),
-      redis.get<string[]>(CLAIMED_CREDENTIALS_KEY),
+      mongoStore.get<string[]>(DELETED_CREDENTIALS_KEY),
+      mongoStore.get<string[]>(CLAIMED_CREDENTIALS_KEY),
     ]);
 
     if (Array.isArray(deleted) && deleted.length > 0) {
       const filteredDeleted = deleted.filter((d) => d && !validSet.has(String(d).toLowerCase().trim()));
       if (filteredDeleted.length !== deleted.length) {
-        await redis.set(DELETED_CREDENTIALS_KEY, filteredDeleted);
+        await mongoStore.set(DELETED_CREDENTIALS_KEY, filteredDeleted);
       }
     }
 
     if (Array.isArray(claimed) && claimed.length > 0) {
       const filteredClaimed = claimed.filter((c) => c && !validSet.has(String(c).toLowerCase().trim()));
       if (filteredClaimed.length !== claimed.length) {
-        await redis.set(CLAIMED_CREDENTIALS_KEY, filteredClaimed);
+        await mongoStore.set(CLAIMED_CREDENTIALS_KEY, filteredClaimed);
       }
     }
   } catch (err) {
@@ -167,7 +164,20 @@ export async function unblacklistCredentials(identifiers: (string | undefined | 
 }
 
 export async function readPool(): Promise<Credential[]> {
-  const pool = await redis.get<Credential[]>(POOL_KEY);
+  let pool = await mongoStore.get<Credential[]>(POOL_KEY);
+  if (!pool || !Array.isArray(pool) || pool.length === 0) {
+    try {
+      const poolFilePath = path.join(process.cwd(), "credentials-pool.json");
+      if (fs.existsSync(poolFilePath)) {
+        const fileContent = fs.readFileSync(poolFilePath, "utf-8");
+        const parsed = JSON.parse(fileContent);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          await writePool(parsed);
+          pool = parsed;
+        }
+      }
+    } catch {}
+  }
   if (!pool || !Array.isArray(pool)) return [];
 
   const blacklist = await getBlacklist();
@@ -182,7 +192,7 @@ export async function readPool(): Promise<Credential[]> {
 }
 
 export async function writePool(pool: Credential[]): Promise<void> {
-  await redis.set(POOL_KEY, pool);
+  await mongoStore.set(POOL_KEY, pool);
 }
 
 /**
@@ -217,7 +227,7 @@ export async function claimCredential(): Promise<Credential | null> {
 }
 
 /**
- * Claim available credentials for a specific product from its database inventory in Redis.
+ * Claim available credentials for a specific product from its database inventory in mongoStore.
  * Redis key: `trinitymart_inventory_${productId}`
  * Strictly drops any deleted or blacklisted credentials, and prevents duplicate deliveries.
  */
@@ -241,7 +251,7 @@ export async function claimProductCredentials({
 
   let inventory: any[] = [];
   try {
-    inventory = (await redis.get<any[]>(invKey)) || [];
+    inventory = (await mongoStore.get<any[]>(invKey)) || [];
   } catch (err) {
     console.warn(`Failed to read inventory for product ${productId}:`, err);
   }
@@ -249,7 +259,7 @@ export async function claimProductCredentials({
   // Also check if inventory is embedded in trinitymart_custom_products if invKey was empty
   if (!inventory || inventory.length === 0) {
     try {
-      const customProducts = (await redis.get<any[]>("trinitymart_custom_products")) || [];
+      const customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
       const prod = customProducts.find((p) => p.id === productId);
       if (prod && Array.isArray(prod.inventory) && prod.inventory.length > 0) {
         inventory = prod.inventory;
@@ -275,7 +285,7 @@ export async function claimProductCredentials({
   // Also check if inventory is in credentials_pool ONLY if productId is discord-nitro-booster
   if ((!inventory || inventory.length === 0) && productId === "discord-nitro-booster") {
     try {
-      const pool = (await redis.get<any[]>("credentials_pool")) || [];
+      const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
       if (Array.isArray(pool) && pool.length > 0) {
         const cleanPool = pool.filter((item: any) => {
           const id = String(item.id || "").trim().toLowerCase();
@@ -297,7 +307,7 @@ export async function claimProductCredentials({
             },
             addedAt: item.addedAt || new Date().toISOString(),
           }));
-          await redis.set(invKey, inventory);
+          await mongoStore.set(invKey, inventory);
         }
       }
     } catch {}
@@ -351,7 +361,7 @@ export async function claimProductCredentials({
 
     // Write updated inventory back to Redis without the purchased credentials
     try {
-      await redis.set(invKey, remainingInventory);
+      await mongoStore.set(invKey, remainingInventory);
     } catch (e) {
       console.error(`Failed to save updated inventory for ${productId}:`, e);
     }
@@ -359,7 +369,7 @@ export async function claimProductCredentials({
     // Immediately update live database stock count in overrides
     const remainingActive = remainingInventory.length;
     try {
-      let overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+      let overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
       overrides[productId] = {
         ...(overrides[productId] || {}),
         id: productId,
@@ -367,20 +377,20 @@ export async function claimProductCredentials({
         inStock: remainingActive > 0,
         updatedAt: nowIso,
       };
-      await redis.set("trinitymart_product_overrides", overrides);
+      await mongoStore.set("trinitymart_product_overrides", overrides);
     } catch (e) {
       console.warn("Failed to update product overrides:", e);
     }
 
     // Also update custom products if custom
     try {
-      const customProducts = (await redis.get<any[]>("trinitymart_custom_products")) || [];
+      const customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
       const cIdx = customProducts.findIndex((p) => p.id === productId);
       if (cIdx !== -1) {
         customProducts[cIdx].inventory = remainingInventory;
         customProducts[cIdx].stockCount = remainingActive;
         customProducts[cIdx].inStock = remainingActive > 0;
-        await redis.set("trinitymart_custom_products", customProducts);
+        await mongoStore.set("trinitymart_custom_products", customProducts);
       }
     } catch (e) {
       console.warn("Failed to update custom products stock:", e);
@@ -389,11 +399,11 @@ export async function claimProductCredentials({
     // If discord-nitro-booster, also clean up credentials_pool
     if (productId === "discord-nitro-booster" && claimedCredentials.length > 0) {
       try {
-        const pool = (await redis.get<any[]>("credentials_pool")) || [];
+        const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
         if (Array.isArray(pool) && pool.length > 0) {
           const claimedEmails = new Set(claimedCredentials.map((c) => (c.email || "").toLowerCase()));
           const updatedPool = pool.filter((p) => !claimedEmails.has((p.email || p.id || "").toLowerCase()));
-          await redis.set("credentials_pool", updatedPool);
+          await mongoStore.set("credentials_pool", updatedPool);
         }
       } catch (e) {
         console.warn("Failed to clean credentials_pool:", e);
@@ -444,6 +454,27 @@ export async function claimProductCredentials({
     }
   }
 
+  // 2. If manual stock was configured, decrement the override stock count accordingly
+  if (claimedCredentials.length < count) {
+    try {
+      const overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+      const currentOverride = overrides[productId];
+      if (currentOverride && typeof currentOverride.stockCount === "number" && currentOverride.stockCount > 0) {
+        const needed = count - claimedCredentials.length;
+        const newStock = Math.max(0, currentOverride.stockCount - needed);
+        overrides[productId] = {
+          ...currentOverride,
+          stockCount: newStock,
+          inStock: newStock > 0,
+          updatedAt: new Date().toISOString(),
+        };
+        await mongoStore.set("trinitymart_product_overrides", overrides);
+      }
+    } catch (e) {
+      console.warn("Failed to decrement manual stock in overrides:", e);
+    }
+  }
+
   return claimedCredentials;
 }
 
@@ -451,7 +482,7 @@ export async function claimProductCredentials({
  * Acquire idempotency lock so credentials are sent only once.
  */
 export async function markAsSent(orderId: string): Promise<boolean> {
-  const result = await redis.set(SENT_KEY(orderId), "1", {
+  const result = await mongoStore.set(SENT_KEY(orderId), "1", {
     nx: true,
     ex: 60 * 60 * 24 * 7, // 7 days TTL
   });
@@ -459,25 +490,25 @@ export async function markAsSent(orderId: string): Promise<boolean> {
 }
 
 export async function isAlreadySent(orderId: string): Promise<boolean> {
-  const exists = await redis.get(SENT_KEY(orderId));
+  const exists = await mongoStore.get(SENT_KEY(orderId));
   return !!exists;
 }
 
 export async function storeOrder(orderId: string, data: OrderData): Promise<void> {
-  await redis.set(ORDER_KEY(orderId), data, {
+  await mongoStore.set(ORDER_KEY(orderId), data, {
     ex: 60 * 60 * 24 * 2, // 2 days TTL
   });
 }
 
 export async function getOrder(orderId: string): Promise<OrderData | null> {
-  return await redis.get<OrderData>(ORDER_KEY(orderId));
+  return await mongoStore.get<OrderData>(ORDER_KEY(orderId));
 }
 
 export async function storeFulfilledCredentials(
   orderId: string,
   credentials: Credential[]
 ): Promise<void> {
-  await redis.set(FULFILLED_KEY(orderId), credentials, {
+  await mongoStore.set(FULFILLED_KEY(orderId), credentials, {
     ex: 60 * 60 * 24 * 7,
   });
 }
@@ -492,7 +523,7 @@ export async function storeFulfilledCredential(
 export async function getFulfilledCredentials(
   orderId: string
 ): Promise<Credential[]> {
-  const raw = await redis.get<Credential | Credential[]>(FULFILLED_KEY(orderId));
+  const raw = await mongoStore.get<Credential | Credential[]>(FULFILLED_KEY(orderId));
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
   return [raw];
@@ -508,12 +539,12 @@ export async function getFulfilledCredential(
 export const ADMIN_PROFILE_PIC_KEY = "trinitymart_admin_profile_pic";
 
 /**
- * Retrieve the current Admin Profile Picture URL or Base64 data from Redis,
+ * Retrieve the current Admin Profile Picture URL or Base64 data from mongoStore,
  * environment variables, or local default.
  */
 export async function getAdminProfilePic(): Promise<string> {
   try {
-    const saved = await redis.get<string>(ADMIN_PROFILE_PIC_KEY);
+    const saved = await mongoStore.get<string>(ADMIN_PROFILE_PIC_KEY);
     if (saved && typeof saved === "string" && saved.trim()) {
       return saved.trim();
     }
@@ -528,10 +559,10 @@ export async function getAdminProfilePic(): Promise<string> {
 }
 
 /**
- * Persist updated Admin Profile Picture URL or Base64 data into Redis.
+ * Persist updated Admin Profile Picture URL or Base64 data into mongoStore.
  */
 export async function setAdminProfilePic(picUrl: string): Promise<void> {
-  await redis.set(ADMIN_PROFILE_PIC_KEY, picUrl.trim());
+  await mongoStore.set(ADMIN_PROFILE_PIC_KEY, picUrl.trim());
 }
 
 export function readEnvLocalValue(key: string): string | undefined {
@@ -561,7 +592,7 @@ export const ADMIN_SMTP_CONFIG_KEY = "trinitymart_smtp_config";
 
 export async function getAdminSmtpConfig(): Promise<{ user: string; pass: string }> {
   try {
-    const raw = await redis.get<{ user: string; pass: string }>(ADMIN_SMTP_CONFIG_KEY);
+    const raw = await mongoStore.get<{ user: string; pass: string }>(ADMIN_SMTP_CONFIG_KEY);
     if (raw && raw.user && raw.pass) {
       return {
         user: raw.user.trim().replace(/^["']|["']$/g, ""),
@@ -584,7 +615,7 @@ export async function getAdminSmtpConfig(): Promise<{ user: string; pass: string
 export async function setAdminSmtpConfig(config: { user: string; pass: string }): Promise<void> {
   const cleanUser = config.user.trim().replace(/^["']|["']$/g, "");
   const cleanPass = config.pass.trim().replace(/^["']|["']$/g, "").replace(/\s+/g, "");
-  await redis.set(ADMIN_SMTP_CONFIG_KEY, { user: cleanUser, pass: cleanPass });
+  await mongoStore.set(ADMIN_SMTP_CONFIG_KEY, { user: cleanUser, pass: cleanPass });
 }
 
 export function createMailTransporter(
@@ -1135,7 +1166,7 @@ export async function sendOrderInitiatedEmail({
   // Deduplicate using Redis to avoid sending multiple emails for the same order
   const lockKey = `email_initiated_sent:${orderId}`;
   try {
-    const alreadySent = await redis.get(lockKey);
+    const alreadySent = await mongoStore.get(lockKey);
     if (alreadySent) {
       console.log(`[INITIATED EMAIL] Already sent for order ${orderId}, skipping.`);
       return null;
@@ -1362,7 +1393,7 @@ export async function sendOrderInitiatedEmail({
   }, smtp);
 
   try {
-    await redis.set(lockKey, "1", { ex: 86400 }); // 24 hours TTL
+    await mongoStore.set(lockKey, "1", { ex: 86400 }); // 24 hours TTL
     console.log(`[INITIATED EMAIL] ✅ Order initiated tracking email delivered to ${email} for #${orderId}`);
   } catch (err) {
     console.warn("Could not set email_initiated_sent lock:", err);
@@ -1636,7 +1667,7 @@ export async function fulfillOrder({
   const orderData = await getOrder(orderId);
   let orderMeta: Record<string, string> = {};
   try {
-    orderMeta = (await redis.hgetall(`order_meta:${orderId}`)) || {};
+    orderMeta = (await mongoStore.hgetall(`order_meta:${orderId}`)) || {};
   } catch {}
 
   let resolvedCartItems = cartItems || orderData?.cartItems;
@@ -1731,7 +1762,7 @@ export async function fulfillOrder({
 
   if (!claimedList || claimedList.length === 0) {
     // Release the lock so it can be retried once restocked
-    await redis.del(SENT_KEY(orderId));
+    await mongoStore.del(SENT_KEY(orderId));
     console.error("No credentials available for orderId:", orderId);
     return { success: false, error: "Stock is empty" };
   }
@@ -1880,13 +1911,13 @@ export async function fulfillOrder({
 
   for (const prod of productsToCheckStock) {
     try {
-      const inv = (await redis.get<any[]>(`trinitymart_inventory_${prod.id}`)) || [];
+      const inv = (await mongoStore.get<any[]>(`trinitymart_inventory_${prod.id}`)) || [];
       const remainingCount = Array.isArray(inv) ? inv.length : 0;
       if (remainingCount <= 3) {
         let prodPrice: number | string | undefined = undefined;
         let prodImage: string | undefined = undefined;
         try {
-          const overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+          const overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
           prodPrice = overrides[prod.id]?.price;
           prodImage = overrides[prod.id]?.customLogoUrl || overrides[prod.id]?.customBgUrl;
         } catch {}
@@ -2269,7 +2300,7 @@ export function startBackgroundOrderWatcher(
  */
 export async function reconcilePendingOrders(): Promise<{ checked: number; fulfilled: number }> {
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
     const now = Date.now();
     const twoHoursAgo = now - 2 * 60 * 60 * 1000;
 
@@ -2388,7 +2419,7 @@ export async function recordNewOrder(data: {
 
   // Also persist in order_meta for instant lookup
   try {
-    await redis.hset(`order_meta:${data.orderId}`, {
+    await mongoStore.hset(`order_meta:${data.orderId}`, {
       orderId: data.orderId,
       email: data.email,
       amount: String(data.amount),
@@ -2406,12 +2437,12 @@ export async function recordNewOrder(data: {
   }
 
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     // Deduplicate if already present
     const filtered = history.filter((o) => o.orderId !== data.orderId);
     filtered.unshift(newOrder);
     if (filtered.length > 500) filtered.length = 500;
-    await redis.set(ORDERS_HISTORY_KEY, filtered);
+    await mongoStore.set(ORDERS_HISTORY_KEY, filtered);
   } catch (err) {
     console.warn("Could not save to orders_history:", err);
   }
@@ -2448,7 +2479,7 @@ export async function markOrderConfirmedInHistory({
   paymentMethod?: "upi" | "crypto" | string;
 }): Promise<void> {
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const idx = history.findIndex((o) => o.orderId === orderId);
     const now = new Date().toISOString();
     if (idx !== -1) {
@@ -2474,7 +2505,7 @@ export async function markOrderConfirmedInHistory({
         history[idx].deliveredCredential = credential;
         history[idx].deliveredCredentials = [credential];
       }
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
     }
   } catch (err) {
     console.warn("Could not update orders_history:", err);
@@ -2492,7 +2523,7 @@ export async function recordEmailSent(
 
   // 1. Fast individual track key in Redis
   try {
-    await redis.hset(EMAIL_TRACK_KEY(orderId), {
+    await mongoStore.hset(EMAIL_TRACK_KEY(orderId), {
       status: "sent",
       sentAt: now,
       messageId: info.messageId || "",
@@ -2505,7 +2536,7 @@ export async function recordEmailSent(
 
   // 2. Global orders history update
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const idx = history.findIndex((o) => o.orderId === orderId);
     if (idx !== -1) {
       if (history[idx].emailStatus !== "opened") {
@@ -2516,7 +2547,7 @@ export async function recordEmailSent(
       if (info.recipient) history[idx].emailRecipient = info.recipient;
       if (info.response) history[idx].emailDeliveryResponse = info.response;
       history[idx].emailError = undefined;
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
     }
   } catch (err) {
     console.warn("Could not update email sent in orders_history:", err);
@@ -2528,14 +2559,14 @@ export async function recordEmailSent(
  */
 export async function recordEmailFailed(orderId: string, error: string): Promise<void> {
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const idx = history.findIndex((o) => o.orderId === orderId);
     let targetEmail = "";
     if (idx !== -1) {
       history[idx].emailStatus = "failed";
       history[idx].emailError = error;
       targetEmail = history[idx].email;
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
     }
     // Dispatch instant failure alerts to Discord & Telegram
     Promise.allSettled([
@@ -2566,7 +2597,7 @@ export async function markEmailOpened(
 
   // Fast tracking record
   try {
-    await redis.hset(EMAIL_TRACK_KEY(orderId), {
+    await mongoStore.hset(EMAIL_TRACK_KEY(orderId), {
       status: "opened",
       opened: "1",
       lastOpenedAt: now,
@@ -2574,14 +2605,14 @@ export async function markEmailOpened(
       ip: meta?.ip || "",
       manual: meta?.manual ? "1" : "0",
     });
-    await redis.hincrby(EMAIL_TRACK_KEY(orderId), "openCount", 1);
+    await mongoStore.hincrby(EMAIL_TRACK_KEY(orderId), "openCount", 1);
   } catch (e) {
     console.warn("Could not update quick email_track key:", e);
   }
 
   // Update orders history
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const idx = history.findIndex((o) => o.orderId === orderId);
     if (idx !== -1) {
       const order = history[idx];
@@ -2595,7 +2626,7 @@ export async function markEmailOpened(
       if (meta?.userAgent) order.emailClientUserAgent = meta.userAgent;
       if (meta?.ip) order.emailClientIp = meta.ip;
       if (meta?.manual) order.emailConfirmedManually = true;
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
       return order;
     }
   } catch (err) {
@@ -2612,7 +2643,7 @@ export async function manuallySetEmailStatus(
   received: boolean
 ): Promise<StoredOrder | null> {
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const idx = history.findIndex((o) => o.orderId === orderId);
     if (idx !== -1) {
       const order = history[idx];
@@ -2628,7 +2659,7 @@ export async function manuallySetEmailStatus(
         order.emailOpened = false;
         order.emailConfirmedManually = false;
       }
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
       return order;
     }
   } catch (err) {
@@ -2731,7 +2762,7 @@ export async function resendOrderEmail(
       history[idx].emailResentCount = (history[idx].emailResentCount || 0) + 1;
       history[idx].emailLastResentAt = now;
       history[idx].emailError = undefined;
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
     }
 
     return { success: true, messageId: sentInfo?.messageId };
@@ -2905,7 +2936,7 @@ export async function manualFulfillOrder({
 
 
 export async function getAllOrders(): Promise<StoredOrder[]> {
-  const history = await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY);
+  const history = await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY);
   return history ?? [];
 }
 
@@ -2958,7 +2989,7 @@ export async function getOrdersByEmail(email: string): Promise<StoredOrder[]> {
  */
 export async function getAbandonedOrders(): Promise<StoredOrder[]> {
   try {
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const now = Date.now();
     const fifteenMinsAgo = now - 15 * 60 * 1000;
     const fortyEightHoursAgo = now - 48 * 60 * 60 * 1000;
@@ -3110,7 +3141,7 @@ export async function sendRecoveryEmail({
     if (idx !== -1) {
       history[idx].recoveryEmailSentAt = nowIso;
       history[idx].recoveryEmailCount = (history[idx].recoveryEmailCount || 0) + 1;
-      await redis.set(ORDERS_HISTORY_KEY, history);
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
     }
 
     return { success: true, messageId: info.messageId };
@@ -3139,11 +3170,11 @@ export async function calculateAuthoritativeAmount(params: {
   let overrides: Record<string, any> = {};
 
   try {
-    customProducts = (await redis.get<any[]>("trinitymart_custom_products")) || [];
+    customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
   } catch {}
 
   try {
-    overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+    overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
   } catch {}
 
   const priceMap = new Map<string, number>();

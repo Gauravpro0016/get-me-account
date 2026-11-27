@@ -1,20 +1,12 @@
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 
 /**
  * TrinityMart Telegram Notification & Bot Integration
- * 
- * Supports sending instant admin alerts to a private Telegram chat/channel
- * using Telegram Bot API (no third-party server needed).
- * 
+ *
  * Config can come from:
  * 1. Environment variables: `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID`
- * 2. Admin dashboard settings stored in Redis (`trinitymart_telegram_config`)
+ * 2. Admin dashboard settings stored in MongoDB (`trinitymart_telegram_config`)
  */
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
 
 export const TELEGRAM_CONFIG_KEY = "trinitymart_telegram_config";
 
@@ -31,7 +23,7 @@ export interface TelegramConfig {
 export async function getTelegramConfig(): Promise<TelegramConfig> {
   let saved: TelegramConfig | null = null;
   try {
-    saved = await redis.get<TelegramConfig>(TELEGRAM_CONFIG_KEY);
+    saved = await mongoStore.get<TelegramConfig>(TELEGRAM_CONFIG_KEY);
   } catch {}
 
   const botToken =
@@ -60,7 +52,7 @@ export async function saveTelegramConfig(config: Partial<TelegramConfig>): Promi
     ...existing,
     ...config,
   };
-  await redis.set(TELEGRAM_CONFIG_KEY, merged);
+  await mongoStore.set(TELEGRAM_CONFIG_KEY, merged);
 }
 
 /**

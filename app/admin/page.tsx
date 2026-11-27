@@ -7,7 +7,10 @@ import { AdminEmailSettings } from "@/components/AdminEmailSettings";
 import { AdminPaymentLookupModal } from "@/components/AdminPaymentLookupModal";
 import { AdminRecoveryManager } from "@/components/AdminRecoveryManager";
 import { AdminBotManager } from "@/components/AdminBotManager";
+import { AdminSupportManager } from "@/components/AdminSupportManager";
 import { APP_CONFIG } from "@/lib/config";
+import { useTheme } from "@/lib/theme-context";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 type Credential = {
   id: string;
@@ -116,6 +119,13 @@ type DateGroup = {
 };
 
 export default function AdminPage() {
+  const { theme, preference, setTheme } = useTheme();
+  const cycleAdminTheme = () => {
+    if (preference === "auto") setTheme(theme === "dark" ? "light" : "dark");
+    else if (preference === "light") setTheme("dark");
+    else setTheme("auto");
+  };
+
   // ── Auth state ───────────────────────────────────────────────────────────
   const [password, setPassword] = useState("");
   const [authInput, setAuthInput] = useState("");
@@ -123,7 +133,7 @@ export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
 
   // ── Navigation Tab ───────────────────────────────────────────────────────
-  const [tab, setTab] = useState<"orders" | "recovery" | "products" | "coupons" | "email" | "bot">("orders");
+  const [tab, setTab] = useState<"orders" | "recovery" | "products" | "coupons" | "email" | "bot" | "support">("orders");
   const [isNavExpanded, setIsNavExpanded] = useState(false);
 
   // ── Search & Filter state ────────────────────────────────────────────────
@@ -880,7 +890,7 @@ export default function AdminPage() {
     const isCrypto = getOrderPaymentMethod(ord) === "crypto";
     if (isCrypto) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#8083ff]/15 text-[#8083ff] border border-[#8083ff]/30 shadow-xs whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 dark:border-blue-400/30 shadow-xs whitespace-nowrap">
           <span>🪙</span>
           <span>Crypto (Atlos)</span>
         </span>
@@ -1547,24 +1557,24 @@ export default function AdminPage() {
   const renderOrderCard = (ord: StoredOrder) => (
     <div
       key={ord.orderId}
-      className="rounded-xl sm:rounded-2xl bg-[#0f131c] border border-[#262a33] hover:border-[#31353e] p-3 sm:p-5 shadow-lg transition-all space-y-3.5 sm:space-y-4 flex flex-col justify-between min-w-0 overflow-hidden"
+      className="rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 hover:border-slate-200 dark:border-white/15 p-3 sm:p-5 shadow-lg transition-all space-y-3.5 sm:space-y-4 flex flex-col justify-between min-w-0 overflow-hidden"
     >
       {/* Top Bar: Order ID, Timestamp, Status & Audit Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#262a33]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-white/10">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#8083ff] truncate max-w-[170px] xs:max-w-none">
+            <span className="font-mono text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400 truncate max-w-[170px] xs:max-w-none">
               #{ord.orderId}
             </span>
             <button
               type="button"
               onClick={() => copyVal(ord.orderId, `card-id-${ord.orderId}`)}
-              className="text-[#908fa0] hover:text-[#dfe2ee] p-1 rounded bg-[#181c24] hover:bg-[#262a33] text-[11px] cursor-pointer transition-colors shrink-0"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-1 rounded bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-[11px] cursor-pointer transition-colors shrink-0"
               title="Copy Order ID"
             >
               {copiedKey === `card-id-${ord.orderId}` ? "✓ Copied" : "📋 Copy"}
             </button>
-            <span className="text-[10px] sm:text-[11px] font-mono text-[#908fa0] shrink-0">
+            <span className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
               {new Date(ord.createdAt).toLocaleDateString([], {
                 month: "short",
                 day: "numeric",
@@ -1583,7 +1593,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pt-1.5 sm:pt-0 border-t border-[#262a33]/40 sm:border-t-0 flex-wrap">
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pt-1.5 sm:pt-0 border-t border-slate-200/40 dark:border-white/10 sm:border-t-0 flex-wrap">
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
             {getStatusBadge(ord.status)}
             {getPaymentMethodBadge(ord)}
@@ -1596,7 +1606,7 @@ export default function AdminPage() {
               setResendCustomEmail(ord.email);
               setResendStatusMsg(null);
             }}
-            className="px-2.5 py-1 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white border border-[#8083ff]/30 text-xs font-mono font-bold cursor-pointer transition-colors shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/30 dark:border-blue-400/30 text-xs font-mono font-bold cursor-pointer transition-colors shrink-0"
             title="Audit email delivery and resend credentials"
           >
             Audit &amp; Resend
@@ -1627,7 +1637,7 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => handleCheckGatewayOrder(ord.orderId, "crypto")}
                 disabled={checkingGatewayOrderId === ord.orderId}
-                className="px-2.5 py-1 rounded-lg bg-[#8083ff]/20 hover:bg-[#8083ff]/30 text-[#8083ff] hover:text-white border border-[#8083ff]/40 text-[11px] font-mono font-semibold cursor-pointer transition-all active:scale-95 disabled:opacity-50 flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/40 dark:border-blue-400/40 text-[11px] font-mono font-semibold cursor-pointer transition-all active:scale-95 disabled:opacity-50 flex items-center gap-1"
                 title="Check Atlos Crypto gateway for blockchain confirmation"
               >
                 <span>💎</span>
@@ -1638,7 +1648,7 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => handleCheckGatewayOrder(ord.orderId, "upi")}
                 disabled={checkingGatewayOrderId === ord.orderId}
-                className="px-2.5 py-1 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white border border-[#8083ff]/30 text-[11px] font-mono font-semibold cursor-pointer transition-all active:scale-95 disabled:opacity-50 flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/30 dark:border-blue-400/30 text-[11px] font-mono font-semibold cursor-pointer transition-all active:scale-95 disabled:opacity-50 flex items-center gap-1"
                 title="Check UPI gateway for confirmed settlement"
               >
                 <span>🔄</span>
@@ -1652,16 +1662,16 @@ export default function AdminPage() {
       {/* Main Details Grid: Customer Email, Product, Amount, Payment UTR, Email Status */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
         {/* Customer Email */}
-        <div className="p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] space-y-1 min-w-0 overflow-hidden">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0] block">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Customer Email
           </span>
-          <div className="flex items-center justify-between gap-1 font-mono text-[#dfe2ee] font-medium min-w-0">
+          <div className="flex items-center justify-between gap-1 font-mono text-slate-900 dark:text-slate-100 font-medium min-w-0">
             <span className="truncate select-all text-xs break-all sm:break-normal">{ord.email}</span>
             <button
               type="button"
               onClick={() => copyVal(ord.email, `card-em-${ord.orderId}`)}
-              className="text-[#908fa0] hover:text-[#dfe2ee] p-0.5 rounded cursor-pointer shrink-0"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-0.5 rounded cursor-pointer shrink-0"
               title="Copy Email"
             >
               {copiedKey === `card-em-${ord.orderId}` ? "✓" : "📋"}
@@ -1670,17 +1680,17 @@ export default function AdminPage() {
         </div>
 
         {/* Amount & Dual Currency */}
-        <div className="p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] space-y-1 min-w-0 overflow-hidden">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0] block">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Total Order Value
           </span>
           <div className="flex items-baseline gap-2 font-mono flex-wrap">
-            <span className="text-base font-extrabold text-[#dfe2ee]">₹{ord.amount}</span>
-            <span className="text-[11px] text-[#908fa0]">
+            <span className="text-base font-extrabold text-slate-900 dark:text-slate-100">₹{ord.amount}</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               (~${((Number(ord.amount) || 0) * inrToUsdRate).toFixed(2)} USD)
             </span>
             {ord.quantity && ord.quantity > 1 && (
-              <span className="text-[10px] font-bold text-[#8083ff] bg-[#8083ff]/15 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-600/15 px-1.5 py-0.5 rounded">
                 {ord.quantity}x
               </span>
             )}
@@ -1689,17 +1699,17 @@ export default function AdminPage() {
 
         {/* Product / Item Bought */}
         {ord.productName && (
-          <div className="col-span-1 sm:col-span-2 p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2 min-w-0 overflow-hidden">
+          <div className="col-span-1 sm:col-span-2 p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 min-w-0 overflow-hidden">
             <div className="min-w-0">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0] block">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
                 Item Purchased
               </span>
-              <span className="font-mono text-xs font-bold text-[#dfe2ee] truncate block">
+              <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 truncate block">
                 {ord.productName}
               </span>
             </div>
             {ord.quantity && ord.quantity > 1 && (
-              <span className="text-[10px] font-bold text-[#8083ff] bg-[#8083ff]/15 px-2 py-0.5 rounded shrink-0">
+              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-600/15 px-2 py-0.5 rounded shrink-0">
                 {ord.quantity}x Units
               </span>
             )}
@@ -1707,45 +1717,45 @@ export default function AdminPage() {
         )}
 
         {/* Payment Reference / UTR */}
-        <div className="p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] space-y-1 min-w-0 overflow-hidden">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1 min-w-0 overflow-hidden">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0] block">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
               {getOrderPaymentMethod(ord) === "crypto" ? "Blockchain TxID / Atlos" : "Bank UTR / UPI Ref"}
             </span>
-            <span className="text-[10px] font-mono text-[#908fa0]">
+            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
               {getOrderPaymentMethod(ord) === "crypto" ? "🪙 Crypto" : "💳 UPI"}
             </span>
           </div>
           {ord.utr ? (
-            <div className="flex items-center justify-between gap-1 font-mono text-[#4edea3] font-semibold min-w-0">
+            <div className="flex items-center justify-between gap-1 font-mono text-emerald-600 dark:text-emerald-400 font-semibold min-w-0">
               <span className="truncate select-all text-xs">{ord.utr}</span>
               <button
                 type="button"
                 onClick={() => copyVal(ord.utr, `card-utr-${ord.orderId}`)}
-                className="text-[#908fa0] hover:text-[#dfe2ee] p-0.5 rounded cursor-pointer shrink-0"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-0.5 rounded cursor-pointer shrink-0"
                 title="Copy UTR / TxID"
               >
                 {copiedKey === `card-utr-${ord.orderId}` ? "✓" : "📋"}
               </button>
             </div>
           ) : (
-            <span className="font-mono text-[#908fa0]/60 block text-xs truncate">— Pending Verification</span>
+            <span className="font-mono text-slate-500/60 dark:text-slate-400/60 block text-xs truncate">— Pending Verification</span>
           )}
         </div>
 
         {/* Email Tracking Badge */}
-        <div className="p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] space-y-1 min-w-0 overflow-hidden">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0] block">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
             Delivery Telemetry
           </span>
           <div className="flex items-start xs:items-center justify-between gap-1.5 flex-wrap min-w-0">
             <div>{getEmailStatusBadge(ord)}</div>
             {ord.emailOpenedAt ? (
-              <span className="text-[10px] font-mono text-[#4edea3] shrink-0">
+              <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 shrink-0">
                 Opened: {new Date(ord.emailOpenedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             ) : ord.emailSentAt ? (
-              <span className="text-[10px] font-mono text-[#908fa0] shrink-0">
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
                 Sent: {new Date(ord.emailSentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             ) : null}
@@ -1756,14 +1766,14 @@ export default function AdminPage() {
       {/* Delivered Credentials Box */}
       <div className="pt-1 min-w-0">
         <div className="flex items-center justify-between mb-1.5 gap-2 flex-wrap">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#908fa0]">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Delivered Account &amp; Keys
           </span>
-          <span className="text-[10px] font-mono text-[#8083ff]">
+          <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
             Instant Auto-Assigned
           </span>
         </div>
-        <div className="p-2.5 sm:p-3 rounded-xl bg-[#181c24] border border-[#262a33] min-w-0 overflow-hidden">
+        <div className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 min-w-0 overflow-hidden">
           {renderOrderCredentials(ord)}
         </div>
       </div>
@@ -1778,12 +1788,12 @@ export default function AdminPage() {
         onClick={() => setSelectedOrderId(ord.orderId)}
         className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2 ${
           isSelected
-            ? "bg-[#181c24] border-[#8083ff] shadow-md shadow-[#8083ff]/10"
-            : "bg-[#0f131c] border-[#262a33] hover:border-[#31353e] hover:bg-[#181c24]/50"
+            ? "bg-white dark:bg-[#131624] border-blue-500 dark:border-blue-400 shadow-md shadow-[#8083ff]/10"
+            : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 hover:border-slate-200 dark:border-white/15 hover:bg-white/50 dark:bg-[#131624]/50"
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-[#8083ff] truncate">
+          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 truncate">
             #{ord.orderId}
           </span>
           <div className="shrink-0 flex items-center gap-1">
@@ -1792,16 +1802,16 @@ export default function AdminPage() {
         </div>
 
         <div className="flex items-center justify-between text-xs font-mono">
-          <span className="text-[#dfe2ee] truncate max-w-[170px]">
+          <span className="text-slate-900 dark:text-slate-100 truncate max-w-[170px]">
             {ord.email}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
             {getPaymentMethodBadge(ord)}
-            <span className="font-bold text-[#dfe2ee]">₹{ord.amount}</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100">₹{ord.amount}</span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#908fa0]">
+        <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
           <span>
             {new Date(ord.createdAt).toLocaleDateString([], {
               month: "short",
@@ -1816,15 +1826,15 @@ export default function AdminPage() {
   };
 
   const renderTableRow = (ord: StoredOrder) => (
-    <tr key={ord.orderId} className="hover:bg-[#262a33]/30 transition-colors">
+    <tr key={ord.orderId} className="hover:bg-slate-100/30 dark:bg-white/10 transition-colors">
       {/* Order ID */}
-      <td className="py-3.5 px-4 font-mono text-[#8083ff] font-semibold whitespace-nowrap">
+      <td className="py-3.5 px-4 font-mono text-blue-600 dark:text-blue-400 font-semibold whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span>#{ord.orderId}</span>
           <button
             type="button"
             onClick={() => copyVal(ord.orderId, `ord-id-tbl-${ord.orderId}`)}
-            className="text-[#908fa0] hover:text-[#dfe2ee] p-1 rounded hover:bg-[#262a33] cursor-pointer"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-1 rounded hover:bg-slate-100 dark:bg-white/10 cursor-pointer"
             title="Copy Order ID"
           >
             {copiedKey === `ord-id-tbl-${ord.orderId}` ? "✓" : "📋"}
@@ -1833,14 +1843,14 @@ export default function AdminPage() {
       </td>
 
       {/* Customer Email */}
-      <td className="py-3.5 px-4 font-mono font-medium text-[#dfe2ee] max-w-[180px] truncate select-all">
+      <td className="py-3.5 px-4 font-mono font-medium text-slate-900 dark:text-slate-100 max-w-[180px] truncate select-all">
         {ord.email}
       </td>
 
       {/* Amount (Dual Currency) */}
       <td className="py-3.5 px-4 whitespace-nowrap">
-        <div className="font-bold font-mono text-[#dfe2ee] text-sm">₹{ord.amount}</div>
-        <div className="text-[10px] font-mono text-[#908fa0]">
+        <div className="font-bold font-mono text-slate-900 dark:text-slate-100 text-sm">₹{ord.amount}</div>
+        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
           ~${((Number(ord.amount) || 0) * inrToUsdRate).toFixed(2)} USD
         </div>
       </td>
@@ -1860,7 +1870,7 @@ export default function AdminPage() {
         <div className="flex flex-col gap-1 items-start">
           {getEmailStatusBadge(ord)}
           {ord.emailOpenedAt && (
-            <span className="text-[10px] text-[#4edea3] font-mono">
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
               Opened: {new Date(ord.emailOpenedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
@@ -1870,19 +1880,19 @@ export default function AdminPage() {
       {/* Bank UTR / Tx */}
       <td className="py-3.5 px-4 font-mono text-xs">
         {ord.utr ? (
-          <div className="flex items-center gap-1 text-[#4edea3] max-w-[150px]">
+          <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 max-w-[150px]">
             <span className="truncate select-all">{ord.utr}</span>
             <button
               type="button"
               onClick={() => copyVal(ord.utr || "", `ord-utr-tbl-${ord.orderId}`)}
-              className="text-[#908fa0] hover:text-[#dfe2ee] p-1 rounded hover:bg-[#262a33] cursor-pointer shrink-0"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-1 rounded hover:bg-slate-100 dark:bg-white/10 cursor-pointer shrink-0"
               title="Copy Bank UTR"
             >
               {copiedKey === `ord-utr-tbl-${ord.orderId}` ? "✓" : "📋"}
             </button>
           </div>
         ) : (
-          <span className="text-[#908fa0]/60">—</span>
+          <span className="text-slate-500/60 dark:text-slate-400/60">—</span>
         )}
       </td>
 
@@ -1910,7 +1920,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => handleCheckGatewayOrder(ord.orderId, "crypto")}
                   disabled={checkingGatewayOrderId === ord.orderId}
-                  className="px-2 py-1 rounded-lg bg-[#8083ff]/20 hover:bg-[#8083ff]/30 text-[#8083ff] hover:text-white border border-[#8083ff]/40 text-[11px] font-mono font-semibold cursor-pointer transition-colors"
+                  className="px-2 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/40 dark:border-blue-400/40 text-[11px] font-mono font-semibold cursor-pointer transition-colors"
                   title="Check Atlos Crypto gateway"
                 >
                   {checkingGatewayOrderId === ord.orderId && checkingGatewayMethod === "crypto" ? "…" : "💎 Crypto"}
@@ -1920,7 +1930,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => handleCheckGatewayOrder(ord.orderId, "upi")}
                   disabled={checkingGatewayOrderId === ord.orderId}
-                  className="px-2 py-1 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white border border-[#8083ff]/30 text-[11px] font-mono font-semibold cursor-pointer transition-colors"
+                  className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/30 dark:border-blue-400/30 text-[11px] font-mono font-semibold cursor-pointer transition-colors"
                   title="Check UPI gateway"
                 >
                   {checkingGatewayOrderId === ord.orderId && checkingGatewayMethod === "upi" ? "…" : "🔄 UPI"}
@@ -1935,7 +1945,7 @@ export default function AdminPage() {
               setResendCustomEmail(ord.email);
               setResendStatusMsg(null);
             }}
-            className="px-2.5 py-1 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white border border-[#8083ff]/30 text-xs font-mono font-bold cursor-pointer transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/30 dark:border-blue-400/30 text-xs font-mono font-bold cursor-pointer transition-colors"
           >
             Audit / Resend
           </button>
@@ -1947,23 +1957,23 @@ export default function AdminPage() {
   // ── Login Gate ────────────────────────────────────────────────────────────
   if (!authenticated) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-[#0f131c] text-[#dfe2ee]">
-        <div className="w-full max-w-sm sm:max-w-md p-6 sm:p-8 rounded-2xl bg-[#181c24] border border-[#262a33] shadow-2xl space-y-6">
+      <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+        <div className="w-full max-w-sm sm:max-w-md p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-6">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-[#262a33] border border-[#31353e] text-2xl shadow-inner mb-1">
-              ⚡
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-emerald-500 text-white text-2xl shadow-md shadow-blue-600/20 mb-1">
+              🛡️
             </div>
-            <h1 className="text-2xl font-bold text-[#dfe2ee] tracking-tight">
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Trinitymart Admin Portal
             </h1>
-            <p className="font-mono text-xs text-[#908fa0] leading-relaxed">
-              Enter your master key to oversee orders and live account inventory.
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Enter your master password to manage orders, MongoDB tickets, and inventory.
             </p>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label htmlFor="admin-password-input" className="block font-mono text-xs text-[#908fa0] uppercase tracking-wider mb-2">
+              <label htmlFor="admin-password-input" className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
                 Security Password
               </label>
               <input
@@ -1976,14 +1986,14 @@ export default function AdminPage() {
                 }}
                 onKeyDown={(e) => e.key === "Enter" && handleLogin()}
                 placeholder="Enter admin password…"
-                className={`w-full px-4 py-3 rounded-xl bg-[#0f131c] text-[#dfe2ee] placeholder-[#908fa0]/60 font-mono text-sm outline-none transition-all duration-200 border ${
+                className={`w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] text-slate-900 dark:text-white placeholder:text-slate-400 text-sm outline-none transition-all duration-200 border ${
                   authError
-                    ? "border-[#ffb4ab] focus:border-[#ffb4ab] focus:ring-1 focus:ring-[#ffb4ab]"
-                    : "border-[#262a33] focus:border-[#8083ff] focus:ring-1 focus:ring-[#8083ff]"
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                    : "border-slate-200 dark:border-white/10 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                 }`}
               />
               {authError && (
-                <p className="mt-2 text-xs text-[#ffb4ab] font-mono flex items-center gap-1">
+                <p className="mt-2 text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1">
                   <span>⚠️</span> {authError}
                 </p>
               )}
@@ -1993,11 +2003,11 @@ export default function AdminPage() {
               id="admin-login-btn"
               onClick={handleLogin}
               disabled={authLoading}
-              className="w-full py-3.5 px-4 rounded-xl font-bold font-mono text-xs text-[#0d0096] bg-[#8083ff] hover:bg-[#6366f1] hover:text-white disabled:opacity-60 active:scale-[0.98] transition-all shadow-lg shadow-[#8083ff]/20 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-4 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 active:scale-[0.98] transition-all shadow-lg shadow-blue-600/20 cursor-pointer flex items-center justify-center gap-2"
             >
               {authLoading ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-[#0d0096] border-t-transparent rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>CREATING SECURE SESSION…</span>
                 </>
               ) : (
@@ -2007,8 +2017,8 @@ export default function AdminPage() {
                 </>
               )}
             </button>
-            <p className="text-[11px] font-mono text-center text-[#908fa0]/70 flex items-center justify-center gap-1">
-              <span>🛡️</span> Protected by encrypted server sessions &amp; IP rate-limiting
+            <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
+              <span>🛡️</span> Protected by encrypted MongoDB sessions &amp; rate-limiting
             </p>
           </div>
         </div>
@@ -2018,43 +2028,61 @@ export default function AdminPage() {
 
   // ── Main Dashboard ────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen w-full bg-[#0f131c] text-[#dfe2ee] font-sans antialiased selection:bg-[#6366f1] selection:text-white">
-      {/* ── Top Header ── */}
-      <header className="sticky top-0 z-30 bg-[#0a0e16]/95 backdrop-blur-xl border-b border-[#262a33]">
+    <div className="min-h-screen w-full bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-300">
+      {/* ── Top Notch-Inspired Header ── */}
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#0d0f1a]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-xs">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5">
           <div className="flex items-center justify-between gap-2.5 sm:gap-4 flex-wrap">
             {/* Brand Title & Status */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#262a33] border border-[#31353e] flex items-center justify-center text-base sm:text-lg shadow-sm shrink-0">
-                ⚡
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 text-white flex items-center justify-center text-base sm:text-lg shadow-sm shrink-0">
+                🛡️
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-sm sm:text-base md:text-lg font-bold text-[#dfe2ee] tracking-tight truncate">
-                    Trinitymart <span className="text-[#8083ff]">Operations</span>
+                  <h1 className="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                    Trinitymart <span className="text-blue-600 dark:text-blue-400">Operations</span>
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00a572]/20 text-[#4edea3] border border-[#00a572]/30 font-mono text-[9px] sm:text-[10px] font-bold shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#4edea3] animate-pulse" />
-                    VAULT-EAST-01
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-bold shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    MongoDB Live
                   </span>
                 </div>
-                <p className="font-mono text-[9px] sm:text-[10px] text-[#908fa0] hidden sm:block">
-                  ENCRYPTION: AES-256-GCM • DISPATCH ENGINE ACTIVE
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">
+                  Encrypted Session • Automated Fulfillment &amp; Support Active
                 </p>
               </div>
             </div>
 
             {/* Navigation Controls & Action Buttons */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Desktop Direct Navigation Tabs (Guaranteed never to overflow or overlap) */}
-              <div className="hidden xl:flex items-center gap-1 bg-[#181c24] p-1 rounded-xl border border-[#262a33] shrink-0 font-mono text-xs">
+              {/* Auto Theme Toggle */}
+              <button
+                type="button"
+                onClick={cycleAdminTheme}
+                title={`Theme: ${preference.toUpperCase()} (${theme})`}
+                className="px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                {preference === "auto" ? (
+                  <Monitor className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : theme === "dark" ? (
+                  <Moon className="w-3.5 h-3.5 text-blue-400" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-amber-500" />
+                )}
+                <span className="hidden sm:inline uppercase">{preference}</span>
+              </button>
+
+              {/* Desktop Direct Navigation Tabs */}
+              <div className="hidden xl:flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-full border border-slate-200 dark:border-white/10 shrink-0 text-xs">
                 {[
                   { id: "orders", label: "Orders", icon: "🧾", count: orders.length },
                   { id: "recovery", label: "Cart Recovery", icon: "🧲" },
                   { id: "products", label: "Stock", icon: "📦" },
                   { id: "coupons", label: "Coupons", icon: "🎟️" },
                   { id: "email", label: "Branding", icon: "🎨" },
-                  { id: "bot", label: "Bots & Alerts", icon: "🤖" },
+                  { id: "support", label: "Support", icon: "🎫" },
+                  { id: "bot", label: "Bots", icon: "🤖" },
                 ].map((item) => {
                   const isActive = tab === item.id;
                   return (
@@ -2062,10 +2090,10 @@ export default function AdminPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id as any)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? "bg-[#8083ff] text-[#0d0096] shadow-sm font-black"
-                          : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33]"
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10"
                       }`}
                     >
                       <span>{item.icon}</span>
@@ -2073,7 +2101,7 @@ export default function AdminPage() {
                       {item.count !== undefined && (
                         <span
                           className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                            isActive ? "bg-[#0d0096]/20 text-[#0d0096]" : "bg-[#262a33] text-[#8083ff]"
+                            isActive ? "bg-white/20 text-white" : "bg-white dark:bg-white/10 text-blue-600 dark:text-blue-400"
                           }`}
                         >
                           {item.count}
@@ -2090,24 +2118,24 @@ export default function AdminPage() {
                 onClick={() => setIsNavExpanded(!isNavExpanded)}
                 className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3 sm:py-2 rounded-xl border text-xs sm:text-sm font-mono font-bold transition-all cursor-pointer shadow-sm ${
                   isNavExpanded
-                    ? "bg-[#8083ff] text-[#0d0096] border-[#8083ff] shadow-md shadow-[#8083ff]/20"
-                    : "bg-[#181c24] hover:bg-[#262a33] text-[#dfe2ee] border-[#262a33] hover:border-[#8083ff]/40"
+                    ? "bg-blue-600 text-white border-blue-500 dark:border-blue-400 shadow-md shadow-[#8083ff]/20"
+                    : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-white/10 hover:border-blue-500/40 dark:border-blue-400/40"
                 }`}
                 aria-expanded={isNavExpanded}
                 title="Expand then choose option of navbar in admin"
               >
                 <span>
-                  {tab === "orders" ? "🧾" : tab === "recovery" ? "🧲" : tab === "products" ? "📦" : tab === "coupons" ? "🎟️" : tab === "email" ? "🎨" : "🤖"}
+                  {tab === "orders" ? "🧾" : tab === "recovery" ? "🧲" : tab === "products" ? "📦" : tab === "coupons" ? "🎟️" : tab === "email" ? "🎨" : tab === "support" ? "🎫" : "🤖"}
                 </span>
                 <span className="font-bold xl:hidden">
-                  {tab === "orders" ? "Orders" : tab === "recovery" ? "Recovery" : tab === "products" ? "Products" : tab === "coupons" ? "Coupons" : tab === "email" ? "Branding" : "Bots"}
+                  {tab === "orders" ? "Orders" : tab === "recovery" ? "Recovery" : tab === "products" ? "Products" : tab === "coupons" ? "Coupons" : tab === "email" ? "Branding" : tab === "support" ? "Support" : "Bots"}
                 </span>
                 <span className="hidden xl:inline font-bold">
                   {isNavExpanded ? "Close Drawer" : "Choose Section"}
                 </span>
                 {tab === "orders" && (
                   <span className={`xl:hidden text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isNavExpanded ? "bg-[#0d0096]/20 text-[#0d0096]" : "bg-[#8083ff]/20 text-[#8083ff]"
+                    isNavExpanded ? "bg-blue-600/20 dark:bg-blue-500/20 text-white" : "bg-blue-600/20 text-blue-600 dark:text-blue-400"
                   }`}>
                     {orders.length}
                   </span>
@@ -2121,7 +2149,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setShowPaymentLookupModal(true)}
-                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-[#8083ff]/15 hover:bg-[#8083ff]/25 border border-[#8083ff]/40 text-[#8083ff] hover:text-white text-xs font-mono font-bold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/40 dark:border-blue-400/40 text-blue-600 dark:text-blue-400 hover:text-white text-xs font-mono font-bold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
                 title="Lookup Crypto or UPI Payment"
               >
                 <span>💎</span>
@@ -2160,11 +2188,11 @@ export default function AdminPage() {
               {/* Connected Admin IP Badge */}
               {adminIp && (
                 <div
-                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#10141d] border border-[#262a33] text-[11px] font-mono text-[#908fa0]"
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-[11px] font-mono text-slate-500 dark:text-slate-400"
                   title={`Your Admin IP: ${adminIp}`}
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>IP: <strong className="text-[#dfe2ee]">{adminIp}</strong></span>
+                  <span>IP: <strong className="text-slate-900 dark:text-slate-100">{adminIp}</strong></span>
                 </div>
               )}
 
@@ -2175,7 +2203,7 @@ export default function AdminPage() {
                   fetchSessions();
                   setShowSessionsModal(true);
                 }}
-                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="View Connected IPs & Manage Active Login Sessions"
               >
                 <span>🛡️</span>
@@ -2190,7 +2218,7 @@ export default function AdminPage() {
                   fetchCredentials();
                 }}
                 disabled={ordersLoading || fetchStatus === "loading"}
-                className="p-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] text-xs font-mono font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                className="p-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                 title="Refresh Database"
               >
                 <span className={ordersLoading || fetchStatus === "loading" ? "inline-block animate-spin" : ""}>
@@ -2204,7 +2232,7 @@ export default function AdminPage() {
                 type="button"
                 id="admin-logout-btn"
                 onClick={handleLogout}
-                className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#93000a]/20 hover:bg-[#93000a]/40 border border-[#ffb4ab]/30 text-[#ffb4ab] hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+                className="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-50 dark:bg-rose-500/15 border border-rose-300/30 dark:border-rose-400/30 text-rose-600 dark:text-rose-300 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
                 title="End your admin session and securely log out"
               >
                 <span>🚪</span>
@@ -2215,15 +2243,15 @@ export default function AdminPage() {
 
           {/* Expandable Navigation Drawer (Opens cleanly when user clicks expand button) */}
           {isNavExpanded && (
-            <div className="mt-3 p-3 sm:p-4 rounded-2xl bg-[#10141d] border border-[#262a33] shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-[#262a33]">
-                <span className="font-mono text-xs font-bold text-[#8083ff] uppercase tracking-wider">
+            <div className="mt-3 p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200 dark:border-white/10">
+                <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                   Select Dashboard Navigation
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsNavExpanded(false)}
-                  className="text-[#908fa0] hover:text-[#dfe2ee] text-xs font-mono p-1 rounded hover:bg-[#181c24] cursor-pointer"
+                  className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 text-xs font-mono p-1 rounded hover:bg-white dark:bg-[#131624] cursor-pointer"
                 >
                   ✕ Close Menu
                 </button>
@@ -2236,6 +2264,7 @@ export default function AdminPage() {
                   { id: "products", label: "Products & Stock", icon: "📦", desc: "Product catalog & inventory pool" },
                   { id: "coupons", label: "Promo Coupons", icon: "🎟️", desc: "Discount codes & volume perks" },
                   { id: "email", label: "Email & Branding", icon: "🎨", desc: "SMTP telemetry & store profile" },
+                  { id: "support", label: "Support Desk", icon: "🎫", desc: "Customer support tickets (MongoDB)" },
                   { id: "bot", label: "Telegram & Discord Bots", icon: "🤖", desc: "Webhook alerts & remote bot commands" },
                 ].map((item) => {
                   const isActive = tab === item.id;
@@ -2249,30 +2278,30 @@ export default function AdminPage() {
                       }}
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
                         isActive
-                          ? "bg-[#8083ff]/15 border-[#8083ff] text-white shadow-md shadow-[#8083ff]/10"
-                          : "bg-[#181c24] border-[#262a33] text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33] hover:border-[#31353e]"
+                          ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-white shadow-md shadow-[#8083ff]/10"
+                          : "bg-white dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10 hover:border-slate-200 dark:border-white/15"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-2xl shrink-0 p-1 rounded-lg bg-[#0f131c] border border-[#262a33]">
+                        <span className="text-2xl shrink-0 p-1 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
                           {item.icon}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-bold text-xs sm:text-sm text-[#dfe2ee] truncate">
+                          <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
                             {item.label}
                           </div>
-                          <div className="text-[10px] text-[#908fa0] font-mono truncate">
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
                             {item.desc}
                           </div>
                         </div>
                       </div>
 
                       {item.count !== undefined ? (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#8083ff]/20 text-[#8083ff] border border-[#8083ff]/30 font-bold shrink-0">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 dark:border-blue-400/30 font-bold shrink-0">
                           {item.count}
                         </span>
                       ) : isActive ? (
-                        <span className="text-[#4edea3] text-xs font-bold shrink-0 font-mono">● Active</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 text-xs font-bold shrink-0 font-mono">● Active</span>
                       ) : null}
                     </button>
                   );
@@ -2339,72 +2368,71 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Metric Summary Cards (2x2 on mobile, 5 columns on tablet/desktop) */}
+        {/* Metric Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
-          <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#8083ff]/40 transition-all">
-            <div className="flex items-center justify-between text-[#908fa0] text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
               <span>Total Orders</span>
               <span className="text-base sm:text-lg">🧾</span>
             </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black font-mono text-[#dfe2ee]">
+            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white">
               {orders.length}
             </p>
-            <span className="font-mono text-[10px] text-[#908fa0] block mt-0.5 truncate">
-              Recorded in Redis DB
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 truncate">
+              Stored in MongoDB
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#00a572]/40 transition-all">
-            <div className="flex items-center justify-between text-[#4edea3]/80 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all">
+            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
               <span>Confirmed</span>
               <span className="text-base sm:text-lg">✅</span>
             </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black font-mono text-[#4edea3]">
+            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
               {confirmedOrders.length}
             </p>
-            <span className="font-mono text-[10px] text-[#4edea3]/70 block mt-0.5 truncate">
+            <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 block mt-0.5 truncate">
               {orders.length > 0
                 ? `${Math.round((confirmedOrders.length / orders.length) * 100)}% Conversion`
                 : "100% automated"}
             </span>
           </div>
 
-          {/* Email Received & Verified Metric Card */}
-          <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#00a572]/40 transition-all">
-            <div className="flex items-center justify-between text-[#4edea3]/80 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all">
+            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
               <span>Email Received</span>
               <span className="text-base sm:text-lg">📬</span>
             </div>
             <div className="flex items-baseline gap-2 mt-1.5">
-              <p className="text-xl sm:text-2xl md:text-3xl font-black font-mono text-[#4edea3]">
+              <p className="text-xl sm:text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400">
                 {openedOrdersCount}
               </p>
-              <span className="font-mono text-[11px] text-[#908fa0] font-semibold truncate">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">
                 / {confirmedOrders.length}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-[#4edea3]/70 block mt-0.5 truncate">
+            <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 block mt-0.5 truncate">
               {confirmedOrders.length > 0
                 ? `${Math.round((openedOrdersCount / confirmedOrders.length) * 100)}% Delivered & Opened`
                 : "Live Open Tracking"}
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#8083ff]/40 transition-all">
-            <div className="flex items-center justify-between text-[#8083ff] text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all">
+            <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
               <span>Total Revenue</span>
               <span className="text-base sm:text-lg">💰</span>
             </div>
-            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black font-mono text-[#8083ff]">
+            <p className="mt-1.5 text-xl sm:text-2xl md:text-3xl font-black text-blue-600 dark:text-blue-400">
               ₹{totalRevenue.toFixed(0)}
             </p>
-            <span className="font-mono text-[10px] text-[#c7c4d7] block mt-0.5 truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 truncate">
               ~${totalRevenueUsd.toFixed(2)} USD (UPI &amp; Crypto)
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg relative overflow-hidden group hover:border-[#8083ff]/40 transition-all col-span-2 sm:col-span-1">
-            <div className="flex items-center justify-between text-[#8083ff] text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs relative overflow-hidden group hover:border-blue-300 dark:hover:border-blue-500/40 transition-all col-span-2 sm:col-span-1">
+            <div className="flex items-center justify-between text-blue-700 dark:text-blue-400 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
               <span>Products &amp; Stock</span>
               <span className="text-base sm:text-lg">🏷️</span>
             </div>
@@ -2413,10 +2441,10 @@ export default function AdminPage() {
               onClick={() => setTab("products")}
               className="mt-1.5 text-left w-full cursor-pointer block group-hover:scale-[1.02] transition-transform"
             >
-              <p className="text-xl sm:text-2xl md:text-3xl font-black font-mono text-[#8083ff]">
+              <p className="text-xl sm:text-2xl md:text-3xl font-black text-blue-600 dark:text-blue-400">
                 Products
               </p>
-              <span className="font-mono text-[10px] block mt-0.5 truncate text-[#c7c4d7]">
+              <span className="text-[11px] block mt-0.5 truncate text-slate-500 dark:text-slate-400">
                 Manage Inventory &rarr;
               </span>
             </button>
@@ -2427,10 +2455,10 @@ export default function AdminPage() {
         {tab === "orders" && (
           <div className="space-y-4">
             {/* Search & Filter Toolbar (Single unified card like previous layout) */}
-            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
               {/* Search Bar */}
               <div className="relative flex-1 min-w-[280px]">
-                <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-[#908fa0] text-xs">
+                <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-500 dark:text-slate-400 text-xs">
                   🔍
                 </span>
                 <input
@@ -2438,13 +2466,13 @@ export default function AdminPage() {
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="Search by Order ID, customer email, or UTR…"
-                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 text-xs sm:text-sm font-mono outline-none focus:border-[#8083ff] transition-colors"
+                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs sm:text-sm font-mono outline-none focus:border-blue-500 dark:border-blue-400 transition-colors"
                 />
                 {orderSearch && (
                   <button
                     type="button"
                     onClick={() => setOrderSearch("")}
-                    className="absolute inset-y-0 right-2.5 flex items-center text-[#908fa0] hover:text-[#dfe2ee] text-xs cursor-pointer"
+                    className="absolute inset-y-0 right-2.5 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 text-xs cursor-pointer"
                   >
                     ✕
                   </button>
@@ -2454,7 +2482,7 @@ export default function AdminPage() {
               {/* Status Filters, Method, Email & Quick Check in Single Row */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 xl:pb-0 scrollbar-none flex-wrap">
                 {/* Order Status Filters */}
-                <div className="flex items-center gap-1 bg-[#0f131c] p-1 rounded-xl border border-[#262a33]">
+                <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0d0f1a] p-1 rounded-xl border border-slate-200 dark:border-white/10">
                   {(["all", "confirmed", "pending", "failed"] as const).map((filterStatus) => (
                     <button
                       key={filterStatus}
@@ -2462,8 +2490,8 @@ export default function AdminPage() {
                       onClick={() => setOrderStatusFilter(filterStatus)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold capitalize whitespace-nowrap transition-all cursor-pointer ${
                         orderStatusFilter === filterStatus
-                          ? "bg-[#8083ff] text-[#0d0096] font-bold shadow-xs"
-                          : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33]"
+                          ? "bg-blue-600 text-white font-bold shadow-xs"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10"
                       }`}
                     >
                       {filterStatus}
@@ -2472,7 +2500,7 @@ export default function AdminPage() {
                 </div>
 
                 {/* Payment Method Filter */}
-                <div className="flex items-center gap-1 bg-[#0f131c] p-1 rounded-xl border border-[#262a33]">
+                <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0d0f1a] p-1 rounded-xl border border-slate-200 dark:border-white/10">
                   {(
                     [
                       { id: "all", label: "All" },
@@ -2486,8 +2514,8 @@ export default function AdminPage() {
                       onClick={() => setOrderMethodFilter(m.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         orderMethodFilter === m.id
-                          ? "bg-[#8083ff] text-[#0d0096] font-bold shadow-xs"
-                          : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33]"
+                          ? "bg-blue-600 text-white font-bold shadow-xs"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10"
                       }`}
                     >
                       {m.label}
@@ -2496,8 +2524,8 @@ export default function AdminPage() {
                 </div>
 
                 {/* Email Delivery Status Filter */}
-                <div className="flex items-center gap-1 bg-[#0f131c] p-1 rounded-xl border border-[#262a33]">
-                  <span className="font-mono text-[10px] font-bold text-[#908fa0] px-1 hidden 2xl:inline uppercase tracking-wider">
+                <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0d0f1a] p-1 rounded-xl border border-slate-200 dark:border-white/10">
+                  <span className="font-mono text-[10px] font-bold text-slate-500 dark:text-slate-400 px-1 hidden 2xl:inline uppercase tracking-wider">
                     Email:
                   </span>
                   {(
@@ -2514,8 +2542,8 @@ export default function AdminPage() {
                       onClick={() => setOrderEmailFilter(f.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         orderEmailFilter === f.id
-                          ? "bg-[#00a572]/20 text-[#4edea3] border border-[#00a572]/30 shadow-xs"
-                          : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33]"
+                          ? "bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 dark:border-emerald-400/30 shadow-xs"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10"
                       }`}
                     >
                       {f.label}
@@ -2530,7 +2558,7 @@ export default function AdminPage() {
                     setPaymentLookupInitialQuery("");
                     setShowPaymentLookupModal(true);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-[#8083ff]/15 hover:bg-[#8083ff]/25 border border-[#8083ff]/40 text-[#8083ff] hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-xs"
+                  className="px-3 py-1.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/40 dark:border-blue-400/40 text-blue-600 dark:text-blue-400 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-xs"
                   title="Open live payment verification tool for crypto or UPI"
                 >
                   <span>💎</span>
@@ -2540,15 +2568,15 @@ export default function AdminPage() {
             </div>
 
             {/* ── Date Range, Sorting & Grouping Toolbar ── */}
-            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-[#181c24] border border-[#262a33] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
               {/* Left: Date Presets & Custom Picker */}
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] uppercase font-bold text-[#8083ff] px-1 flex items-center gap-1 shrink-0">
+                <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 px-1 flex items-center gap-1 shrink-0">
                   <span>📅</span>
                   <span>Timeline:</span>
                 </span>
 
-                <div className="flex items-center gap-1 bg-[#0f131c] p-1 rounded-xl border border-[#262a33] overflow-x-auto scrollbar-none flex-wrap">
+                <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0d0f1a] p-1 rounded-xl border border-slate-200 dark:border-white/10 overflow-x-auto scrollbar-none flex-wrap">
                   {(
                     [
                       { id: "all", label: "All Time" },
@@ -2566,8 +2594,8 @@ export default function AdminPage() {
                       onClick={() => setOrderDateFilter(d.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         orderDateFilter === d.id
-                          ? "bg-[#8083ff] text-[#0d0096] font-bold shadow-xs"
-                          : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#262a33]"
+                          ? "bg-blue-600 text-white font-bold shadow-xs"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-white/10"
                       }`}
                     >
                       {d.label}
@@ -2577,20 +2605,20 @@ export default function AdminPage() {
 
                 {/* Custom Date Pickers (Shown when custom is selected) */}
                 {orderDateFilter === "custom" && (
-                  <div className="flex items-center gap-1.5 bg-[#0f131c] p-1.5 rounded-xl border border-[#8083ff]/40 animate-in fade-in duration-150 flex-wrap">
+                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-[#0d0f1a] p-1.5 rounded-xl border border-blue-500/40 dark:border-blue-400/40 animate-in fade-in duration-150 flex-wrap">
                     <input
                       type="date"
                       value={customStartDate}
                       onChange={(e) => setCustomStartDate(e.target.value)}
-                      className="bg-[#181c24] text-[#dfe2ee] px-2 py-1 rounded-lg border border-[#262a33] text-xs outline-none focus:border-[#8083ff]"
+                      className="bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs outline-none focus:border-blue-500 dark:border-blue-400"
                       title="From Date"
                     />
-                    <span className="text-[#908fa0]">to</span>
+                    <span className="text-slate-500 dark:text-slate-400">to</span>
                     <input
                       type="date"
                       value={customEndDate}
                       onChange={(e) => setCustomEndDate(e.target.value)}
-                      className="bg-[#181c24] text-[#dfe2ee] px-2 py-1 rounded-lg border border-[#262a33] text-xs outline-none focus:border-[#8083ff]"
+                      className="bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 text-xs outline-none focus:border-blue-500 dark:border-blue-400"
                       title="To Date"
                     />
                   </div>
@@ -2600,10 +2628,10 @@ export default function AdminPage() {
               {/* Right: Date-wise grouping toggle, Sorting direction, & CSV Export */}
               <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end">
                 {/* Selected Range Stats pill */}
-                <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-[11px]">
-                  <span className="text-[#908fa0]">Period Rev:</span>
+                <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400">Period Rev:</span>
                   <span className="text-emerald-400 font-bold">₹{dateMetrics.totalRev}</span>
-                  <span className="text-[#908fa0]">
+                  <span className="text-slate-500 dark:text-slate-400">
                     ({dateMetrics.confirmedCount} paid / {dateMetrics.totalCount} orders)
                   </span>
                 </div>
@@ -2614,8 +2642,8 @@ export default function AdminPage() {
                   onClick={() => setGroupByDate(!groupByDate)}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                     groupByDate
-                      ? "bg-[#8083ff]/20 text-[#8083ff] border-[#8083ff]/40 shadow-xs"
-                      : "bg-[#0f131c] text-[#908fa0] border-[#262a33] hover:text-[#dfe2ee]"
+                      ? "bg-blue-600/20 text-blue-600 dark:text-blue-400 border-blue-500/40 dark:border-blue-400/40 shadow-xs"
+                      : "bg-slate-50 dark:bg-[#0d0f1a] text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:text-slate-100"
                   }`}
                   title="Toggle grouping orders by calendar date"
                 >
@@ -2627,7 +2655,7 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setOrderSortDirection(orderSortDirection === "desc" ? "asc" : "desc")}
-                  className="px-3 py-1.5 rounded-xl bg-[#0f131c] hover:bg-[#262a33] text-[#dfe2ee] border border-[#262a33] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
                   title="Toggle chronological sort"
                 >
                   <span>{orderSortDirection === "desc" ? "⬇️ Newest First" : "⬆️ Oldest First"}</span>
@@ -2637,7 +2665,7 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={exportOrdersCsv}
-                  className="px-3 py-1.5 rounded-xl bg-[#00a572]/15 hover:bg-[#00a572]/25 text-[#4edea3] border border-[#00a572]/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 dark:border-emerald-400/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shadow-xs"
                   title="Download orders in this date range as CSV file"
                 >
                   <span>📥</span>
@@ -2647,32 +2675,32 @@ export default function AdminPage() {
             </div>
 
             {/* Orders Container */}
-            <div className="rounded-2xl bg-[#181c24] border border-[#262a33] shadow-xl overflow-hidden">
+            <div className="rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl overflow-hidden">
               {/* Header with Title and Modern View Mode Switcher */}
-              <div className="p-3.5 sm:p-5 border-b border-[#262a33] bg-[#0a0e16]/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="p-3.5 sm:p-5 border-b border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#090910]/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className="text-base sm:text-lg font-bold text-[#dfe2ee]">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                       Customer Orders History
                     </h2>
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#8083ff]/15 text-[#8083ff] border border-[#8083ff]/30 font-semibold">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 dark:border-blue-400/30 font-semibold">
                       {filteredOrders.length} of {orders.length} orders
                     </span>
                   </div>
-                  <p className="font-mono text-xs text-[#908fa0] mt-0.5">
+                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Zero-scroll navigation • Live status tracking • Instant credential audit
                   </p>
                 </div>
 
                 {/* View Mode Switcher: Cards vs Split Inspector vs Contained Table */}
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0f131c] border border-[#262a33] self-stretch sm:self-auto overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 self-stretch sm:self-auto overflow-x-auto scrollbar-none">
                   <button
                     type="button"
                     onClick={() => setOrderViewMode("cards")}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       orderViewMode === "cards"
-                        ? "bg-[#8083ff] text-[#0d0096] shadow-sm font-black"
-                        : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                        ? "bg-blue-600 text-white shadow-sm font-black"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                     }`}
                     title="Modern responsive cards layout (Fits screen, no scrolling right)"
                   >
@@ -2690,8 +2718,8 @@ export default function AdminPage() {
                     }}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       orderViewMode === "split"
-                        ? "bg-[#8083ff] text-[#0d0096] shadow-sm font-black"
-                        : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                        ? "bg-blue-600 text-white shadow-sm font-black"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                     }`}
                     title="Split-pane inspector (Queue on left, detailed dossier on right)"
                   >
@@ -2704,8 +2732,8 @@ export default function AdminPage() {
                     onClick={() => setOrderViewMode("table")}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       orderViewMode === "table"
-                        ? "bg-[#8083ff] text-[#0d0096] shadow-sm font-black"
-                        : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                        ? "bg-blue-600 text-white shadow-sm font-black"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                     }`}
                     title="Contained table with on-screen scrollbar"
                   >
@@ -2716,19 +2744,19 @@ export default function AdminPage() {
               </div>
 
               {ordersLoading ? (
-                <div className="py-16 text-center text-[#908fa0] text-sm font-mono">
-                  <div className="inline-block w-6 h-6 border-2 border-[#8083ff] border-t-transparent rounded-full animate-spin mb-2" />
+                <div className="py-16 text-center text-slate-500 dark:text-slate-400 text-sm font-mono">
+                  <div className="inline-block w-6 h-6 border-2 border-blue-500 dark:border-blue-400 border-t-transparent rounded-full animate-spin mb-2" />
                   <p>Loading orders from Upstash Redis…</p>
                 </div>
               ) : filteredOrders.length === 0 ? (
                 <div className="py-16 px-4 text-center space-y-2">
                   <div className="text-4xl">📭</div>
-                  <p className="text-base font-bold text-[#dfe2ee]">
+                  <p className="text-base font-bold text-slate-900 dark:text-slate-100">
                     {orderSearch || orderStatusFilter !== "all"
                       ? "No orders match your filter"
                       : "No orders recorded yet"}
                   </p>
-                  <p className="text-xs text-[#908fa0] max-w-sm mx-auto font-mono">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto font-mono">
                     {orderSearch || orderStatusFilter !== "all"
                       ? "Try resetting your search query or status filter above."
                       : "When customers generate a payment session, it will appear here instantly."}
@@ -2740,7 +2768,7 @@ export default function AdminPage() {
                         setOrderSearch("");
                         setOrderStatusFilter("all");
                       }}
-                      className="mt-2 px-3 py-1.5 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-xs font-mono font-semibold text-[#dfe2ee] transition-colors cursor-pointer"
+                      className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
                     >
                       Clear Filters
                     </button>
@@ -2753,13 +2781,13 @@ export default function AdminPage() {
                     dateGroupedOrders.map((group) => (
                       <div key={group.dateKey} className="space-y-3">
                         {/* Date Group Header */}
-                        <div className="sticky top-14 z-20 flex items-center justify-between py-2 px-3.5 sm:px-4 rounded-xl bg-[#0a0e16]/95 backdrop-blur-md border border-[#262a33] text-xs font-mono shadow-sm">
+                        <div className="sticky top-14 z-20 flex items-center justify-between py-2 px-3.5 sm:px-4 rounded-xl bg-slate-50/95 dark:bg-[#090910]/95 backdrop-blur-md border border-slate-200 dark:border-white/10 text-xs font-mono shadow-sm">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="w-2 h-2 rounded-full bg-[#8083ff] animate-pulse shrink-0" />
-                            <span className="font-bold text-[#dfe2ee] text-xs sm:text-sm">
+                            <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
+                            <span className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm">
                               {group.label}
                             </span>
-                            <span className="text-[10px] sm:text-[11px] text-[#8083ff] font-semibold px-2 py-0.5 rounded-full bg-[#8083ff]/15 border border-[#8083ff]/30">
+                            <span className="text-[10px] sm:text-[11px] text-blue-600 dark:text-blue-400 font-semibold px-2 py-0.5 rounded-full bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30">
                               {group.orders.length} {group.orders.length === 1 ? "order" : "orders"}
                             </span>
                           </div>
@@ -2767,7 +2795,7 @@ export default function AdminPage() {
                             <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-0.5 rounded-lg border border-emerald-500/25">
                               ₹{group.totalAmount} (~${(group.totalAmount * inrToUsdRate).toFixed(2)})
                             </span>
-                            <span className="text-[#908fa0] hidden sm:inline">
+                            <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">
                               {group.confirmedCount} paid
                               {group.pendingCount > 0 ? ` • ${group.pendingCount} pending` : ""}
                             </span>
@@ -2787,16 +2815,16 @@ export default function AdminPage() {
                 </div>
               ) : orderViewMode === "split" ? (
                 /* ── 2. DUAL-PANE MASTER-DETAIL SPLIT INSPECTOR (ZERO HORIZONTAL SCROLL) ── */
-                <div className="flex flex-col lg:flex-row min-h-[600px] border-t border-[#262a33]">
+                <div className="flex flex-col lg:flex-row min-h-[600px] border-t border-slate-200 dark:border-white/10">
                   {/* Left Column: Order Stream Queue */}
-                  <div className="w-full lg:w-5/12 xl:w-4/12 max-h-[700px] overflow-y-auto p-3 space-y-2 border-b lg:border-b-0 lg:border-r border-[#262a33] bg-[#0a0e16]/40">
-                    <div className="px-2 py-1 text-[11px] font-mono font-bold text-[#908fa0] uppercase tracking-wider">
+                  <div className="w-full lg:w-5/12 xl:w-4/12 max-h-[700px] overflow-y-auto p-3 space-y-2 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10 bg-slate-50/40 dark:bg-[#090910]/40">
+                    <div className="px-2 py-1 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       Select Order to Inspect ({filteredOrders.length})
                     </div>
                     {groupByDate ? (
                       dateGroupedOrders.map((group) => (
                         <div key={group.dateKey} className="space-y-1.5 mb-3">
-                          <div className="sticky top-0 z-10 bg-[#0a0e16]/95 backdrop-blur-md text-[10px] font-mono font-bold uppercase tracking-wider text-[#8083ff] px-2 py-1 flex items-center justify-between border-b border-[#262a33]/60 rounded-md">
+                          <div className="sticky top-0 z-10 bg-slate-50/95 dark:bg-[#090910]/95 backdrop-blur-md text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 px-2 py-1 flex items-center justify-between border-b border-slate-200/60 dark:border-white/10 rounded-md">
                             <span>📅 {group.label}</span>
                             <span className="text-emerald-400 font-normal">₹{group.totalAmount}</span>
                           </div>
@@ -2815,7 +2843,7 @@ export default function AdminPage() {
                       filteredOrders[0];
                     if (!activeInspect) {
                       return (
-                        <div className="flex-1 flex items-center justify-center p-12 text-[#908fa0] font-mono text-sm">
+                        <div className="flex-1 flex items-center justify-center p-12 text-slate-500 dark:text-slate-400 font-mono text-sm">
                           Select an order from the list to view its complete audit details.
                         </div>
                       );
@@ -2823,17 +2851,17 @@ export default function AdminPage() {
                     return (
                       <div className="flex-1 max-h-[700px] overflow-y-auto p-5 sm:p-7 space-y-6">
                         {/* Header Dossier */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#262a33] gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10 gap-3">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono text-lg font-black text-[#8083ff]">
+                              <span className="font-mono text-lg font-black text-blue-600 dark:text-blue-400">
                                 #{activeInspect.orderId}
                               </span>
                               {getStatusBadge(activeInspect.status)}
                               {getPaymentMethodBadge(activeInspect)}
                               {getEmailStatusBadge(activeInspect)}
                             </div>
-                            <p className="font-mono text-xs text-[#908fa0] mt-1">
+                            <p className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-1">
                               Session Created: {new Date(activeInspect.createdAt).toLocaleString()}
                             </p>
                           </div>
@@ -2855,7 +2883,7 @@ export default function AdminPage() {
                                     type="button"
                                     onClick={() => handleCheckGatewayOrder(activeInspect.orderId, "crypto")}
                                     disabled={checkingGatewayOrderId === activeInspect.orderId}
-                                    className="px-3 py-2 rounded-xl bg-[#8083ff]/20 hover:bg-[#8083ff]/30 text-[#8083ff] hover:text-white font-mono font-semibold text-xs border border-[#8083ff]/40 transition-all cursor-pointer disabled:opacity-50"
+                                    className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-600 dark:text-blue-400 hover:text-white font-mono font-semibold text-xs border border-blue-500/40 dark:border-blue-400/40 transition-all cursor-pointer disabled:opacity-50"
                                     title="Check Atlos Crypto gateway for confirmed transaction"
                                   >
                                     {checkingGatewayOrderId === activeInspect.orderId && checkingGatewayMethod === "crypto" ? "Checking…" : "💎 Check Crypto"}
@@ -2865,7 +2893,7 @@ export default function AdminPage() {
                                     type="button"
                                     onClick={() => handleCheckGatewayOrder(activeInspect.orderId, "upi")}
                                     disabled={checkingGatewayOrderId === activeInspect.orderId}
-                                    className="px-3 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white font-mono font-semibold text-xs border border-[#8083ff]/30 transition-all cursor-pointer disabled:opacity-50"
+                                    className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white font-mono font-semibold text-xs border border-blue-500/30 dark:border-blue-400/30 transition-all cursor-pointer disabled:opacity-50"
                                     title="Check UPI gateway for confirmed settlement"
                                   >
                                     {checkingGatewayOrderId === activeInspect.orderId && checkingGatewayMethod === "upi" ? "Checking…" : "🔄 Check UPI"}
@@ -2881,7 +2909,7 @@ export default function AdminPage() {
                                 setResendCustomEmail(activeInspect.email);
                                 setResendStatusMsg(null);
                               }}
-                              className="px-4 py-2 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono font-bold text-xs shadow-md shadow-[#8083ff]/20 transition-all cursor-pointer"
+                              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs shadow-md shadow-[#8083ff]/20 transition-all cursor-pointer"
                             >
                               ⚡ Audit &amp; Resend Email
                             </button>
@@ -2890,77 +2918,77 @@ export default function AdminPage() {
 
                         {/* Customer & Transaction Breakdown Cards */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2">
-                            <span className="text-[10px] font-mono font-bold uppercase text-[#908fa0] block">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
+                            <span className="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 block">
                               Buyer Email Address
                             </span>
-                            <div className="flex items-center justify-between font-mono text-sm font-semibold text-[#dfe2ee]">
+                            <div className="flex items-center justify-between font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
                               <span className="select-all truncate">{activeInspect.email}</span>
                               <button
                                 type="button"
                                 onClick={() => copyVal(activeInspect.email, `insp-em-${activeInspect.orderId}`)}
-                                className="text-[#908fa0] hover:text-[#dfe2ee] p-1 rounded cursor-pointer"
+                                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-1 rounded cursor-pointer"
                               >
                                 {copiedKey === `insp-em-${activeInspect.orderId}` ? "✓" : "📋"}
                               </button>
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2">
-                            <span className="text-[10px] font-mono font-bold uppercase text-[#908fa0] block">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
+                            <span className="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 block">
                               Dual Currency Billing Total
                             </span>
                             <div className="flex items-baseline gap-2 font-mono">
-                              <span className="text-xl font-black text-[#dfe2ee]">₹{activeInspect.amount}</span>
-                              <span className="text-xs text-[#908fa0]">
+                              <span className="text-xl font-black text-slate-900 dark:text-slate-100">₹{activeInspect.amount}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
                                 (~${((Number(activeInspect.amount) || 0) * inrToUsdRate).toFixed(2)} USD)
                               </span>
                               {activeInspect.quantity && activeInspect.quantity > 1 && (
-                                <span className="text-xs font-bold text-[#8083ff] bg-[#8083ff]/15 px-2 py-0.5 rounded">
+                                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-600/15 px-2 py-0.5 rounded">
                                   {activeInspect.quantity} Units
                                 </span>
                               )}
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-mono font-bold uppercase text-[#908fa0] block">
+                              <span className="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 block">
                                 Payment Gateway Reference (UTR / TxID)
                               </span>
                               {getPaymentMethodBadge(activeInspect)}
                             </div>
                             {activeInspect.utr ? (
-                              <div className="flex items-center justify-between font-mono text-sm text-[#4edea3] font-semibold">
+                              <div className="flex items-center justify-between font-mono text-sm text-emerald-600 dark:text-emerald-400 font-semibold">
                                 <span className="select-all truncate">{activeInspect.utr}</span>
                                 <button
                                   type="button"
                                   onClick={() => copyVal(activeInspect.utr, `insp-utr-${activeInspect.orderId}`)}
-                                  className="text-[#908fa0] hover:text-[#dfe2ee] p-1 rounded cursor-pointer"
+                                  className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 p-1 rounded cursor-pointer"
                                 >
                                   {copiedKey === `insp-utr-${activeInspect.orderId}` ? "✓" : "📋"}
                                 </button>
                               </div>
                             ) : (
-                              <span className="font-mono text-xs text-[#908fa0]/60">— No UTR or TxID submitted yet</span>
+                              <span className="font-mono text-xs text-slate-500/60 dark:text-slate-400/60">— No UTR or TxID submitted yet</span>
                             )}
                           </div>
 
-                          <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2">
-                            <span className="text-[10px] font-mono font-bold uppercase text-[#908fa0] block">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
+                            <span className="text-[10px] font-mono font-bold uppercase text-slate-500 dark:text-slate-400 block">
                               Email Delivery Timeline
                             </span>
                             <div className="font-mono text-xs space-y-1">
                               {activeInspect.emailOpenedAt ? (
-                                <div className="text-[#4edea3]">
+                                <div className="text-emerald-600 dark:text-emerald-400">
                                   ✓ Customer opened email on {new Date(activeInspect.emailOpenedAt).toLocaleString()}
                                 </div>
                               ) : activeInspect.emailSentAt ? (
-                                <div className="text-[#908fa0]">
+                                <div className="text-slate-500 dark:text-slate-400">
                                   ✉️ Dispatched at {new Date(activeInspect.emailSentAt).toLocaleTimeString()}
                                 </div>
                               ) : (
-                                <div className="text-[#908fa0]/60">Email pending dispatch</div>
+                                <div className="text-slate-500/60 dark:text-slate-400/60">Email pending dispatch</div>
                               )}
                             </div>
                           </div>
@@ -2968,10 +2996,10 @@ export default function AdminPage() {
 
                         {/* Complete Credentials Display */}
                         <div className="space-y-2">
-                          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#8083ff]">
+                          <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                             Delivered Account Credentials Payload
                           </h3>
-                          <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33]">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
                             {renderOrderCredentials(activeInspect)}
                           </div>
                         </div>
@@ -2983,8 +3011,8 @@ export default function AdminPage() {
                 /* ── 3. FIXED CONTAINED TABLE VIEW (ON-SCREEN SCROLLBAR, NEVER SCROLL DOWN 2000PX) ── */
                 <div className="max-h-[580px] overflow-auto scrollbar-thin">
                   <table className="w-full min-w-[850px] text-left border-collapse text-xs">
-                    <thead className="sticky top-0 bg-[#0a0e16] border-b border-[#262a33] z-10 shadow-sm">
-                      <tr className="text-[#908fa0] font-mono font-bold uppercase tracking-wider text-[11px]">
+                    <thead className="sticky top-0 bg-slate-50 dark:bg-[#090910] border-b border-slate-200 dark:border-white/10 z-10 shadow-sm">
+                      <tr className="text-slate-500 dark:text-slate-400 font-mono font-bold uppercase tracking-wider text-[11px]">
                         <th className="py-3 px-4">Order ID</th>
                         <th className="py-3 px-4">Customer</th>
                         <th className="py-3 px-4">Amount</th>
@@ -2996,17 +3024,17 @@ export default function AdminPage() {
                         <th className="py-3 px-4">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#262a33]/60 bg-[#181c24]/50">
+                    <tbody className="divide-y divide-slate-200 dark:divide-white/10/60 bg-white/50 dark:bg-[#131624]/50">
                       {groupByDate ? (
                         dateGroupedOrders.map((group) => (
                           <Fragment key={group.dateKey}>
-                            <tr className="bg-[#0f131c]/90 border-y border-[#262a33] font-mono text-xs">
-                              <td colSpan={9} className="py-2.5 px-4 text-[#dfe2ee]">
+                            <tr className="bg-slate-50/90 dark:bg-[#0d0f1a]/90 border-y border-slate-200 dark:border-white/10 font-mono text-xs">
+                              <td colSpan={9} className="py-2.5 px-4 text-slate-900 dark:text-slate-100">
                                 <div className="flex items-center justify-between flex-wrap gap-2">
                                   <div className="flex items-center gap-2 font-bold">
                                     <span className="text-base">📅</span>
-                                    <span className="text-sm text-[#8083ff]">{group.label}</span>
-                                    <span className="text-[10px] text-[#908fa0] bg-[#181c24] px-2 py-0.5 rounded-full border border-[#262a33]">
+                                    <span className="text-sm text-blue-600 dark:text-blue-400">{group.label}</span>
+                                    <span className="text-[10px] text-slate-500 dark:text-slate-400 bg-white dark:bg-[#131624] px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/10">
                                       {group.orders.length} {group.orders.length === 1 ? "order" : "orders"}
                                     </span>
                                   </div>
@@ -3014,7 +3042,7 @@ export default function AdminPage() {
                                     <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-0.5 rounded-lg border border-emerald-500/20">
                                       Revenue: ₹{group.totalAmount} (~${(group.totalAmount * inrToUsdRate).toFixed(2)})
                                     </span>
-                                    <span className="text-[#908fa0] hidden sm:inline">
+                                    <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">
                                       {group.confirmedCount} Paid • {group.pendingCount} Pending
                                     </span>
                                   </div>
@@ -3059,6 +3087,11 @@ export default function AdminPage() {
         {tab === "bot" && (
           <AdminBotManager adminPassword={password} />
         )}
+
+        {/* ── TAB 8: MONGODB SUPPORT TICKETS ── */}
+        {tab === "support" && (
+          <AdminSupportManager adminPassword={password} />
+        )}
       </main>
 
       {/* ── EMAIL RECEIPT & AUDIT MODAL DIALOG ── */}
@@ -3068,26 +3101,26 @@ export default function AdminPage() {
           onClick={() => setAuditModalOrder(null)}
         >
           <div
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#181c24] border border-[#262a33] p-5 sm:p-7 shadow-2xl space-y-5 text-[#dfe2ee] text-xs scrollbar-thin"
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 p-5 sm:p-7 shadow-2xl space-y-5 text-slate-900 dark:text-slate-100 text-xs scrollbar-thin"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#262a33] pb-4">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="text-xl">📬</span>
-                  <h3 className="text-base sm:text-lg font-bold text-[#dfe2ee] tracking-tight">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                     Email Delivery &amp; Receipt Audit
                   </h3>
                 </div>
-                <p className="font-mono text-xs text-[#908fa0]">
+                <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   Verify whether the customer received, opened, or confirmed their credentials email.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAuditModalOrder(null)}
-                className="w-8 h-8 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#908fa0] hover:text-[#dfe2ee] flex items-center justify-center text-sm cursor-pointer transition-colors shrink-0"
+                className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 flex items-center justify-center text-sm cursor-pointer transition-colors shrink-0"
               >
                 ✕
               </button>
@@ -3097,12 +3130,12 @@ export default function AdminPage() {
             <div
               className={`p-4 rounded-xl border flex items-start gap-3.5 ${
                 auditModalOrder.emailOpened || auditModalOrder.emailStatus === "opened"
-                  ? "bg-[#00a572]/15 border-[#00a572]/40 text-[#4edea3]"
+                  ? "bg-emerald-600/15 border-emerald-500/40 dark:border-emerald-400/40 text-emerald-600 dark:text-emerald-400"
                   : auditModalOrder.emailStatus === "failed"
-                  ? "bg-[#93000a]/20 border-[#ffb4ab]/30 text-[#ffb4ab]"
+                  ? "bg-rose-50 dark:bg-rose-500/15 border-rose-300/30 dark:border-rose-400/30 text-rose-600 dark:text-rose-300"
                   : auditModalOrder.emailStatus === "sent" || (auditModalOrder.status === "confirmed" && !auditModalOrder.emailStatus)
-                  ? "bg-[#8083ff]/15 border-[#8083ff]/30 text-[#8083ff]"
-                  : "bg-[#0f131c] border-[#262a33] text-[#c7c4d7]"
+                  ? "bg-blue-600/15 border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400"
+                  : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300"
               }`}
             >
               <div className="text-2xl shrink-0 mt-0.5">
@@ -3115,7 +3148,7 @@ export default function AdminPage() {
                   : "⏳"}
               </div>
               <div className="space-y-1 min-w-0 flex-1">
-                <div className="font-bold text-sm text-[#dfe2ee]">
+                <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
                   {auditModalOrder.emailOpened || auditModalOrder.emailStatus === "opened"
                     ? "Email Delivered & Received by Customer"
                     : auditModalOrder.emailStatus === "failed"
@@ -3147,36 +3180,36 @@ export default function AdminPage() {
             {/* Audit Diagnostics Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {/* Order ID */}
-              <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1">
-                <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">Order ID</span>
-                <span className="font-mono text-[#8083ff] text-xs font-semibold">{auditModalOrder.orderId}</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Order ID</span>
+                <span className="font-mono text-blue-600 dark:text-blue-400 text-xs font-semibold">{auditModalOrder.orderId}</span>
               </div>
 
               {/* Payment Method */}
-              <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1">
-                <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">Payment Gateway</span>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Payment Gateway</span>
                 <div>{getPaymentMethodBadge(auditModalOrder)}</div>
               </div>
 
               {/* Customer Email */}
-              <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">Recipient Email</span>
+                  <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Recipient Email</span>
                   <button
                     type="button"
                     onClick={() => copyVal(auditModalOrder.email, "audit-email")}
-                    className="font-mono text-[10px] text-[#908fa0] hover:text-[#dfe2ee] cursor-pointer"
+                    className="font-mono text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 cursor-pointer"
                   >
                     {copiedKey === "audit-email" ? "✓ Copied" : "📋 Copy"}
                   </button>
                 </div>
-                <span className="font-mono font-medium text-[#dfe2ee] text-xs truncate block select-all">{auditModalOrder.email}</span>
+                <span className="font-mono font-medium text-slate-900 dark:text-slate-100 text-xs truncate block select-all">{auditModalOrder.email}</span>
               </div>
 
               {/* Email Sent At */}
-              <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1">
-                <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">Dispatched via SMTP</span>
-                <span className="font-mono text-[#c7c4d7] text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Dispatched via SMTP</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 text-xs">
                   {auditModalOrder.emailSentAt
                     ? new Date(auditModalOrder.emailSentAt).toLocaleString()
                     : auditModalOrder.status === "confirmed"
@@ -3184,22 +3217,22 @@ export default function AdminPage() {
                     : "Not sent"}
                 </span>
                 {auditModalOrder.emailResentCount ? (
-                  <span className="font-mono text-[10px] text-[#8083ff] block font-semibold">
+                  <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 block font-semibold">
                     Resent {auditModalOrder.emailResentCount} time(s)
                   </span>
                 ) : null}
               </div>
 
               {/* Email Opened At */}
-              <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1">
-                <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">First Opened / Received</span>
-                <span className="font-mono text-[#c7c4d7] text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">First Opened / Received</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 text-xs">
                   {auditModalOrder.emailOpenedAt
                     ? new Date(auditModalOrder.emailOpenedAt).toLocaleString()
                     : "Awaiting open detection"}
                 </span>
                 {auditModalOrder.emailLastOpenedAt && auditModalOrder.emailLastOpenedAt !== auditModalOrder.emailOpenedAt ? (
-                  <span className="text-[10px] text-[#4edea3] block font-mono">
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-mono">
                     Last: {new Date(auditModalOrder.emailLastOpenedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 ) : null}
@@ -3207,9 +3240,9 @@ export default function AdminPage() {
 
               {/* Message ID */}
               {auditModalOrder.emailMessageId && (
-                <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1 col-span-1 sm:col-span-2">
-                  <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">SMTP Message ID</span>
-                  <span className="font-mono text-[11px] text-[#908fa0] break-all select-all">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1 col-span-1 sm:col-span-2">
+                  <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">SMTP Message ID</span>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all select-all">
                     {auditModalOrder.emailMessageId}
                   </span>
                 </div>
@@ -3217,9 +3250,9 @@ export default function AdminPage() {
 
               {/* Client User Agent (Device) */}
               {auditModalOrder.emailClientUserAgent && (
-                <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1 col-span-1 sm:col-span-2">
-                  <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">Email Client / Proxy Device</span>
-                  <span className="font-mono text-[10px] text-[#908fa0] break-all">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1 col-span-1 sm:col-span-2">
+                  <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Email Client / Proxy Device</span>
+                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all">
                     {auditModalOrder.emailClientUserAgent}
                   </span>
                 </div>
@@ -3265,7 +3298,7 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => handleCheckGatewayOrder(auditModalOrder.orderId, "crypto")}
                     disabled={checkingGatewayOrderId === auditModalOrder.orderId}
-                    className="px-3.5 py-2 rounded-xl bg-[#8083ff]/20 hover:bg-[#8083ff]/30 text-[#8083ff] hover:text-white font-mono font-semibold text-xs border border-[#8083ff]/40 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 text-blue-600 dark:text-blue-400 hover:text-white font-mono font-semibold text-xs border border-blue-500/40 dark:border-blue-400/40 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {checkingGatewayOrderId === auditModalOrder.orderId && checkingGatewayMethod === "crypto" ? (
                       <>
@@ -3284,7 +3317,7 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => handleCheckGatewayOrder(auditModalOrder.orderId, "upi")}
                     disabled={checkingGatewayOrderId === auditModalOrder.orderId}
-                    className="px-3.5 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] hover:text-white font-mono font-semibold text-xs border border-[#8083ff]/30 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 hover:text-white font-mono font-semibold text-xs border border-blue-500/30 dark:border-blue-400/30 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {checkingGatewayOrderId === auditModalOrder.orderId && checkingGatewayMethod === "upi" ? (
                       <>
@@ -3302,7 +3335,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setShowCustomInputs(!showCustomInputs)}
-                    className="px-3 py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] font-mono text-xs border border-[#262a33] transition-colors cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 font-mono text-xs border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                   >
                     {showCustomInputs ? "Hide Custom Fields" : "+ Attach Custom Account"}
                   </button>
@@ -3310,8 +3343,8 @@ export default function AdminPage() {
 
                 {/* Custom Credential Fields (Accordion) */}
                 {showCustomInputs && (
-                  <div className="p-3.5 rounded-xl bg-[#090d16] border border-[#262a33] space-y-3 pt-3 animate-in fade-in duration-200">
-                    <span className="text-[11px] font-bold text-[#8083ff] uppercase tracking-wider block font-mono">
+                  <div className="p-3.5 rounded-xl bg-[#090d16] border border-slate-200 dark:border-white/10 space-y-3 pt-3 animate-in fade-in duration-200">
+                    <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider block font-mono">
                       Assign Specific Account Credentials to Customer
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3320,28 +3353,28 @@ export default function AdminPage() {
                         value={customLoginInput}
                         onChange={(e) => setCustomLoginInput(e.target.value)}
                         placeholder="Account ID / Email / Username"
-                        className="px-3 py-1.5 rounded-lg bg-[#181c24] border border-[#262a33] text-xs font-mono text-[#dfe2ee] placeholder-[#908fa0]/50 outline-none focus:border-[#8083ff]"
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-blue-500 dark:border-blue-400"
                       />
                       <input
                         type="text"
                         value={customPasswordInput}
                         onChange={(e) => setCustomPasswordInput(e.target.value)}
                         placeholder="Account Password"
-                        className="px-3 py-1.5 rounded-lg bg-[#181c24] border border-[#262a33] text-xs font-mono text-[#dfe2ee] placeholder-[#908fa0]/50 outline-none focus:border-[#8083ff]"
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-blue-500 dark:border-blue-400"
                       />
                       <input
                         type="text"
                         value={customTokenInput}
                         onChange={(e) => setCustomTokenInput(e.target.value)}
                         placeholder="Token / License Key (Optional)"
-                        className="px-3 py-1.5 rounded-lg bg-[#181c24] border border-[#262a33] text-xs font-mono text-[#dfe2ee] placeholder-[#908fa0]/50 outline-none focus:border-[#8083ff]"
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-blue-500 dark:border-blue-400"
                       />
                       <input
                         type="text"
                         value={custom2faInput}
                         onChange={(e) => setCustom2faInput(e.target.value)}
                         placeholder="2FA / PIN / Backup Code (Optional)"
-                        className="px-3 py-1.5 rounded-lg bg-[#181c24] border border-[#262a33] text-xs font-mono text-[#dfe2ee] placeholder-[#908fa0]/50 outline-none focus:border-[#8083ff]"
+                        className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-blue-500 dark:border-blue-400"
                       />
                     </div>
                     <button
@@ -3377,12 +3410,12 @@ export default function AdminPage() {
             )}
 
             {/* Resend Action Form */}
-            <div className="p-4 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-3">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-xs text-[#dfe2ee] flex items-center gap-1.5 font-mono">
+                <span className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5 font-mono">
                   <span>✉️</span> Resend Credentials Email
                 </span>
-                <span className="font-mono text-[10px] text-[#908fa0]">
+                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                   Deliver immediately with live tracking pixel
                 </span>
               </div>
@@ -3393,13 +3426,13 @@ export default function AdminPage() {
                   value={resendCustomEmail}
                   onChange={(e) => setResendCustomEmail(e.target.value)}
                   placeholder="Recipient email address…"
-                  className="flex-1 px-3.5 py-2 rounded-lg bg-[#181c24] border border-[#262a33] text-[#dfe2ee] text-xs font-mono placeholder-[#908fa0]/60 outline-none focus:border-[#8083ff] transition-colors"
+                  className="flex-1 px-3.5 py-2 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono placeholder:text-slate-400 outline-none focus:border-blue-500 dark:border-blue-400 transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => handleResendEmail(auditModalOrder.orderId, resendCustomEmail)}
                   disabled={resendingEmail || !resendCustomEmail.trim()}
-                  className="px-4 py-2 rounded-lg font-bold font-mono text-xs bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white disabled:opacity-50 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md shadow-[#8083ff]/20 shrink-0"
+                  className="px-4 py-2 rounded-lg font-bold font-mono text-xs bg-blue-600 hover:bg-blue-700 text-white hover:text-white disabled:opacity-50 flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md shadow-[#8083ff]/20 shrink-0"
                 >
                   {resendingEmail ? (
                     <>
@@ -3418,8 +3451,8 @@ export default function AdminPage() {
                 <div
                   className={`text-xs p-2.5 rounded-lg flex items-center gap-2 font-mono ${
                     resendStatusMsg.type === "success"
-                      ? "bg-[#00a572]/20 border border-[#00a572]/30 text-[#4edea3]"
-                      : "bg-[#93000a]/20 border border-[#ffb4ab]/30 text-[#ffb4ab]"
+                      ? "bg-emerald-600/20 border border-emerald-500/30 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400"
+                      : "bg-rose-50 dark:bg-rose-500/15 border border-rose-300/30 dark:border-rose-400/30 text-rose-600 dark:text-rose-300"
                   }`}
                 >
                   <span>{resendStatusMsg.type === "success" ? "✅" : "⚠️"}</span>
@@ -3429,8 +3462,8 @@ export default function AdminPage() {
             </div>
 
             {/* Secondary Actions: Manual Override & Direct Links */}
-            <div className="space-y-2 pt-1 border-t border-[#262a33]">
-              <span className="font-mono text-[10px] uppercase font-bold text-[#908fa0] block">
+            <div className="space-y-2 pt-1 border-t border-slate-200 dark:border-white/10">
+              <span className="font-mono text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">
                 Verification Tools &amp; Manual Override
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -3447,7 +3480,7 @@ export default function AdminPage() {
                   className={`px-3 py-2 rounded-lg font-mono font-semibold text-xs border transition-colors cursor-pointer flex items-center gap-1.5 ${
                     auditModalOrder.emailOpened || auditModalOrder.emailStatus === "opened"
                       ? "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300"
-                      : "bg-[#00a572]/20 hover:bg-[#00a572]/30 border-[#00a572]/30 text-[#4edea3]"
+                      : "bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/30 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400"
                   }`}
                 >
                   {togglingManualReceipt ? (
@@ -3466,7 +3499,7 @@ export default function AdminPage() {
                     const confirmUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/api/track-email/confirm?orderId=${encodeURIComponent(auditModalOrder.orderId)}`;
                     copyVal(confirmUrl, `audit-conf-${auditModalOrder.orderId}`);
                   }}
-                  className="px-3 py-2 rounded-lg font-mono font-semibold text-xs bg-[#262a33] hover:bg-[#31353e] border border-[#31353e] text-[#dfe2ee] transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-3 py-2 rounded-lg font-mono font-semibold text-xs bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   {copiedKey === `audit-conf-${auditModalOrder.orderId}` ? "✓ Link Copied" : "🔗 Copy Web Receipt Link"}
                 </button>
@@ -3476,7 +3509,7 @@ export default function AdminPage() {
                   href={`/api/track-email/confirm?orderId=${encodeURIComponent(auditModalOrder.orderId)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-2 rounded-lg font-mono font-semibold text-xs bg-[#262a33] hover:bg-[#31353e] border border-[#31353e] text-[#dfe2ee] transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-3 py-2 rounded-lg font-mono font-semibold text-xs bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   ↗️ Open Web Voucher
                 </a>
@@ -3489,7 +3522,7 @@ export default function AdminPage() {
       {/* ── EMERGENCY WEBSITE KILL-SWITCH CONFIRMATION MODAL ── */}
       {showMaintenanceModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
-          <div className="relative w-full max-w-lg bg-[#0f131c] rounded-2xl shadow-2xl border-2 border-red-500/80 text-[#dfe2ee] p-6 space-y-5 animate-in zoom-in-95">
+          <div className="relative w-full max-w-lg bg-slate-50 dark:bg-[#0d0f1a] rounded-2xl shadow-2xl border-2 border-red-500/80 text-slate-900 dark:text-slate-100 p-6 space-y-5 animate-in zoom-in-95">
             <div className="flex items-start gap-3">
               <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center text-2xl shrink-0">
                 🛑
@@ -3498,7 +3531,7 @@ export default function AdminPage() {
                 <h3 className="text-lg font-black text-white font-mono tracking-tight">
                   Emergency Kill-Switch: Turn OFF Website
                 </h3>
-                <p className="text-xs text-[#908fa0] font-mono mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                   Stop ongoing attacks, bot loops, and pause all customer purchases immediately.
                 </p>
               </div>
@@ -3517,7 +3550,7 @@ export default function AdminPage() {
             </div>
 
             <div className="space-y-1.5 font-mono text-xs">
-              <label className="text-[#908fa0] font-bold uppercase text-[10px] block">
+              <label className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] block">
                 Public Maintenance Notice / Reason (Optional):
               </label>
               <input
@@ -3525,16 +3558,16 @@ export default function AdminPage() {
                 value={maintenanceReasonInput}
                 onChange={(e) => setMaintenanceReasonInput(e.target.value)}
                 placeholder="e.g. Under scheduled security maintenance & infrastructure audit."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#181c24] border border-[#262a33] text-[#dfe2ee] text-xs font-mono placeholder-[#908fa0]/60 outline-none focus:border-red-500 transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 text-xs font-mono placeholder:text-slate-400 outline-none focus:border-red-500 transition-colors"
               />
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-[#262a33]">
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setShowMaintenanceModal(false)}
                 disabled={maintenanceLoading}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] font-mono text-xs font-semibold cursor-pointer transition-colors"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono text-xs font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -3563,21 +3596,21 @@ export default function AdminPage() {
       {/* ── ACTIVE ADMIN SESSIONS & IP SECURITY MODAL ── */}
       {showSessionsModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
-          <div className="relative w-full max-w-2xl bg-[#0f131c] rounded-2xl shadow-2xl border border-[#262a33] text-[#dfe2ee] p-5 sm:p-6 space-y-4 animate-in zoom-in-95 max-h-[90vh] flex flex-col">
+          <div className="relative w-full max-w-2xl bg-slate-50 dark:bg-[#0d0f1a] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 p-5 sm:p-6 space-y-4 animate-in zoom-in-95 max-h-[90vh] flex flex-col">
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#262a33]">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#8083ff]/15 border border-[#8083ff]/30 flex items-center justify-center text-xl shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30 flex items-center justify-center text-xl shrink-0">
                   🛡️
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-white font-mono tracking-tight flex items-center gap-2">
                     <span>Admin Sessions &amp; IP Activity</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#8083ff]/20 text-[#8083ff] text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-600 dark:text-blue-400 text-[11px] font-bold">
                       {activeSessions.length} Active
                     </span>
                   </h3>
-                  <p className="text-xs text-[#908fa0] font-mono mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                     Track connected admin IPs, detect unauthorized logins, and terminate remote sessions.
                   </p>
                 </div>
@@ -3585,7 +3618,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setShowSessionsModal(false)}
-                className="w-8 h-8 rounded-lg bg-[#181c24] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] flex items-center justify-center font-mono text-sm cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-lg bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 flex items-center justify-center font-mono text-sm cursor-pointer transition-colors"
                 title="Close modal"
               >
                 ✕
@@ -3593,13 +3626,13 @@ export default function AdminPage() {
             </div>
 
             {/* Current IP & Quick Kill Bar */}
-            <div className="p-3.5 rounded-xl bg-[#141822] border border-[#262a33] flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-xs font-mono text-[#908fa0]">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                   Your Connected IP:
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#1f2430] border border-[#31353e] font-mono font-bold text-xs text-white">
+                <span className="px-2 py-0.5 rounded-md bg-[#1f2430] border border-slate-200 dark:border-white/15 font-mono font-bold text-xs text-white">
                   {adminIp || "Detecting…"}
                 </span>
               </div>
@@ -3639,12 +3672,12 @@ export default function AdminPage() {
             {/* Scrollable Sessions List */}
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 min-h-[160px]">
               {sessionsLoading && activeSessions.length === 0 ? (
-                <div className="p-8 text-center text-[#908fa0] font-mono text-xs flex flex-col items-center justify-center gap-2">
-                  <span className="w-5 h-5 border-2 border-[#8083ff] border-t-transparent rounded-full animate-spin" />
+                <div className="p-8 text-center text-slate-500 dark:text-slate-400 font-mono text-xs flex flex-col items-center justify-center gap-2">
+                  <span className="w-5 h-5 border-2 border-blue-500 dark:border-blue-400 border-t-transparent rounded-full animate-spin" />
                   <span>Loading active sessions from secure store…</span>
                 </div>
               ) : activeSessions.length === 0 ? (
-                <div className="p-8 text-center text-[#908fa0] font-mono text-xs">
+                <div className="p-8 text-center text-slate-500 dark:text-slate-400 font-mono text-xs">
                   No other active admin sessions found.
                 </div>
               ) : (
@@ -3653,8 +3686,8 @@ export default function AdminPage() {
                     key={s.fullId || idx}
                     className={`p-3.5 rounded-xl border transition-all ${
                       s.isCurrent
-                        ? "bg-[#181f30]/60 border-[#8083ff]/40 shadow-xs shadow-[#8083ff]/5"
-                        : "bg-[#141822] border-[#262a33] hover:border-[#383d4a]"
+                        ? "bg-[#181f30]/60 border-blue-500/40 dark:border-blue-400/40 shadow-xs shadow-[#8083ff]/5"
+                        : "bg-white dark:bg-[#131624] border-slate-200 dark:border-white/10 hover:border-[#383d4a]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -3670,16 +3703,16 @@ export default function AdminPage() {
                               REMOTE SESSION
                             </span>
                           )}
-                          <span className="font-mono text-xs text-[#dfe2ee] font-bold">
+                          <span className="font-mono text-xs text-slate-900 dark:text-slate-100 font-bold">
                             IP: {s.ip}
                           </span>
                         </div>
 
-                        <p className="font-mono text-[11px] text-[#908fa0] truncate" title={s.userAgent}>
+                        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate" title={s.userAgent}>
                           🖥️ {s.userAgent}
                         </p>
 
-                        <div className="flex items-center gap-3 text-[10px] font-mono text-[#908fa0]/80">
+                        <div className="flex items-center gap-3 text-[10px] font-mono text-slate-500/80 dark:text-slate-400/80">
                           <span>Logged in: {new Date(s.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                           <span>•</span>
                           <span>Last active: {new Date(s.lastActiveAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
@@ -3706,12 +3739,12 @@ export default function AdminPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#262a33]">
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={fetchSessions}
                 disabled={sessionsLoading}
-                className="px-3 py-2 rounded-xl bg-[#181c24] hover:bg-[#262a33] border border-[#262a33] text-[#dfe2ee] font-mono text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                className="px-3 py-2 rounded-xl bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
               >
                 <span className={sessionsLoading ? "animate-spin" : ""}>🔄</span>
                 <span>Refresh Sessions</span>
@@ -3720,7 +3753,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setShowSessionsModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors"
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono text-xs font-bold cursor-pointer transition-colors"
               >
                 Done
               </button>

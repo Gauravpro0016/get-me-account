@@ -7,7 +7,6 @@ import {
   getOrder,
   isAlreadySent,
   getFulfilledCredentials,
-  redis,
   ORDERS_HISTORY_KEY,
   StoredOrder,
 } from "@/lib/fulfillment";

@@ -5,139 +5,612 @@ import {
   Headset,
   ExternalLink,
   ShieldCheck,
-  Zap,
   HelpCircle,
   ChevronDown,
   Clock,
-  Users,
   CheckCircle2,
+  Send,
+  Search,
+  Copy,
+  Check,
+  MessageSquare,
+  AlertCircle,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { ScrollReveal } from "./ScrollReveal";
+
+interface SupportReply {
+  id: string;
+  sender: "customer" | "support";
+  senderName: string;
+  message: string;
+  createdAt: string;
+}
+
+interface SupportTicket {
+  ticketId: string;
+  name: string;
+  email: string;
+  orderId?: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: "open" | "in_progress" | "resolved";
+  replies: SupportReply[];
+  createdAt: string;
+  updatedAt: string;
+}
 
 const FAQS = [
   {
-    q: "How does the instant automated delivery work?",
-    a: "Immediately upon completing payment via UPI QR code or gateway, your digital activation keys or account credentials (login, password, access info) are automatically displayed on your screen and dispatched to your email within 5 to 15 seconds.",
+    q: "How fast is automated delivery after payment?",
+    a: "As soon as your UPI or Crypto payment is confirmed, your credentials appear immediately on screen and a backup copy is sent to your email within 5–15 seconds.",
   },
   {
-    q: "What is the warranty policy if a key or account doesn't work?",
-    a: "Every product sold on Trinitymart is covered under our 100% Replacement Warranty. If you encounter any issue, simply open a ticket on our Discord server with your order ID, and our staff will provide a fresh replacement or instant resolution.",
+    q: "What if a key or account has an issue?",
+    a: "Every purchase includes a 100% replacement warranty. Submit a support ticket right here with your Order ID, and our support team will verify and send a replacement promptly.",
   },
   {
-    q: "Can I change the email and password of Steam & Game accounts?",
-    a: "Yes! Accounts marked as 'Full Access' (such as our Steam CS2 Prime ID and Game Accounts) come with original mail access allowing you to bind your own personal email, phone number, and password permanently.",
+    q: "Can I check my ticket status anytime?",
+    a: "Yes! All support tickets are stored securely in our MongoDB support desk. Use the 'Track My Tickets' tab above with your email address to view replies and post follow-ups.",
   },
   {
-    q: "What payment methods are supported on Trinitymart?",
-    a: "We support all major Indian UPI apps including Google Pay, PhonePe, Paytm, BHIM, CRED, and mobile banking. Payments are verified automatically in real-time.",
-  },
-  {
-    q: "How can I contact staff if I need custom assistance?",
-    a: "Our primary support channel is our official 24/7 Discord server. Click any Support button on Trinitymart to join, go to the #create-ticket channel, and an admin will assist you within minutes.",
+    q: "What payment methods are accepted?",
+    a: "We accept Google Pay, PhonePe, Paytm, BHIM UPI, and major cryptocurrencies (USDT, USDC, BTC, ETH, SOL, LTC) with zero hidden fees.",
   },
 ];
 
+const TICKET_TOPICS = [
+  "Order Delivery Issue",
+  "Key / Account Replacement",
+  "Payment Verification",
+  "Pre-Sale Question",
+  "Other",
+];
+
 export function SupportSection() {
+  const [activeMode, setActiveMode] = useState<"create" | "track">("create");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // Create Ticket State
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [category, setCategory] = useState(TICKET_TOPICS[0]);
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [createdTicket, setCreatedTicket] = useState<SupportTicket | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+
+  // Track Ticket State
+  const [lookupEmail, setLookupEmail] = useState("");
+  const [lookupTicketId, setLookupTicketId] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+  const [sendingReplyId, setSendingReplyId] = useState<string | null>(null);
 
   const discordUrl = APP_CONFIG.discordLink || "/discord";
 
-  const handleDiscordRedirect = () => {
-    window.open(discordUrl, "_blank", "noopener,noreferrer");
+  const handleSubmitTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setSubmitError("");
+
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          email,
+          orderId,
+          category,
+          subject,
+          message,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setSubmitError(data.error || "Could not submit your ticket. Please check your details.");
+      } else {
+        setCreatedTicket(data.ticket);
+        setLookupEmail(email);
+        setSubject("");
+        setMessage("");
+        setOrderId("");
+      }
+    } catch {
+      setSubmitError("Network error while submitting ticket. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLookupTickets = async (e?: React.FormEvent, overrideEmail?: string) => {
+    if (e) e.preventDefault();
+    const targetEmail = (overrideEmail || lookupEmail).trim();
+    if (!targetEmail) {
+      setLookupError("Please enter your email address.");
+      return;
+    }
+
+    setLookupLoading(true);
+    setLookupError("");
+    setHasSearched(true);
+
+    try {
+      const params = new URLSearchParams({ email: targetEmail });
+      if (lookupTicketId.trim()) params.set("ticketId", lookupTicketId.trim());
+      const res = await fetch(`/api/support?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setLookupError(data.error || "Unable to fetch tickets.");
+        setTickets([]);
+      } else {
+        setTickets(data.tickets || []);
+      }
+    } catch {
+      setLookupError("Network error while loading your support tickets.");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleSendFollowUp = async (ticket: SupportTicket) => {
+    const replyMsg = (replyInputs[ticket.ticketId] || "").trim();
+    if (!replyMsg) return;
+
+    setSendingReplyId(ticket.ticketId);
+    try {
+      const res = await fetch("/api/support", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: ticket.ticketId,
+          email: ticket.email,
+          message: replyMsg,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.ticket) {
+        setTickets((prev) =>
+          prev.map((t) => (t.ticketId === ticket.ticketId ? data.ticket : t))
+        );
+        setReplyInputs((prev) => ({ ...prev, [ticket.ticketId]: "" }));
+      }
+    } finally {
+      setSendingReplyId(null);
+    }
+  };
+
+  const copyTicketId = (id: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(id);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    }
   };
 
   return (
-    <section id="support" className="py-14 relative">
-      <div className="max-w-6xl mx-auto px-4">
-        {/* Support Banner / Discord CTA Card */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#5865F2] via-[#4752C4] to-[#2B3172] p-8 sm:p-12 text-white shadow-2xl shadow-[#5865F2]/25 mb-14">
-          {/* Ambient circles */}
-          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none" />
+    <section id="support" className="py-4 space-y-14">
+      {/* Interactive MongoDB Support Portal */}
+      <ScrollReveal>
+        <div className="bg-white dark:bg-[#131624] rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm overflow-hidden">
+          {/* Top Mode Tabs */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-4 bg-slate-50 dark:bg-white/[0.03] border-b border-slate-200 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveMode("create")}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  activeMode === "create"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Submit Support Ticket
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMode("track")}
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  activeMode === "track"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                Track My Tickets
+              </button>
+            </div>
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-xs font-bold tracking-wide">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>24/7 LIVE SUPPORT COMMUNITY</span>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Connected to MongoDB Support Desk • Avg reply &lt; 15 mins</span>
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8">
+            {activeMode === "create" ? (
+              createdTicket ? (
+                <div className="max-w-lg mx-auto text-center py-6 space-y-5">
+                  <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-9 h-9" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-xl font-extrabold text-slate-900">
+                      Support Ticket Created!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600">
+                      Your request has been saved securely. Save your Ticket ID below to check staff replies anytime.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div className="text-left">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                        Ticket ID
+                      </span>
+                      <span className="font-mono font-bold text-sm text-blue-700">
+                        {createdTicket.ticketId}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyTicketId(createdTicket.ticketId)}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedId ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveMode("track");
+                        handleLookupTickets(undefined, createdTicket.email);
+                      }}
+                      className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      View Ticket Status
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreatedTicket(null)}
+                      className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      Submit Another Request
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitTicket} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {submitError && (
+                    <div className="md:col-span-2 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{submitError}</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Your Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Rahul Sharma"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="your-email@gmail.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Order ID (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={orderId}
+                      onChange={(e) => setOrderId(e.target.value)}
+                      placeholder="e.g. ORD-..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Help Topic
+                    </label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    >
+                      {TICKET_TOPICS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2 space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Subject *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="Brief summary of how we can help"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      Message *
+                    </label>
+                    <textarea
+                      required
+                      rows={4}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Describe your question or issue clearly..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white resize-none"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                    <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>Your details are encrypted and protected under buyer privacy.</span>
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full sm:w-auto px-7 py-3 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{submitting ? "Submitting..." : "Submit Support Ticket"}</span>
+                    </button>
+                  </div>
+                </form>
+              )
+            ) : (
+              <div className="space-y-6">
+                <form onSubmit={(e) => handleLookupTickets(e)} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-6">
+                    <input
+                      type="email"
+                      required
+                      value={lookupEmail}
+                      onChange={(e) => setLookupEmail(e.target.value)}
+                      placeholder="Enter your ticket email address *"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <input
+                      type="text"
+                      value={lookupTicketId}
+                      onChange={(e) => setLookupTicketId(e.target.value)}
+                      placeholder="Ticket ID (optional)"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <button
+                      type="submit"
+                      disabled={lookupLoading}
+                      className="w-full h-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>{lookupLoading ? "Finding..." : "Find"}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {lookupError && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                    {lookupError}
+                  </div>
+                )}
+
+                {hasSearched && !lookupLoading && tickets.length === 0 && !lookupError && (
+                  <div className="text-center py-10 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <MessageSquare className="w-8 h-8 text-slate-400 mx-auto" />
+                    <p className="text-sm font-bold text-slate-800">No support tickets found</p>
+                    <p className="text-xs text-slate-500">
+                      Double-check your email address or submit a new support ticket.
+                    </p>
+                  </div>
+                )}
+
+                {tickets.length > 0 && (
+                  <div className="space-y-4">
+                    {tickets.map((t) => (
+                      <div
+                        key={t.ticketId}
+                        className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-blue-700">
+                                #{t.ticketId}
+                              </span>
+                              <span className="text-xs text-slate-500">• {t.category}</span>
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 mt-0.5">
+                              {t.subject}
+                            </h4>
+                          </div>
+                          <span
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase ${
+                              t.status === "resolved"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : t.status === "in_progress"
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {t.status.replace("_", " ")}
+                          </span>
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-slate-700 bg-white p-3.5 rounded-xl border border-slate-200">
+                          {t.message}
+                        </p>
+
+                        {t.replies && t.replies.length > 0 && (
+                          <div className="space-y-2 pl-3 border-l-2 border-blue-200">
+                            {t.replies.map((r) => (
+                              <div
+                                key={r.id}
+                                className={`p-3 rounded-xl text-xs ${
+                                  r.sender === "support"
+                                    ? "bg-blue-50 border border-blue-200 text-slate-800"
+                                    : "bg-white border border-slate-200 text-slate-700"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between font-bold mb-1">
+                                  <span className={r.sender === "support" ? "text-blue-700" : "text-slate-900"}>
+                                    {r.senderName}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-normal">
+                                    {new Date(r.createdAt).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p>{r.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Follow-up box */}
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={replyInputs[t.ticketId] || ""}
+                            onChange={(e) =>
+                              setReplyInputs((prev) => ({
+                                ...prev,
+                                [t.ticketId]: e.target.value,
+                              }))
+                            }
+                            placeholder="Write a follow-up message..."
+                            className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                          />
+                          <button
+                            type="button"
+                            disabled={sendingReplyId === t.ticketId || !(replyInputs[t.ticketId] || "").trim()}
+                            onClick={() => handleSendFollowUp(t)}
+                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                          >
+                            {sendingReplyId === t.ticketId ? "Sending..." : "Reply"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
+          </div>
+        </div>
+      </ScrollReveal>
 
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
-                Need Help or Have a Question?
+      {/* Discord Live Community Banner */}
+      <ScrollReveal>
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-emerald-600 p-8 sm:p-10 text-white shadow-xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-8 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping" />
+                <span>24/7 DISCORD COMMUNITY DESK</span>
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
+                Prefer Live Chat on Discord?
               </h2>
-
-              <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-xl">
-                Our support team and gaming community are active around the clock on Discord.
-                Get instant ticket resolution, replacement assistance, order tracking, and member-exclusive giveaways.
+              <p className="text-sm text-white/90 max-w-xl">
+                Join our verified Discord server for instant staff chat, restock alerts, and warranty replacements around the clock.
               </p>
-
-              {/* Stats pills */}
-              <div className="grid grid-cols-3 gap-3 pt-2 max-w-md">
-                <div className="p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-                  <Clock className="w-4 h-4 mx-auto text-cyan-300 mb-1" />
-                  <span className="block text-base font-extrabold">&lt; 5 Mins</span>
-                  <span className="text-[10px] text-white/80">Avg Response</span>
-                </div>
-                <div className="p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-                  <Users className="w-4 h-4 mx-auto text-emerald-300 mb-1" />
-                  <span className="block text-base font-extrabold">1,500+</span>
-                  <span className="text-[10px] text-white/80">Active Members</span>
-                </div>
-                <div className="p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-center">
-                  <CheckCircle2 className="w-4 h-4 mx-auto text-amber-300 mb-1" />
-                  <span className="block text-base font-extrabold">99.9%</span>
-                  <span className="text-[10px] text-white/80">Solved Tickets</span>
-                </div>
-              </div>
-
-              {/* Main Discord Action Button */}
-              <div className="pt-4 flex flex-wrap gap-4 items-center">
+              <div className="flex flex-wrap gap-3 pt-1">
                 <a
                   href={discordUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-white text-[#5865F2] hover:bg-slate-100 font-extrabold text-sm sm:text-base shadow-xl shadow-black/20 hover:scale-105 active:scale-95 transition-all cursor-pointer group"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white text-blue-700 hover:bg-blue-50 font-bold text-sm shadow-lg transition-all"
                 >
-                  <Headset className="w-5 h-5 text-[#5865F2] group-hover:rotate-12 transition-transform" />
-                  <span>Join Trinitymart Discord Server</span>
-                  <ExternalLink className="w-4 h-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                  <Headset className="w-4 h-4" />
+                  <span>Join Trinitymart Discord</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
             </div>
 
-            {/* Right illustration / feature preview */}
-            <div className="lg:col-span-5 flex flex-col gap-3">
-              <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 space-y-1">
-                <div className="flex items-center gap-2 text-xs font-bold text-cyan-200">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Ticket System Guarantee</span>
-                </div>
-                <p className="text-xs text-white/80">
-                  Dedicated private ticket channels for order verification and credentials replacement.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 space-y-1">
+            <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3">
+              <div className="p-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
-                  <Zap className="w-4 h-4" />
-                  <span>Automated Stock Drops</span>
+                  <Clock className="w-4 h-4" />
+                  <span>&lt; 5 Mins Response</span>
                 </div>
-                <p className="text-xs text-white/80">
-                  Be the first to know when new Netflix, Steam, and Discord Nitro batches are restocked.
-                </p>
+                <p className="text-xs text-white/85 mt-1">Fast human verification &amp; replacements.</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+                <div className="flex items-center gap-2 text-xs font-bold text-blue-100">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>99.9% Resolution Rate</span>
+                </div>
+                <p className="text-xs text-white/85 mt-1">Backed by full buyer protection.</p>
               </div>
             </div>
           </div>
         </div>
+      </ScrollReveal>
 
-        {/* Frequently Asked Questions */}
+      {/* Frequently Asked Questions */}
+      <ScrollReveal>
         <div className="space-y-4">
-          <div className="text-center max-w-xl mx-auto mb-8">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-bold mb-2">
+          <div className="text-center max-w-xl mx-auto mb-6">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold mb-2">
               <HelpCircle className="w-3.5 h-3.5" />
-              <span>Got Questions?</span>
+              <span>Quick Answers</span>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
               Frequently Asked Questions
             </h3>
           </div>
@@ -148,21 +621,22 @@ export function SupportSection() {
               return (
                 <div
                   key={index}
-                  className="rounded-2xl bg-[#0a1120] dark:bg-[#0a1120] light:bg-white border border-cyan-500/20 overflow-hidden transition-all shadow-md"
+                  className="rounded-2xl bg-white border border-slate-200 overflow-hidden transition-all shadow-xs"
                 >
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(isOpen ? null : index)}
-                    className="w-full flex items-center justify-between p-5 text-left font-black text-sm sm:text-base text-white dark:text-white light:text-slate-900 cursor-pointer"
+                    className="w-full flex items-center justify-between p-5 text-left font-bold text-sm sm:text-base text-slate-900 cursor-pointer"
                   >
                     <span>{faq.q}</span>
                     <ChevronDown
-                      className={`w-4 h-4 text-cyan-400 shrink-0 transition-transform duration-200 ${
+                      className={`w-4 h-4 text-blue-600 shrink-0 transition-transform duration-200 ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-5 text-xs sm:text-sm text-slate-300 dark:text-slate-300 light:text-slate-600 leading-relaxed border-t border-cyan-500/15 pt-3 animate-in fade-in font-medium">
+                    <div className="px-5 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
                       {faq.a}
                     </div>
                   )}
@@ -171,7 +645,7 @@ export function SupportSection() {
             })}
           </div>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }

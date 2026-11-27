@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderById, resendOrderEmail, redis } from "@/lib/fulfillment";
+import { getOrderById, resendOrderEmail, mongoStore } from "@/lib/fulfillment";
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     // Rate limiting: Max 1 customer resend per 60 seconds per order ID
     const rateLimitKey = `resend_lock:${orderId}`;
-    const isLocked = await redis.get(rateLimitKey);
+    const isLocked = await mongoStore.get(rateLimitKey);
     if (isLocked) {
       return NextResponse.json(
         { error: "A delivery email was just sent recently. Please check your inbox (including spam folder) or wait 60 seconds before retrying." },
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Acquire 60-second lock
-    await redis.set(rateLimitKey, "1", { ex: 60 });
+    await mongoStore.set(rateLimitKey, "1", { ex: 60 });
 
     const result = await resendOrderEmail(orderId, order.email);
 

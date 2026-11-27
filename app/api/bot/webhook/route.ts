@@ -7,12 +7,9 @@ import {
   getOrderById,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 import { isSuspiciousPayload } from "@/lib/sanitize";
 
@@ -80,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     // ── Command: /stock ──────────────────────────────────────────────────────
     if (command === "/stock") {
-      const customProducts = (await redis.get<any[]>("trinitymart_custom_products")) || [];
+      const customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
       const legacyPool = await readPool();
 
       const lines = [

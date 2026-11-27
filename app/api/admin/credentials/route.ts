@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { randomUUID } from "crypto";
 import { sendDiscordRestockNotification } from "@/lib/discord";
 import { APP_CONFIG } from "@/lib/config";
 import { unblacklistCredentials } from "@/lib/fulfillment";
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 export type Credential = {
   id: string;
@@ -26,12 +23,12 @@ export type Credential = {
 const POOL_KEY = "credentials_pool";
 
 async function readPool(): Promise<Credential[]> {
-  const pool = await redis.get<Credential[]>(POOL_KEY);
+  const pool = await mongoStore.get<Credential[]>(POOL_KEY);
   return pool ?? [];
 }
 
 async function writePool(pool: Credential[]): Promise<void> {
-  await redis.set(POOL_KEY, pool);
+  await mongoStore.set(POOL_KEY, pool);
 }
 
 import { verifyAdminAuth } from "@/lib/admin-auth";
@@ -42,8 +39,16 @@ export async function GET(req: NextRequest) {
   if (!auth.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const pool = await readPool();
-  return NextResponse.json({ credentials: pool, count: pool.length });
+  try {
+    const pool = await readPool();
+    return NextResponse.json({ credentials: pool, count: pool.length });
+  } catch (err: any) {
+    console.error("Failed to fetch credentials pool:", err);
+    return NextResponse.json(
+      { error: err?.message || "Failed to fetch credentials" },
+      { status: 500 }
+    );
+  }
 }
 
 // POST — add a credential (single or bulk batch)
@@ -105,7 +110,7 @@ export async function POST(req: NextRequest) {
       // Resolve live price and sync with products manager & storefront
       let activePrice = APP_CONFIG.price;
       try {
-        const overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+        const overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
         if (overrides["discord-nitro-booster"]?.price !== undefined) {
           activePrice = Number(overrides["discord-nitro-booster"].price);
         }
@@ -117,7 +122,7 @@ export async function POST(req: NextRequest) {
           inStock: pool.length > 0,
           updatedAt: new Date().toISOString(),
         };
-        await redis.set("trinitymart_product_overrides", overrides);
+        await mongoStore.set("trinitymart_product_overrides", overrides);
 
         // Also sync into product inventory key
         const nitroInv = pool.map((item, idx) => ({
@@ -135,7 +140,7 @@ export async function POST(req: NextRequest) {
           },
           addedAt: item.addedAt || new Date().toISOString(),
         }));
-        await redis.set("trinitymart_inventory_discord-nitro-booster", nitroInv);
+        await mongoStore.set("trinitymart_inventory_discord-nitro-booster", nitroInv);
       } catch (e) {
         console.warn("Could not sync product overrides/inventory:", e);
       }
@@ -229,7 +234,7 @@ export async function POST(req: NextRequest) {
   // Resolve live price and sync with products manager & storefront
   let activePrice = APP_CONFIG.price;
   try {
-    const overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+    const overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
     if (overrides["discord-nitro-booster"]?.price !== undefined) {
       activePrice = Number(overrides["discord-nitro-booster"].price);
     }
@@ -240,7 +245,7 @@ export async function POST(req: NextRequest) {
       inStock: pool.length > 0,
       updatedAt: new Date().toISOString(),
     };
-    await redis.set("trinitymart_product_overrides", overrides);
+    await mongoStore.set("trinitymart_product_overrides", overrides);
 
     const nitroInv = pool.map((item, idx) => ({
       id: item.id || `inv-nitro-${Date.now()}-${idx}`,
@@ -257,7 +262,7 @@ export async function POST(req: NextRequest) {
       },
       addedAt: item.addedAt || new Date().toISOString(),
     }));
-    await redis.set("trinitymart_inventory_discord-nitro-booster", nitroInv);
+    await mongoStore.set("trinitymart_inventory_discord-nitro-booster", nitroInv);
   } catch (e) {
     console.warn("Could not sync product overrides/inventory:", e);
   }
@@ -310,7 +315,7 @@ export async function DELETE(req: NextRequest) {
   // 2. Also remove from trinitymart_inventory_discord-nitro-booster
   try {
     const nitroKey = "trinitymart_inventory_discord-nitro-booster";
-    const nitroInv = (await redis.get<any[]>(nitroKey)) || [];
+    const nitroInv = (await mongoStore.get<any[]>(nitroKey)) || [];
     if (Array.isArray(nitroInv) && nitroInv.length > 0) {
       const updatedNitro = nitroInv.filter(
         (item) =>
@@ -319,12 +324,12 @@ export async function DELETE(req: NextRequest) {
           (!target?.token || item.fields?.token !== target.token)
       );
       if (updatedNitro.length !== nitroInv.length) {
-        await redis.set(nitroKey, updatedNitro);
+        await mongoStore.set(nitroKey, updatedNitro);
 
         // Update overrides stock count
         let overrides: Record<string, any> = {};
         try {
-          overrides = (await redis.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+          overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
         } catch {
           overrides = {};
         }
@@ -335,7 +340,7 @@ export async function DELETE(req: NextRequest) {
           inStock: updatedNitro.length > 0,
           updatedAt: new Date().toISOString(),
         };
-        await redis.set("trinitymart_product_overrides", overrides);
+        await mongoStore.set("trinitymart_product_overrides", overrides);
       }
     }
   } catch (e) {

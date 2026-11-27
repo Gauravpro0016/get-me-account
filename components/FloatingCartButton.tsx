@@ -10,7 +10,7 @@ import { APP_CONFIG } from "@/lib/config";
 export function FloatingCartButton() {
   const pathname = usePathname();
   const { totalItems, subtotal, openCheckoutWithCart, setIsCartOpen, isCartOpen, isCheckoutOpen } = useCart();
-  const { currency, formatPrice } = useCurrency();
+  const { currency } = useCurrency();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -22,23 +22,22 @@ export function FloatingCartButton() {
 
   const usdValue = (subtotal * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2);
   const formattedPrimary = currency === "USD" ? `$${usdValue}` : `₹${subtotal}`;
-  const formattedSecondary = currency === "USD" ? `₹${subtotal}` : `$${usdValue}`;
 
   return (
-    <div className="fixed bottom-6 right-6 z-40 animate-in fade-in slide-in-from-bottom-5">
-      <div 
+    <div className="fixed bottom-5 right-5 z-40 animate-in fade-in slide-in-from-bottom-5">
+      <div
         onClick={() => setIsCartOpen(true)}
-        className="flex items-center gap-3 bg-[#0a0e16]/95 backdrop-blur-xl p-2 pl-3.5 rounded-xl border border-[#262a33] shadow-2xl shadow-black/80 hover:border-[#6184d8]/60 transition-all cursor-pointer group"
+        className="flex items-center gap-3 bg-white/95 dark:bg-[#141726]/95 backdrop-blur-xl p-2 pl-4 rounded-full border border-slate-200 dark:border-white/15 shadow-xl shadow-slate-900/10 dark:shadow-black/50 hover:border-blue-300 dark:hover:border-pink-400/50 transition-all cursor-pointer group"
         title="Click to view cart"
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-2 h-2 rounded-full bg-[#4edea3] animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <div className="flex flex-col text-left">
-            <span className="font-mono text-[10px] text-[#c7c4d7] group-hover:text-[#8083ff] uppercase tracking-wide transition-colors">
-              Active Cart:
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+              Your Cart
             </span>
-            <span className="font-mono text-xs text-[#dfe2ee] font-bold">
-              {totalItems} {totalItems === 1 ? "item" : "items"} ({formattedPrimary})
+            <span className="text-xs text-slate-900 dark:text-white font-bold">
+              {totalItems} {totalItems === 1 ? "item" : "items"} · {formattedPrimary}
             </span>
           </div>
         </div>
@@ -49,10 +48,10 @@ export function FloatingCartButton() {
             e.stopPropagation();
             setIsCartOpen(true);
           }}
-          className="h-8.5 px-3 rounded-lg bg-[#1c2028] hover:bg-[#262a33] text-[#dfe2ee] hover:text-white font-mono text-xs font-semibold transition-all border border-[#31353e] flex items-center gap-1.5 cursor-pointer"
+          className="h-9 px-3 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
         >
-          <ShoppingBag className="w-3.5 h-3.5 text-[#8083ff]" />
-          <span>Cart</span>
+          <ShoppingBag className="w-3.5 h-3.5 text-blue-600 dark:text-pink-400" />
+          <span>View</span>
         </button>
 
         <button
@@ -61,7 +60,7 @@ export function FloatingCartButton() {
             e.stopPropagation();
             openCheckoutWithCart();
           }}
-          className="h-8.5 px-3.5 rounded-lg bg-[#6184d8] text-white hover:bg-[#4d6ec4] font-mono text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+          className="h-9 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
         >
           <span>Checkout</span>
           <ArrowRight className="w-3.5 h-3.5" />

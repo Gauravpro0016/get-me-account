@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { Product, InventoryItem, PRODUCTS as DEFAULT_PRODUCTS } from "@/lib/products";
 import { getBlacklist, markCredentialDeleted, unblacklistCredentials } from "@/lib/fulfillment";
 import { sendDiscordRestockNotification } from "@/lib/discord";
@@ -7,10 +7,7 @@ import { sendTelegramRestockNotification } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 const CUSTOM_PRODUCTS_KEY = "trinitymart_custom_products";
 const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
@@ -39,25 +36,25 @@ export async function GET(req: NextRequest) {
     let allReviews: any[] = [];
 
     try {
-      customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+      customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
     } catch (e) {
       console.warn("Failed to fetch custom products from redis:", e);
     }
 
     try {
-      removedIds = (await redis.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
+      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
     } catch (e) {
       console.warn("Failed to fetch removed IDs from redis:", e);
     }
 
     try {
-      overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+      overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
     } catch (e) {
       console.warn("Failed to fetch overrides from redis:", e);
     }
 
     try {
-      allReviews = (await redis.get<any[]>(REVIEWS_REDIS_KEY)) || [];
+      allReviews = (await mongoStore.get<any[]>(REVIEWS_REDIS_KEY)) || [];
     } catch (e) {
       console.warn("Failed to fetch reviews from redis:", e);
     }
@@ -70,7 +67,7 @@ export async function GET(req: NextRequest) {
     const inventories = await Promise.all(
       initialMerged.map(async (prod) => {
         try {
-          const inv = await redis.get<InventoryItem[]>(INVENTORY_KEY(prod.id));
+          const inv = await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(prod.id));
           if (inv && Array.isArray(inv)) {
             // Automatically purge any previously claimed or blacklisted items from database inventory
             const activeOnly = inv.filter((item) => {
@@ -86,7 +83,7 @@ export async function GET(req: NextRequest) {
             });
 
             if (activeOnly.length !== inv.length) {
-              await redis.set(INVENTORY_KEY(prod.id), activeOnly);
+              await mongoStore.set(INVENTORY_KEY(prod.id), activeOnly);
             }
             return activeOnly;
           }
@@ -101,13 +98,13 @@ export async function GET(req: NextRequest) {
               const itemToken = String(f.token || f.key || "").trim().toLowerCase();
               return !blacklist.has(itemId) && !blacklist.has(itemEmail) && (!itemToken || !blacklist.has(itemToken));
             });
-            await redis.set(INVENTORY_KEY(prod.id), cleanCustomInv);
+            await mongoStore.set(INVENTORY_KEY(prod.id), cleanCustomInv);
             return cleanCustomInv;
           }
 
           // If discord-nitro-booster and inventory is empty, sync from credentials_pool
           if (prod.id === "discord-nitro-booster") {
-            const pool = (await redis.get<any[]>("credentials_pool")) || [];
+            const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
             if (Array.isArray(pool) && pool.length > 0) {
               const cleanPool = pool.filter((item: any) => {
                 const id = String(item.id || "").trim().toLowerCase();
@@ -129,7 +126,7 @@ export async function GET(req: NextRequest) {
                   },
                   addedAt: item.addedAt || new Date().toISOString(),
                 }));
-                await redis.set(INVENTORY_KEY(prod.id), migrated);
+                await mongoStore.set(INVENTORY_KEY(prod.id), migrated);
                 return migrated;
               }
             }
@@ -153,16 +150,28 @@ export async function GET(req: NextRequest) {
       const activeInventory = inv.filter((item) => !item.claimedAt);
       p.inventory = activeInventory;
 
-      // Live available stock count strictly matches active account credentials in database!
-      if (inv.length > 0) {
-        p.stockCount = activeInventory.length;
-        p.inStock = activeInventory.length > 0;
-      } else if (override?.manualStock === true && typeof override?.stockCount === "number") {
+      // Live stock resolution prioritizing active credentials, then admin overrides
+      if (override?.inStock === false) {
+        p.inStock = false;
+        p.stockCount = 0;
+      } else if (activeInventory.length > 0) {
+        p.stockCount =
+          override?.manualStock === true && typeof override?.stockCount === "number"
+            ? Math.max(activeInventory.length, Number(override.stockCount))
+            : activeInventory.length;
+        p.inStock = true;
+      } else if (override?.stockCount !== undefined) {
         p.stockCount = Math.max(0, Number(override.stockCount));
         p.inStock =
           override?.inStock !== undefined
             ? Boolean(override.inStock)
             : p.stockCount > 0;
+      } else if (override?.inStock === true) {
+        p.inStock = true;
+        p.stockCount = Math.max(1, p.stockCount || 1);
+      } else if (typeof prod.stockCount === "number" && prod.stockCount > 0) {
+        p.stockCount = prod.stockCount;
+        p.inStock = prod.inStock ?? true;
       } else {
         p.stockCount = 0;
         p.inStock = false;
@@ -325,7 +334,7 @@ export async function POST(req: NextRequest) {
         await unblacklistCredentials(idsToUnblacklist);
       }
 
-      await redis.set(INVENTORY_KEY(slug), newProduct.inventory);
+      await mongoStore.set(INVENTORY_KEY(slug), newProduct.inventory);
 
       // Automated Discord & Telegram Restock Notification
       const newProductImage =
@@ -359,13 +368,13 @@ export async function POST(req: NextRequest) {
 
     let existing: Product[] = [];
     try {
-      existing = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+      existing = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
     } catch {
       existing = [];
     }
 
     const updated = [newProduct, ...existing];
-    await redis.set(CUSTOM_PRODUCTS_KEY, updated);
+    await mongoStore.set(CUSTOM_PRODUCTS_KEY, updated);
 
     return NextResponse.json({
       success: true,
@@ -400,10 +409,10 @@ export async function DELETE(req: NextRequest) {
     // 1. If it's a custom product, remove it from custom products list
     let existingCustom: Product[] = [];
     try {
-      existingCustom = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+      existingCustom = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
       const filteredCustom = existingCustom.filter((p) => p.id !== id);
       if (filteredCustom.length !== existingCustom.length) {
-        await redis.set(CUSTOM_PRODUCTS_KEY, filteredCustom);
+        await mongoStore.set(CUSTOM_PRODUCTS_KEY, filteredCustom);
       }
     } catch (e) {
       console.warn("Error removing from custom list:", e);
@@ -412,14 +421,14 @@ export async function DELETE(req: NextRequest) {
     // 2. Add id to removed products list so default products are also hidden
     let removedIds: string[] = [];
     try {
-      removedIds = (await redis.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
+      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
     } catch {
       removedIds = [];
     }
 
     if (!removedIds.includes(id)) {
       removedIds.push(id);
-      await redis.set(REMOVED_PRODUCTS_KEY, removedIds);
+      await mongoStore.set(REMOVED_PRODUCTS_KEY, removedIds);
     }
 
     return NextResponse.json({
@@ -454,13 +463,13 @@ export async function PUT(req: NextRequest) {
     if (restore) {
       let removedIds: string[] = [];
       try {
-        removedIds = (await redis.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
+        removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
       } catch {
         removedIds = [];
       }
 
       const filtered = removedIds.filter((item) => item !== id);
-      await redis.set(REMOVED_PRODUCTS_KEY, filtered);
+      await mongoStore.set(REMOVED_PRODUCTS_KEY, filtered);
 
       return NextResponse.json({
         success: true,
@@ -496,7 +505,7 @@ export async function PUT(req: NextRequest) {
       // 1. Update in custom products if custom
       let customProducts: Product[] = [];
       try {
-        customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
       } catch {
         customProducts = [];
       }
@@ -525,13 +534,13 @@ export async function PUT(req: NextRequest) {
         if (bgSize !== undefined) prod.bgSize = bgSize;
 
         customProducts[customIndex] = prod;
-        await redis.set(CUSTOM_PRODUCTS_KEY, customProducts);
+        await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
       }
 
       // 2. Save into PRODUCT_OVERRIDES_KEY for ANY product (custom or default)
       let overrides: Record<string, any> = {};
       try {
-        overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
       } catch {
         overrides = {};
       }
@@ -544,8 +553,17 @@ export async function PUT(req: NextRequest) {
         ...(category ? { category: String(category) } : {}),
         ...(editPrice !== undefined ? { price: Number(editPrice) } : {}),
         ...(editOrigPrice !== undefined ? { originalPrice: Number(editOrigPrice) } : {}),
-        ...(editStock !== undefined ? { stockCount: Math.max(0, Number(editStock)), manualStock: true } : {}),
-        ...(editInStock !== undefined ? { inStock: Boolean(editInStock) } : {}),
+        ...(editStock !== undefined || editInStock !== undefined
+          ? (() => {
+              const count = editStock !== undefined ? Math.max(0, Number(editStock)) : (existingOverride.stockCount || 0);
+              const inStock = editInStock !== undefined ? Boolean(editInStock) : count > 0;
+              return {
+                stockCount: inStock ? (count > 0 ? count : 1) : 0,
+                inStock,
+                manualStock: true,
+              };
+            })()
+          : {}),
         badge: editBadge === "None" ? undefined : (editBadge || existingOverride.badge),
         ...(editDelivery ? { deliveryType: editDelivery } : {}),
         ...(editWarranty ? { warranty: editWarranty } : {}),
@@ -563,7 +581,7 @@ export async function PUT(req: NextRequest) {
       };
 
       overrides[id] = newOverride;
-      await redis.set(PRODUCT_OVERRIDES_KEY, overrides);
+      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
       return NextResponse.json({
         success: true,
@@ -581,14 +599,14 @@ export async function PUT(req: NextRequest) {
 
       let inventory: InventoryItem[] = [];
       try {
-        inventory = (await redis.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
+        inventory = (await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
       } catch {
         inventory = [];
       }
 
       const targetItem = inventory.find((item) => item.id === inventoryItemId);
       const updatedInventory = inventory.filter((item) => item.id !== inventoryItemId);
-      await redis.set(INVENTORY_KEY(id), updatedInventory);
+      await mongoStore.set(INVENTORY_KEY(id), updatedInventory);
 
       // Permanently blacklist so it can NEVER be sent or claimed
       const identifiersToBlacklist = [inventoryItemId];
@@ -599,7 +617,7 @@ export async function PUT(req: NextRequest) {
 
       // Also clean up credentials_pool if present
       try {
-        const pool = (await redis.get<any[]>("credentials_pool")) || [];
+        const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
         if (Array.isArray(pool) && pool.length > 0) {
           const filteredPool = pool.filter(
             (c) =>
@@ -608,7 +626,7 @@ export async function PUT(req: NextRequest) {
               (!targetItem?.fields?.id || (c.email !== targetItem.fields.id && c.id !== targetItem.fields.id))
           );
           if (filteredPool.length !== pool.length) {
-            await redis.set("credentials_pool", filteredPool);
+            await mongoStore.set("credentials_pool", filteredPool);
           }
         }
       } catch (e) {
@@ -620,7 +638,7 @@ export async function PUT(req: NextRequest) {
       // Update overrides with live database stock count
       let overrides: Record<string, any> = {};
       try {
-        overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
       } catch {
         overrides = {};
       }
@@ -631,18 +649,18 @@ export async function PUT(req: NextRequest) {
         inStock: activeCount > 0,
         updatedAt: new Date().toISOString(),
       };
-      await redis.set(PRODUCT_OVERRIDES_KEY, overrides);
+      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
       // Also update custom products if custom
       let customProducts: Product[] = [];
       try {
-        customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
         const cIdx = customProducts.findIndex((p) => p.id === id);
         if (cIdx !== -1) {
           customProducts[cIdx].inventory = updatedInventory;
           customProducts[cIdx].stockCount = activeCount;
           customProducts[cIdx].inStock = activeCount > 0;
-          await redis.set(CUSTOM_PRODUCTS_KEY, customProducts);
+          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
         }
       } catch (e) {
         console.warn("Could not sync custom products list on delete:", e);
@@ -668,7 +686,7 @@ export async function PUT(req: NextRequest) {
     if (itemsToAdd.length > 0) {
       let inventory: InventoryItem[] = [];
       try {
-        inventory = (await redis.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
+        inventory = (await mongoStore.get<InventoryItem[]>(INVENTORY_KEY(id))) || [];
       } catch {
         inventory = [];
       }
@@ -698,7 +716,7 @@ export async function PUT(req: NextRequest) {
       // Sync into credentials_pool if product is discord-nitro-booster
       if (id === "discord-nitro-booster") {
         try {
-          const pool = (await redis.get<any[]>("credentials_pool")) || [];
+          const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
           const additions = newItems.map((item) => ({
             id: item.id,
             email: item.fields?.email || item.fields?.id || "NitroUser",
@@ -711,21 +729,21 @@ export async function PUT(req: NextRequest) {
             keyweb: item.fields?.keyweb,
             addedAt: item.addedAt,
           }));
-          await redis.set("credentials_pool", [...pool, ...additions]);
+          await mongoStore.set("credentials_pool", [...pool, ...additions]);
         } catch (e) {
           console.warn("Could not sync credentials_pool on stock add:", e);
         }
       }
 
       const updatedInventory = [...inventory, ...newItems];
-      await redis.set(INVENTORY_KEY(id), updatedInventory);
+      await mongoStore.set(INVENTORY_KEY(id), updatedInventory);
 
       const activeCount = updatedInventory.filter((item) => !item.claimedAt).length;
 
       // Update overrides
       let overrides: Record<string, any> = {};
       try {
-        overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
       } catch {
         overrides = {};
       }
@@ -736,18 +754,18 @@ export async function PUT(req: NextRequest) {
         inStock: activeCount > 0,
         updatedAt: nowIso,
       };
-      await redis.set(PRODUCT_OVERRIDES_KEY, overrides);
+      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
       // Also update custom products if applicable
       let customProducts: Product[] = [];
       try {
-        customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
         const cIdx = customProducts.findIndex((p) => p.id === id);
         if (cIdx !== -1) {
           customProducts[cIdx].inventory = updatedInventory;
           customProducts[cIdx].stockCount = activeCount;
           customProducts[cIdx].inStock = activeCount > 0;
-          await redis.set(CUSTOM_PRODUCTS_KEY, customProducts);
+          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
         }
       } catch (e) {
         console.warn("Could not sync custom products list on add:", e);
@@ -817,27 +835,31 @@ export async function PUT(req: NextRequest) {
     if (price !== undefined || inStock !== undefined) {
       let overrides: Record<string, any> = {};
       try {
-        overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+        overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
       } catch {
         overrides = {};
       }
+      const existing = overrides[id] || {};
+      const newInStock = inStock !== undefined ? Boolean(inStock) : existing.inStock;
       overrides[id] = {
-        ...(overrides[id] || {}),
+        ...existing,
         id,
         ...(price !== undefined ? { price: Number(price) } : {}),
-        ...(inStock !== undefined ? { inStock: Boolean(inStock) } : {}),
+        ...(inStock !== undefined ? { inStock: newInStock } : {}),
+        ...(inStock === true && (!existing.stockCount || existing.stockCount <= 0) ? { stockCount: 1, manualStock: true } : {}),
+        ...(inStock === false ? { stockCount: 0 } : {}),
         updatedAt: new Date().toISOString(),
       };
-      await redis.set(PRODUCT_OVERRIDES_KEY, overrides);
+      await mongoStore.set(PRODUCT_OVERRIDES_KEY, overrides);
 
       let customProducts: Product[] = [];
       try {
-        customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+        customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
         const cIdx = customProducts.findIndex((p) => p.id === id);
         if (cIdx !== -1) {
           if (price !== undefined) customProducts[cIdx].price = Number(price);
           if (inStock !== undefined) customProducts[cIdx].inStock = Boolean(inStock);
-          await redis.set(CUSTOM_PRODUCTS_KEY, customProducts);
+          await mongoStore.set(CUSTOM_PRODUCTS_KEY, customProducts);
         }
       } catch (e) {
         console.warn("Could not sync custom products on price change:", e);

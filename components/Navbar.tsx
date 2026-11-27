@@ -3,202 +3,223 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Zap, ShoppingBag, Terminal, ExternalLink, Menu, X } from "lucide-react";
+import {
+  ShieldCheck,
+  ShoppingBag,
+  Menu,
+  X,
+  Home,
+  Package,
+  SearchCheck,
+  LifeBuoy,
+  Lock,
+  Sun,
+  Moon,
+  Monitor,
+} from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { useCurrency } from "@/lib/currency-context";
-import { APP_CONFIG } from "@/lib/config";
+import { useTheme } from "@/lib/theme-context";
+
+const NAV_LINKS = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/products", label: "Products", icon: Package },
+  { href: "/orders/lookup", label: "Track Order", icon: SearchCheck },
+  { href: "/support", label: "Support", icon: LifeBuoy },
+];
 
 export function Navbar() {
   const pathname = usePathname();
-  const { totalItems, setIsCartOpen, openCheckoutWithCart, items } = useCart();
+  const { totalItems, setIsCartOpen } = useCart();
   const { currency, setCurrency } = useCurrency();
+  const { theme, preference, setTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
-  // Hide Navbar completely on admin routes
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 14);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (pathname?.startsWith("/admin")) {
     return null;
   }
 
-  const handleInstantCheckout = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (items.length > 0) {
-      openCheckoutWithCart();
-    } else {
-      setIsCartOpen(true);
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/products") {
+      return pathname?.startsWith("/products") || pathname?.startsWith("/product/");
     }
+    return pathname?.startsWith(href);
+  };
+
+  const cycleTheme = () => {
+    if (preference === "auto") setTheme(theme === "dark" ? "light" : "dark");
+    else if (preference === "light") setTheme("dark");
+    else setTheme("auto");
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[#0a0e16]/90 backdrop-blur-xl border-b border-[#262a33] transition-all">
-      <div className="h-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-        {/* Brand Logo & Telemetry Indicator */}
-        <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group cursor-pointer select-none">
-            <div className="w-9 h-9 rounded-lg bg-[#262a33] border border-[#464554] flex items-center justify-center group-hover:border-[#6184d8] group-hover:shadow-[0_0_12px_rgba(99,102,241,0.35)] transition-all">
-              <Zap className="w-5 h-5 text-[#6184d8] fill-[#6184d8]" />
-            </div>
-            <span className="text-xl tracking-tight text-[#dfe2ee] font-black">
-              Trinity<span className="text-[#6184d8]">mart</span>
-            </span>
-          </Link>
-
-          {/* Automated Dispatch Active Badge */}
-          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded bg-[#1c2028] border border-[#262a33]">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#4edea3] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#4edea3]" />
-            </span>
-            <span className="font-mono text-[10px] text-[#4edea3] uppercase tracking-wider font-semibold">
-              Automated Dispatch Active
-            </span>
-          </div>
-        </div>
-
-        {/* Center Nav Pill */}
-        <nav className="hidden lg:flex items-center gap-1 p-1 rounded-lg bg-[#181c24] border border-[#262a33]">
+    <header className="fixed top-0 left-0 right-0 z-50 flex flex-col items-center pointer-events-none px-3 sm:px-6">
+      {/* Top-Anchored Auto-Adapting Notch Navbar */}
+      <div
+        className={`pointer-events-auto w-full max-w-5xl rounded-b-[26px] border-x border-b transition-all duration-300 backdrop-blur-xl ${
+          scrolled
+            ? "bg-white/92 dark:bg-[#11131f]/92 border-slate-200 dark:border-white/10 shadow-[0_12px_36px_rgba(15,23,42,0.09)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)] px-4 sm:px-6 h-14"
+            : "bg-white/85 dark:bg-[#11131f]/82 border-slate-200/80 dark:border-white/10 shadow-[0_6px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.35)] px-4 sm:px-6 h-16"
+        } flex items-center justify-between gap-3`}
+      >
+        {/* Brand & Trust Pill */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/"
-            className={`px-3.5 py-1.5 rounded transition-all text-xs font-semibold ${
-              pathname === "/"
-                ? "bg-[#262a33] text-[#dfe2ee] border border-[#31353e] shadow-sm"
-                : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#1c2028]"
-            }`}
+            className="flex items-center gap-2.5 group cursor-pointer select-none"
           >
-            Storefront
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white shadow-sm shadow-blue-600/20 group-hover:scale-105 transition-transform">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col leading-none">
+              <span className="text-base sm:text-lg tracking-tight text-slate-900 dark:text-white font-extrabold">
+                Trinity<span className="text-blue-600 dark:text-pink-400">mart</span>
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                <Lock className="w-2.5 h-2.5" />
+                Verified Store
+              </span>
+            </div>
           </Link>
-          <Link
-            href="/orders/lookup"
-            className={`px-3.5 py-1.5 rounded transition-all text-xs font-semibold ${
-              pathname?.startsWith("/orders/lookup")
-                ? "bg-[#262a33] text-[#dfe2ee] border border-[#31353e] shadow-sm"
-                : "text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#1c2028]"
-            }`}
-          >
-            Track Order
-          </Link>
-          <button
-            onClick={handleInstantCheckout}
-            className="px-3.5 py-1.5 rounded text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#1c2028] transition-all text-xs font-semibold cursor-pointer"
-          >
-            Instant Checkout
-          </button>
-          <Link
-            href="/admin"
-            className="px-3.5 py-1.5 rounded text-[#c7c4d7] hover:text-[#dfe2ee] hover:bg-[#1c2028] transition-all text-xs font-semibold"
-          >
-            Admin: Stock Manager
-          </Link>
+        </div>
+
+        {/* Center Notch Navigation Links */}
+        <nav
+          aria-label="Primary Navigation"
+          className="hidden md:flex items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-white/5 border border-slate-200/70 dark:border-white/10"
+        >
+          {NAV_LINKS.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  active
+                    ? "bg-white dark:bg-white/15 text-blue-700 dark:text-white shadow-sm border border-slate-200/80 dark:border-white/15"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/10"
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    active ? "text-blue-600 dark:text-pink-400" : "text-slate-400 dark:text-slate-400"
+                  }`}
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Right Action Icons & Badges */}
-        <div className="flex items-center gap-2.5">
+        {/* Right Controls: Auto Theme + Currency + Cart + Mobile Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Auto Theme Cycle Button */}
+          <button
+            type="button"
+            onClick={cycleTheme}
+            title={`Theme: ${preference.toUpperCase()} (${theme}) — click to switch`}
+            aria-label="Toggle theme mode"
+            className="h-8 px-2.5 rounded-full bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 transition-colors flex items-center gap-1 text-[10px] font-bold cursor-pointer"
+          >
+            {preference === "auto" ? (
+              <Monitor className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : theme === "dark" ? (
+              <Moon className="w-3.5 h-3.5 text-pink-400" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
+            )}
+            <span className="hidden lg:inline uppercase">{preference}</span>
+          </button>
+
           {/* Currency Switcher */}
-          <div className="flex items-center bg-[#181c24] border border-[#262a33] rounded p-0.5">
+          <div className="flex items-center bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 rounded-full p-0.5">
             <button
+              type="button"
               onClick={() => setCurrency("INR")}
-              className={`px-2 py-0.5 rounded font-mono text-[10px] transition-all ${
+              className={`px-2 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                 currency === "INR"
-                  ? "bg-[#262a33] text-[#dfe2ee] font-bold shadow-sm"
-                  : "text-[#908fa0] hover:text-[#dfe2ee]"
+                  ? "bg-white dark:bg-white/20 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
               }`}
             >
-              INR ₹
+              ₹
             </button>
             <button
+              type="button"
               onClick={() => setCurrency("USD")}
-              className={`px-2 py-0.5 rounded font-mono text-[10px] transition-all ${
+              className={`px-2 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                 currency === "USD"
-                  ? "bg-[#262a33] text-[#dfe2ee] font-bold shadow-sm"
-                  : "text-[#908fa0] hover:text-[#dfe2ee]"
+                  ? "bg-white dark:bg-white/20 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white"
               }`}
             >
-              USD $
+              $
             </button>
           </div>
 
-          {/* Cart Trigger Button */}
+          {/* Cart Button */}
           <button
+            type="button"
             onClick={() => setIsCartOpen(true)}
-            aria-label="View Shopping Cart"
-            className="relative flex items-center gap-1.5 h-8 px-3 rounded bg-[#181c24] border border-[#262a33] text-[#dfe2ee] hover:border-[#6184d8]/60 hover:bg-[#1c2028] transition-all cursor-pointer"
+            aria-label="Open Cart"
+            className="relative flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
           >
-            <ShoppingBag className="w-4 h-4 text-[#8083ff]" />
-            <span className="hidden sm:inline font-mono text-xs font-semibold">Cart</span>
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Cart</span>
             {totalItems > 0 && (
-              <span className="font-mono text-[10px] font-bold bg-[#6184d8] text-white px-1.5 py-0.2 rounded-full">
+              <span className="text-[10px] font-bold bg-emerald-400 text-emerald-950 px-1.5 py-0.5 rounded-full leading-none">
                 {totalItems}
               </span>
             )}
           </button>
 
-          {/* Admin Terminal Link */}
-          <Link
-            href="/admin"
-            className="hidden sm:flex items-center gap-1.5 h-8 px-3 rounded bg-[#1c2028] border border-[#31353e] font-mono text-[11px] text-[#6184d8] hover:border-[#6184d8] hover:bg-[#262a33] transition-colors"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            <span>Admin</span>
-          </Link>
-
-          {/* Mobile Menu Toggle */}
+          {/* Mobile Menu Button */}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-1.5 rounded bg-[#181c24] border border-[#262a33] text-[#dfe2ee]"
-            aria-label="Toggle Navigation"
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="md:hidden p-2 rounded-full bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 transition-colors cursor-pointer"
+            aria-label="Toggle Menu"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Dropdown Notch Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#0f131c] border-b border-[#262a33] px-4 py-4 space-y-2 animate-in fade-in">
-          <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setIsCartOpen(true);
-            }}
-            className="w-full text-left flex items-center justify-between px-3 py-2 rounded-lg bg-[#262a33] text-sm font-semibold text-[#dfe2ee] border border-[#31353e]"
-          >
-            <span className="flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-[#8083ff]" />
-              <span>View Shopping Cart</span>
-            </span>
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-[#6184d8] text-white">
-              {totalItems}
-            </span>
-          </button>
-          <Link
-            href="/"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg bg-[#181c24] text-sm font-semibold text-[#dfe2ee]"
-          >
-            Storefront
-          </Link>
-          <Link
-            href="/orders/lookup"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg bg-[#181c24] text-sm font-semibold text-[#dfe2ee]"
-          >
-            Track Order
-          </Link>
-          <button
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              handleInstantCheckout(e);
-            }}
-            className="w-full text-left block px-3 py-2 rounded-lg bg-[#181c24] text-sm font-semibold text-[#dfe2ee]"
-          >
-            Instant Checkout
-          </button>
-          <Link
-            href="/admin"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-lg bg-[#181c24] text-sm font-semibold text-[#c7c4d7]"
-          >
-            Admin: Stock Manager
-          </Link>
+        <div className="pointer-events-auto md:hidden mt-2 w-full max-w-5xl rounded-2xl bg-white/95 dark:bg-[#11131f]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 shadow-xl p-3 space-y-1.5 animate-in fade-in slide-in-from-top-2">
+          {NAV_LINKS.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  active
+                    ? "bg-blue-50 dark:bg-white/10 text-blue-700 dark:text-white border border-blue-100 dark:border-white/15"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </span>
+                {active && <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-pink-400" />}
+              </Link>
+            );
+          })}
         </div>
       )}
     </header>

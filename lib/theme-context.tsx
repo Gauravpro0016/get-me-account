@@ -2,36 +2,21 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-type Theme = "dark" | "light";
+type Theme = "light" | "dark";
+type ThemePreference = "auto" | "light" | "dark";
 
 interface ThemeContextType {
   theme: Theme;
+  preference: ThemePreference;
   toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: ThemePreference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("trinitymart_theme") as Theme | null;
-      if (stored === "dark" || stored === "light") {
-        setThemeState(stored);
-        applyTheme(stored);
-      } else {
-        // default to elite dark bluish-black mode
-        setThemeState("dark");
-        applyTheme("dark");
-      }
-    } catch {
-      applyTheme("dark");
-    }
-    setMounted(true);
-  }, []);
+  const [preference, setPreference] = useState<ThemePreference>("auto");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   const applyTheme = (t: Theme) => {
     if (typeof document === "undefined") return;
@@ -59,29 +44,69 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleTheme = () => {
-    const nextTheme: Theme = theme === "dark" ? "light" : "dark";
-    setThemeState(nextTheme);
-    applyTheme(nextTheme);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    let storedPref: ThemePreference = "auto";
     try {
-      localStorage.setItem("trinitymart_theme", nextTheme);
-    } catch (e) {
-      console.warn("Could not save theme preference:", e);
+      const saved = localStorage.getItem("trinitymart_theme_pref");
+      if (saved === "light" || saved === "dark" || saved === "auto") {
+        storedPref = saved;
+      }
+    } catch {}
+
+    setPreference(storedPref);
+
+    const resolveAndApply = (pref: ThemePreference) => {
+      const resolved: Theme =
+        pref === "auto" ? (mediaQuery.matches ? "dark" : "light") : pref;
+      setThemeState(resolved);
+      applyTheme(resolved);
+    };
+
+    resolveAndApply(storedPref);
+
+    const handleSystemChange = (e: MediaQueryListEvent) => {
+      try {
+        const currentPref = localStorage.getItem("trinitymart_theme_pref");
+        if (!currentPref || currentPref === "auto") {
+          const next: Theme = e.matches ? "dark" : "light";
+          setThemeState(next);
+          applyTheme(next);
+        }
+      } catch {
+        const next: Theme = e.matches ? "dark" : "light";
+        setThemeState(next);
+        applyTheme(next);
+      }
+    };
+
+    mediaQuery.addEventListener("change", handleSystemChange);
+    return () => mediaQuery.removeEventListener("change", handleSystemChange);
+  }, []);
+
+  const setTheme = (pref: ThemePreference) => {
+    setPreference(pref);
+    try {
+      localStorage.setItem("trinitymart_theme_pref", pref);
+    } catch {}
+    if (typeof window !== "undefined") {
+      const mediaDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const resolved: Theme = pref === "auto" ? (mediaDark ? "dark" : "light") : pref;
+      setThemeState(resolved);
+      applyTheme(resolved);
     }
   };
 
-  const setTheme = (t: Theme) => {
-    setThemeState(t);
-    applyTheme(t);
-    try {
-      localStorage.setItem("trinitymart_theme", t);
-    } catch (e) {
-      console.warn("Could not save theme preference:", e);
-    }
+  const toggleTheme = () => {
+    const nextPref: ThemePreference =
+      preference === "auto" ? (theme === "dark" ? "light" : "dark") : preference === "dark" ? "light" : "dark";
+    setTheme(nextPref);
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, preference, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

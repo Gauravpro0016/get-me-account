@@ -1,10 +1,5 @@
 import { NextRequest } from "next/server";
-import { Redis } from "@upstash/redis";
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+import { mongoStore } from "@/lib/mongodb-store";
 
 export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
@@ -23,7 +18,7 @@ export function getClientIp(req: NextRequest): string {
 
 /**
  * Checks whether an incoming request exceeds the permitted rate limit.
- * Uses Upstash Redis increment with expiration.
+ * Uses MongoDB atomic increment with TTL expiration.
  */
 export async function checkRateLimit(
   req: NextRequest,
@@ -37,9 +32,9 @@ export async function checkRateLimit(
   const key = `ratelimit:${options.prefix}:${ip}`;
 
   try {
-    const current = await redis.incr(key);
+    const current = await mongoStore.incr(key);
     if (current === 1) {
-      await redis.expire(key, options.windowSeconds);
+      await mongoStore.expire(key, options.windowSeconds);
     }
 
     if (current > options.limit) {
@@ -48,7 +43,7 @@ export async function checkRateLimit(
 
     return { allowed: true, remaining: Math.max(0, options.limit - current) };
   } catch (err) {
-    console.warn(`[RATE-LIMIT] Redis error for ${key}, fail-open:`, err);
+    console.warn(`[RATE-LIMIT] MongoDB error for ${key}, fail-open:`, err);
     return { allowed: true, remaining: options.limit };
   }
 }

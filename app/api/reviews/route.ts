@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { redis } from "@/lib/fulfillment";
+import { mongoStore } from "@/lib/fulfillment";
 import { Review } from "@/lib/products";
 
 const REVIEWS_REDIS_KEY = "trinitymart_reviews";
@@ -68,15 +68,15 @@ export async function GET(req: NextRequest) {
 
     let reviews: Review[] | null = null;
     try {
-      reviews = await redis.get<Review[]>(REVIEWS_REDIS_KEY);
+      reviews = await mongoStore.get<Review[]>(REVIEWS_REDIS_KEY);
     } catch (e) {
-      console.warn("Could not read from Redis, using defaults:", e);
+      console.warn("Could not read from mongoStore, using defaults:", e);
     }
 
     if (!reviews || !Array.isArray(reviews) || reviews.length === 0) {
       reviews = DEFAULT_REVIEWS;
       try {
-        await redis.set(REVIEWS_REDIS_KEY, reviews);
+        await mongoStore.set(REVIEWS_REDIS_KEY, reviews);
       } catch (e) {
         console.warn("Could not seed Redis reviews:", e);
       }
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
 
     let existing: Review[] = [];
     try {
-      const raw = await redis.get<Review[]>(REVIEWS_REDIS_KEY);
+      const raw = await mongoStore.get<Review[]>(REVIEWS_REDIS_KEY);
       if (raw && Array.isArray(raw)) {
         existing = raw;
       } else {
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
     const updated = [newReview, ...existing];
 
     try {
-      await redis.set(REVIEWS_REDIS_KEY, updated);
+      await mongoStore.set(REVIEWS_REDIS_KEY, updated);
     } catch (e) {
       console.error("Failed to write review to Redis:", e);
       return NextResponse.json(

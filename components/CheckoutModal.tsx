@@ -522,7 +522,7 @@ export function CheckoutModal() {
           orderAmount: targetUsd,
           orderCurrency: "USD",
           userEmail: email,
-          theme: "dark",
+          theme: "light",
           onSuccess: (blockchain: string, asset: string, txid: string) => {
             console.log(
               "Atlos tx broadcast detected:",
@@ -854,40 +854,40 @@ export function CheckoutModal() {
       {/* Backdrop — Safe against accidental click closing */}
       <div
         onClick={handleBackdropClick}
-        className="fixed inset-0 bg-slate-950/80 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"
       />
 
       {/* Modal Box */}
-      <div className="relative w-full max-w-lg bg-[#0f131c] rounded-2xl shadow-2xl border border-[#262a33] text-[#dfe2ee] z-10 overflow-hidden animate-in fade-in zoom-in-95">
+      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 text-slate-900 z-10 overflow-hidden animate-in fade-in zoom-in-95">
         {/* Cancel Confirmation Prompt for Active Payment */}
         {showCancelConfirm && (
-          <div className="absolute inset-0 z-30 bg-[#0f131c]/95 backdrop-blur-md p-6 flex flex-col items-center justify-center text-center space-y-4 animate-in fade-in">
-            <div className="w-14 h-14 rounded-full bg-[#93000a]/20 text-[#ffb4ab] flex items-center justify-center border border-[#ffb4ab]/30 animate-pulse">
+          <div className="absolute inset-0 z-30 bg-white/95 backdrop-blur-md p-6 flex flex-col items-center justify-center text-center space-y-4 animate-in fade-in">
+            <div className="w-14 h-14 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200">
               <AlertCircle className="w-7 h-7" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-[#dfe2ee]">
-                Payment In Progress!
+              <h4 className="text-base font-bold text-slate-900">
+                Payment In Progress
               </h4>
-              <p className="text-xs text-[#c7c4d7] mt-1.5 max-w-sm leading-relaxed">
+              <p className="text-xs text-slate-600 mt-1.5 max-w-sm leading-relaxed">
                 If you already sent payment or opened your UPI / Crypto app,{" "}
                 <strong>rest assured:</strong> your credentials and receipt will{" "}
-                <span className="text-emerald-400 font-bold">automatically be sent to {email || "your email"}</span>{" "}
-                as soon as the gateway confirms your payment, even if you close this window now.
+                <span className="text-emerald-700 font-bold">automatically be sent to {email || "your email"}</span>{" "}
+                as soon as the gateway confirms your payment.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5 w-full max-w-xs pt-1">
               <button
                 type="button"
                 onClick={() => setShowCancelConfirm(false)}
-                className="w-full py-2.5 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
               >
-                Keep Open &amp; Enter UTR
+                Keep Open &amp; Confirm
               </button>
               <button
                 type="button"
                 onClick={handleForceClose}
-                className="w-full py-2.5 rounded-xl bg-[#93000a]/20 hover:bg-[#93000a]/40 text-[#ffb4ab] text-xs font-semibold border border-[#ffb4ab]/30 transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition-all cursor-pointer"
               >
                 Cancel Session
               </button>
@@ -896,18 +896,23 @@ export function CheckoutModal() {
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#262a33] bg-[#0a0e16]/95">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#262a33] text-[#8083ff] border border-[#31353e]">
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
               <Lock className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-bold text-[#dfe2ee]">
-              Instant Automated Checkout
-            </h3>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                Secure Instant Checkout
+              </h3>
+              <p className="text-[11px] text-emerald-700 font-medium">
+                256-Bit SSL Encrypted • 100% Buyer Protection
+              </p>
+            </div>
           </div>
           <button
             onClick={handleCloseButtonClick}
-            className="p-1.5 rounded-lg text-[#908fa0] hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
             title="Close"
           >
             <X className="w-5 h-5" />
@@ -919,54 +924,53 @@ export function CheckoutModal() {
           {paymentStatus === "idle" && (
             <form onSubmit={handleInitiatePayment} className="space-y-5">
               {/* Product preview banner */}
-              <div className="p-4 rounded-2xl bg-[#181c24] border border-[#262a33] flex items-center gap-3.5">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3.5">
                 {isSingleProduct ? (
                   <ProductIcon
                     type={checkoutProduct.iconType}
                     customLogoUrl={checkoutProduct.customLogoUrl}
                     logoSize={checkoutProduct.logoSize}
-                    className="w-12 h-12 shrink-0 rounded-xl bg-[#0f131c] border border-[#262a33] p-1"
+                    className="w-12 h-12 shrink-0 rounded-xl bg-white border border-slate-200 p-1"
                     size={22}
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-2xl bg-[#8083ff] flex items-center justify-center text-[#0d0096] font-black text-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-sm">
                     {items.length}x
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-sm font-bold text-[#dfe2ee] truncate">
+                  <h4 className="text-sm font-bold text-slate-900 truncate">
                     {currentTitle}
                   </h4>
                   <div className="flex items-baseline flex-wrap gap-2 mt-1">
-                    <span className="text-base font-black text-[#8083ff] font-mono">
+                    <span className="text-base font-black text-blue-700">
                       {formatPrice(currentTotal)}
                     </span>
                     {discountAmount > 0 && (
-                      <span className="text-xs text-[#908fa0] line-through font-mono">
+                      <span className="text-xs text-slate-400 line-through">
                         {formatPrice(rawSubtotal)}
                       </span>
                     )}
-                    <span className="text-xs text-[#908fa0] font-mono">
+                    <span className="text-xs text-slate-500">
                       {currency === "USD"
                         ? `(~₹${currentTotal} INR)`
                         : `(~$${equivalentUsd} USD)`}
                     </span>
                     {isSingleProduct && activeQuantity > 1 && (
-                      <span className="text-xs text-[#908fa0] font-mono">
-                        ({formatPrice(checkoutProduct.price)} × {activeQuantity}
-                        )
+                      <span className="text-xs text-slate-500">
+                        ({formatPrice(checkoutProduct.price)} × {activeQuantity})
                       </span>
                     )}
                     {discountAmount > 0 && (
-                      <span className="text-[10px] px-2 py-0.5 rounded font-bold text-emerald-400 bg-emerald-500/20 border border-emerald-500/30">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
                         -₹{discountAmount} COUPON
                       </span>
                     )}
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                         isOutOfStock
-                          ? "text-[#ffb4ab] bg-[#93000a]/20 border border-[#ffb4ab]/30"
-                          : "text-[#4edea3] bg-[#005236]/30 border border-[#4edea3]/30"
+                          ? "text-rose-700 bg-rose-50 border border-rose-200"
+                          : "text-emerald-700 bg-emerald-50 border border-emerald-200"
                       }`}
                     >
                       {isOutOfStock
@@ -977,21 +981,21 @@ export function CheckoutModal() {
 
                   {isSingleProduct && (
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="text-[11px] text-[#908fa0] font-medium">
+                      <span className="text-[11px] text-slate-500 font-medium">
                         Quantity:
                       </span>
-                      <div className="inline-flex items-center rounded-lg bg-[#10141d] border border-[#262a33] p-0.5">
+                      <div className="inline-flex items-center rounded-lg bg-white border border-slate-200 p-0.5">
                         <button
                           type="button"
                           disabled={activeQuantity <= 1}
                           onClick={() =>
                             setCheckoutQuantity(Math.max(1, activeQuantity - 1))
                           }
-                          className="w-6 h-6 rounded flex items-center justify-center text-xs text-[#908fa0] hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
+                          className="w-6 h-6 rounded flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors cursor-pointer"
                         >
                           -
                         </button>
-                        <span className="w-7 text-center text-xs font-bold text-[#dfe2ee] font-mono">
+                        <span className="w-7 text-center text-xs font-bold text-slate-900">
                           {activeQuantity}
                         </span>
                         <button
@@ -1006,13 +1010,13 @@ export function CheckoutModal() {
                               Math.min(maxStock, activeQuantity + 1),
                             );
                           }}
-                          className="w-6 h-6 rounded flex items-center justify-center text-xs text-[#908fa0] hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
+                          className="w-6 h-6 rounded flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 transition-colors cursor-pointer"
                         >
                           +
                         </button>
                       </div>
                       {checkoutProduct.stockCount !== undefined && (
-                        <span className="text-[10px] text-[#908fa0] font-mono">
+                        <span className="text-[10px] text-slate-500">
                           ({checkoutProduct.stockCount} in stock)
                         </span>
                       )}
@@ -1023,11 +1027,11 @@ export function CheckoutModal() {
 
               {/* Email Input */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#c7c4d7]">
-                  Recipient Email (For Keys & Credentials Delivery)
+                <label className="block text-xs font-bold text-slate-700">
+                  Delivery Email (For Instant Keys &amp; Receipt)
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#908fa0] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
@@ -1037,43 +1041,42 @@ export function CheckoutModal() {
                       if (emailError) setEmailError("");
                     }}
                     placeholder="your-email@gmail.com"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#10141d] border border-[#262a33] text-sm text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
                   />
                 </div>
                 {emailError && (
-                  <p className="text-xs text-[#ffb4ab] font-medium">
+                  <p className="text-xs text-rose-600 font-medium">
                     {emailError}
                   </p>
                 )}
-                <p className="text-[11px] text-[#908fa0]">
-                  Your credentials and order receipt will be instantly
-                  dispatched here.
+                <p className="text-[11px] text-slate-500">
+                  Your credentials and warranty receipt are sent securely to this email.
                 </p>
               </div>
 
               {/* Coupon / Promo Code Section */}
-              <div className="p-3.5 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-2">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#c7c4d7] flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-[#8083ff]" />
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-blue-600" />
                     <span>Have a Promo / Coupon Code?</span>
                   </label>
                   {appliedCoupon && (
-                    <span className="text-[10px] font-mono text-[#4edea3] font-bold bg-[#00a572]/20 px-2 py-0.5 rounded-md border border-[#00a572]/30">
+                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                       ✓ APPLIED
                     </span>
                   )}
                 </div>
 
                 {appliedCoupon ? (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
                     <div className="flex items-center gap-2">
-                      <Ticket className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <Ticket className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
-                        <div className="text-xs font-mono font-bold text-emerald-300">
+                        <div className="text-xs font-mono font-bold text-emerald-800">
                           {appliedCoupon.code}
                         </div>
-                        <div className="text-[10px] text-emerald-400/80">
+                        <div className="text-[10px] text-emerald-700">
                           {appliedCoupon.discountType === "percentage"
                             ? `${appliedCoupon.discountValue}% OFF`
                             : `Flat ₹${appliedCoupon.discountValue} OFF`}{" "}
@@ -1084,9 +1087,9 @@ export function CheckoutModal() {
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      className="text-xs text-red-400 hover:text-red-300 font-semibold px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
+                      className="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
                     >
-                      ✕ Remove
+                      Remove
                     </button>
                   </div>
                 ) : (
@@ -1106,25 +1109,25 @@ export function CheckoutModal() {
                           }
                         }}
                         placeholder="ENTER CODE (e.g. WELCOME10)"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#181c24] border border-[#262a33] text-xs font-mono text-[#dfe2ee] placeholder-[#908fa0]/50 uppercase outline-none focus:border-[#8083ff]"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-mono text-slate-900 placeholder:text-slate-400 uppercase outline-none focus:border-blue-500"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
                         disabled={couponLoading || !couponInput.trim()}
-                        className="px-4 py-2.5 rounded-xl bg-[#262a33] hover:bg-[#8083ff] hover:text-[#0d0096] disabled:opacity-40 disabled:hover:bg-[#262a33] disabled:hover:text-inherit text-[#dfe2ee] text-xs font-bold font-mono transition-all cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-blue-600 hover:text-white disabled:opacity-40 text-slate-800 text-xs font-bold transition-all cursor-pointer shrink-0"
                       >
                         {couponLoading ? "Applying…" : "Apply"}
                       </button>
                     </div>
                     {couponError && (
-                      <p className="text-xs text-[#ffb4ab] font-medium flex items-center gap-1">
+                      <p className="text-xs text-rose-600 font-medium flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{couponError}</span>
                       </p>
                     )}
                     {couponSuccessMsg && !couponError && (
-                      <p className="text-xs text-[#4edea3] font-medium flex items-center gap-1">
+                      <p className="text-xs text-emerald-700 font-medium flex items-center gap-1">
                         <CheckCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{couponSuccessMsg}</span>
                       </p>
@@ -1136,31 +1139,31 @@ export function CheckoutModal() {
               {/* Payment Gateway Method Selector */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#c7c4d7]">
-                    Select Payment Gateway
+                  <label className="block text-xs font-bold text-slate-700">
+                    Select Payment Method
                   </label>
-                  <span className="text-[10px] text-[#908fa0] font-mono">
+                  <span className="text-[11px] text-slate-500">
                     Currency: {currency}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 p-1 rounded-2xl bg-[#10141d] border border-[#262a33]">
+                <div className="grid grid-cols-2 gap-2.5 p-1 rounded-2xl bg-slate-100 border border-slate-200">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("upi")}
                     className={`py-3 px-3 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                       paymentMethod === "upi"
-                        ? "bg-[#8083ff] text-[#0d0096] font-bold shadow-lg shadow-[#8083ff]/20 border border-[#8083ff]"
-                        : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24] font-medium"
+                        ? "bg-blue-600 text-white font-bold shadow-md shadow-blue-600/20"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-white font-medium"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-black">
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Zap
-                        className={`w-3.5 h-3.5 ${paymentMethod === "upi" ? "text-[#0d0096]" : "text-amber-400"}`}
+                        className={`w-3.5 h-3.5 ${paymentMethod === "upi" ? "text-amber-300" : "text-blue-600"}`}
                       />
-                      <span>UPI (FamGateway)</span>
+                      <span>UPI Instant Pay</span>
                     </div>
-                    <span className="text-[10px] opacity-90 font-mono">
-                      ₹{currentTotal} INR • Instant QR
+                    <span className="text-[10px] opacity-90">
+                      ₹{currentTotal} INR • Zero Fee
                     </span>
                   </button>
 
@@ -1169,18 +1172,18 @@ export function CheckoutModal() {
                     onClick={() => setPaymentMethod("crypto")}
                     className={`py-3 px-3 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                       paymentMethod === "crypto"
-                        ? "bg-gradient-to-r from-amber-500 via-orange-500 to-indigo-600 text-white font-bold shadow-lg shadow-orange-500/25 border border-orange-400/40"
-                        : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24] font-medium"
+                        ? "bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-white font-medium"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-black">
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Coins
-                        className={`w-3.5 h-3.5 ${paymentMethod === "crypto" ? "text-yellow-200" : "text-amber-400"}`}
+                        className={`w-3.5 h-3.5 ${paymentMethod === "crypto" ? "text-amber-200" : "text-emerald-600"}`}
                       />
                       <span>Crypto (ATLOS)</span>
                     </div>
-                    <span className="text-[10px] opacity-90 font-mono">
-                      ${equivalentUsd} USD • 0% Fees
+                    <span className="text-[10px] opacity-90">
+                      ${equivalentUsd} USD • Global
                     </span>
                   </button>
                 </div>
@@ -1188,24 +1191,20 @@ export function CheckoutModal() {
 
               {/* Payment Methods Pill */}
               {paymentMethod === "upi" ? (
-                <div className="p-3 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between text-xs text-[#908fa0]">
+                <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between text-xs text-slate-700">
                   <div className="flex items-center gap-1.5">
-                    <QrCode className="w-4 h-4 text-[#8083ff]" />
-                    <span>Instant UPI Settlement • ₹{currentTotal} INR</span>
+                    <QrCode className="w-4 h-4 text-blue-600" />
+                    <span>Verified UPI Settlement • ₹{currentTotal} INR</span>
                   </div>
-                  <span className="font-semibold text-[#4edea3]">0% Extra</span>
+                  <span className="font-semibold text-emerald-700">0% Extra</span>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-[#181c24] border border-amber-500/25 flex items-center justify-between text-xs text-[#908fa0]">
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between text-xs text-slate-700">
                   <div className="flex items-center gap-1.5">
-                    <Coins className="w-4 h-4 text-amber-400" />
-                    <span>
-                      Non-Custodial Atlos Gateway • ${equivalentUsd} USD
-                    </span>
+                    <Coins className="w-4 h-4 text-emerald-600" />
+                    <span>Atlos Global Crypto • ${equivalentUsd} USD</span>
                   </div>
-                  <span className="font-semibold text-[#4edea3]">
-                    0% Platform Fee
-                  </span>
+                  <span className="font-semibold text-emerald-700">0% Platform Fee</span>
                 </div>
               )}
 
@@ -1213,20 +1212,20 @@ export function CheckoutModal() {
               <button
                 type="submit"
                 disabled={loading || isOutOfStock}
-                className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-extrabold text-sm shadow-xl transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   paymentMethod === "crypto"
-                    ? "bg-gradient-to-r from-amber-500 via-orange-500 to-indigo-600 text-white shadow-orange-500/25 hover:shadow-orange-500/40 hover:scale-[1.01] active:scale-[0.99]"
-                    : "bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white shadow-[#8083ff]/25 hover:shadow-[#8083ff]/40 hover:scale-[1.01] active:scale-[0.99]"
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
+                    : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
                 }`}
               >
                 {loading ? (
                   <span>
                     {paymentMethod === "crypto"
-                      ? "Initializing Atlos Crypto Session..."
-                      : "Generating Secure UPI Session..."}
+                      ? "Initializing Crypto Session..."
+                      : "Generating Secure UPI QR..."}
                   </span>
                 ) : isOutOfStock ? (
-                  <span>Product Out of Stock — Cannot Proceed</span>
+                  <span>Product Out of Stock</span>
                 ) : paymentMethod === "crypto" ? (
                   <>
                     <span>Proceed with Crypto (${equivalentUsd} USD)</span>
@@ -1234,9 +1233,7 @@ export function CheckoutModal() {
                   </>
                 ) : (
                   <>
-                    <span>
-                      Generate Instant UPI Payment (₹{currentTotal} INR)
-                    </span>
+                    <span>Pay Securely via UPI (₹{currentTotal} INR)</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -1247,23 +1244,23 @@ export function CheckoutModal() {
           {/* Pending Payment State */}
           {paymentStatus === "pending" && order && (
             <div className="space-y-4 text-center">
-              <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-500 text-xs font-semibold">
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
                 <span>Awaiting Payment Confirmation</span>
-                <span className="font-mono">
+                <span className="font-mono font-bold">
                   {Math.floor(timeLeft / 60)}:
                   {String(timeLeft % 60).padStart(2, "0")}
                 </span>
               </div>
 
               {/* Order ID & Live Tracking Card */}
-              <div className="p-3 sm:p-3.5 rounded-2xl bg-[#141923] border border-[#262f40] flex items-center justify-between gap-3 text-left shadow-lg">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-left">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#908fa0] uppercase tracking-wider">
-                    <Tag className="w-3 h-3 text-[#8083ff]" />
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    <Tag className="w-3 h-3 text-blue-600" />
                     <span>Order ID (Save to Track)</span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="font-mono font-black text-xs sm:text-sm text-[#8083ff] truncate select-all">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-blue-700 truncate select-all">
                       {order.order_id}
                     </span>
                   </div>
@@ -1272,17 +1269,16 @@ export function CheckoutModal() {
                   <button
                     type="button"
                     onClick={() => copyToClipboard(order.order_id, "active-order-id")}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#1f2430] hover:bg-[#2b3242] text-xs font-bold text-[#dfe2ee] flex items-center gap-1 border border-[#2e374a] transition-all cursor-pointer"
-                    title="Copy Order ID"
+                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1 border border-slate-200 transition-all cursor-pointer"
                   >
                     {copiedField === "active-order-id" ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-[#4edea3]" />
-                        <span className="text-[#4edea3]">Copied</span>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5 text-[#908fa0]" />
+                        <Copy className="w-3.5 h-3.5 text-slate-400" />
                         <span>Copy</span>
                       </>
                     )}
@@ -1291,8 +1287,7 @@ export function CheckoutModal() {
                     href={`/orders/lookup?orderId=${encodeURIComponent(order.order_id)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded-lg bg-[#8083ff]/15 hover:bg-[#8083ff]/25 text-[#8083ff] text-xs font-bold flex items-center gap-1 border border-[#8083ff]/30 transition-all"
-                    title="Track order status in live lookup dashboard"
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1 border border-blue-200 transition-all"
                   >
                     <span>Track</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1302,111 +1297,69 @@ export function CheckoutModal() {
 
               {paymentMethod === "crypto" ? (
                 <>
-                  {/* Auto-email on confirmation banner */}
-                  <div className="p-3 rounded-xl bg-gradient-to-r from-amber-500/15 via-indigo-500/10 to-teal-500/10 border border-amber-400/30 flex items-start gap-2.5 text-left shadow-sm">
-                    <div className="p-1 rounded-lg bg-amber-500/20 text-amber-400 shrink-0 mt-0.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-left">
+                    <div className="p-1 rounded-lg bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
                       <Mail className="w-3.5 h-3.5" />
                     </div>
                     <div className="space-y-0.5">
-                      <p className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                        <span>⚡ Safe to close window: Auto-email delivery guaranteed</span>
+                      <p className="text-[11px] font-bold text-emerald-800">
+                        Buyer Protection: Auto-email delivery guaranteed
                       </p>
-                      <p className="text-[11px] text-[#dfe2ee]/90 leading-snug">
-                        Order confirmation &amp; tracking ID <span className="font-mono font-bold text-amber-300">#{order.order_id}</span> has been dispatched to <strong className="text-emerald-400">{email || "your email"}</strong>. Once on-chain payment settles, your credentials deliver automatically.
+                      <p className="text-[11px] text-slate-700 leading-snug">
+                        Tracking ID <span className="font-mono font-bold text-blue-700">#{order.order_id}</span> sent to <strong className="text-emerald-700">{email || "your email"}</strong>. Credentials deliver automatically upon confirmation.
                       </p>
                     </div>
                   </div>
 
-                  {/* Amount to pay */}
                   <div>
-                    <span className="text-xs text-[#908fa0]">
-                      Total Payable in Crypto
-                    </span>
-                    <div className="text-3xl font-black text-amber-400 font-mono mt-0.5">
+                    <span className="text-xs text-slate-500">Total Payable in Crypto</span>
+                    <div className="text-3xl font-black text-slate-900 font-mono mt-0.5">
                       ${order.payable_amount}{" "}
-                      <span className="text-base text-[#908fa0] font-normal font-sans">
-                        USD
-                      </span>
+                      <span className="text-base text-slate-500 font-normal font-sans">USD</span>
                     </div>
-                    <span className="text-[11px] text-[#908fa0] font-mono">
-                      (Equivalent to ₹{order.amount || currentTotal} INR for{" "}
-                      {order.quantity || activeQuantity}{" "}
-                      {(order.quantity || activeQuantity) === 1
-                        ? "unit"
-                        : "units"}
-                      )
+                    <span className="text-[11px] text-slate-500">
+                      (Equivalent to ₹{order.amount || currentTotal} INR for {order.quantity || activeQuantity} {(order.quantity || activeQuantity) === 1 ? "unit" : "units"})
                     </span>
                   </div>
 
-                  {/* Mempool live detection indicator banner */}
                   {mempoolDetected && (
-                    <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold flex items-center justify-center gap-2 animate-pulse shadow-lg shadow-amber-500/20">
-                      <span>⚡</span>
-                      <span>
-                        Coin transaction detected in Mempool! Confirming
-                        on-chain...
-                      </span>
+                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center justify-center gap-2 animate-pulse">
+                      <span>⚡ Transaction detected! Confirming on-chain...</span>
                     </div>
                   )}
 
-                  {/* Atlos Pay Launch Card */}
-                  <div className="p-5 rounded-2xl bg-[#181c24] border border-[#262a33] flex flex-col items-center justify-center space-y-3.5">
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center justify-center space-y-3.5">
                     <button
                       type="button"
                       onClick={() => handleOpenAtlosModal()}
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-indigo-600 hover:from-amber-400 hover:to-orange-500 text-white text-xs font-black flex items-center justify-center gap-2 transition-all shadow-xl shadow-orange-500/25 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                      className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
                     >
-                      <Coins className="w-4 h-4 text-yellow-200" />
-                      <span>
-                        Open Atlos Crypto Checkout (Select Coin &amp; Wallet)
-                      </span>
-                      <ExternalLink className="w-3.5 h-3.5 text-white/80" />
+                      <Coins className="w-4 h-4" />
+                      <span>Open Atlos Crypto Checkout</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </button>
 
-                    <div className="w-full flex items-center justify-center gap-1.5 flex-wrap text-[11px] text-[#dfe2ee] font-mono pt-1">
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        USDT
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        USDC
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        BTC
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        ETH
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        SOL
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        LTC
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#10141d] border border-[#262a33]">
-                        TRX
-                      </span>
+                    <div className="w-full flex items-center justify-center gap-1.5 flex-wrap text-[11px] text-slate-700 font-mono pt-1">
+                      {["USDT", "USDC", "BTC", "ETH", "SOL", "LTC", "TRX"].map((coin) => (
+                        <span key={coin} className="px-2 py-0.5 rounded-md bg-white border border-slate-200">
+                          {coin}
+                        </span>
+                      ))}
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#4edea3]">
-                      <span className="w-2 h-2 rounded-full bg-[#4edea3] animate-ping" />
-                      <span>
-                        Auto-detecting incoming coin on blockchain every 2.5s
-                      </span>
+                    <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                      <span>Auto-checking blockchain confirmation every 2.5s</span>
                     </div>
                   </div>
 
-                  {/* Blockchain Transaction Hash / TxID Verification Section */}
-                  <div className="p-4 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-3 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-left">
                     <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="crypto-hash-input"
-                        className="text-xs font-bold text-[#dfe2ee] flex items-center gap-1.5"
-                      >
-                        <span>🔗</span> Sent Crypto? Enter Blockchain Tx Hash
-                        (TxID):
+                      <label htmlFor="crypto-hash-input" className="text-xs font-bold text-slate-800">
+                        Sent Crypto? Enter Tx Hash (TxID):
                       </label>
-                      <span className="text-[10px] text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 font-mono">
-                        Instant Auto-Verify
+                      <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        Auto-Verify
                       </span>
                     </div>
 
@@ -1420,90 +1373,55 @@ export function CheckoutModal() {
                           if (cryptoHashError) setCryptoHashError("");
                         }}
                         placeholder="0x... or Solana / BTC TxID"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/50 text-xs font-mono outline-none focus:border-amber-400 transition-colors"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 text-xs font-mono outline-none focus:border-blue-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleConfirmWithCryptoHash()}
                         disabled={verifyingCryptoHash}
-                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-amber-500 to-teal-600 hover:from-amber-400 hover:to-teal-500 disabled:opacity-50 text-white flex items-center justify-center gap-1.5 transition-all shadow-md shadow-amber-500/25 cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
                       >
                         {verifyingCryptoHash ? (
-                          <>
-                            <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                            <span>Verifying Tx…</span>
-                          </>
+                          <span>Verifying Tx…</span>
                         ) : (
-                          <>
-                            <span>⚡ Verify TxID &amp; Claim</span>
-                          </>
+                          <span>Verify &amp; Claim</span>
                         )}
                       </button>
                     </div>
 
                     {cryptoHashError && (
-                      <p className="text-xs text-[#ffb4ab] font-semibold flex items-center gap-1">
-                        <span>⚠️</span> {cryptoHashError}
-                      </p>
+                      <p className="text-xs text-rose-600 font-semibold">{cryptoHashError}</p>
                     )}
-
-                    <p className="text-[11px] text-[#908fa0]">
-                      After sending coin from MetaMask, Phantom, Trust Wallet,
-                      Binance, or your exchange, copy the Transaction Hash
-                      (TxID) and paste here for instant verification.
-                    </p>
                   </div>
                 </>
               ) : (
                 <>
-                  {/* Auto-email on UPI payment banner */}
-                  <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-500/15 via-[#8083ff]/10 to-teal-500/10 border border-emerald-400/30 flex items-start gap-2.5 text-left shadow-sm">
-                    <div className="p-1 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0 mt-0.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-left">
+                    <div className="p-1 rounded-lg bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
                       <Mail className="w-3.5 h-3.5" />
                     </div>
                     <div className="space-y-0.5">
-                      <p className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
-                        <span>⚡ Safe to close window: Auto-email delivery guaranteed</span>
+                      <p className="text-[11px] font-bold text-emerald-800">
+                        Buyer Protection: Auto-email delivery guaranteed
                       </p>
-                      <p className="text-[11px] text-[#dfe2ee]/90 leading-snug">
-                        Order confirmation &amp; tracking ID <span className="font-mono font-bold text-emerald-300">#{order.order_id}</span> has been dispatched to <strong className="text-emerald-400">{email || "your email"}</strong>. Once UPI payment settles, your credentials deliver automatically.
+                      <p className="text-[11px] text-slate-700 leading-snug">
+                        Tracking ID <span className="font-mono font-bold text-blue-700">#{order.order_id}</span> sent to <strong className="text-emerald-700">{email || "your email"}</strong>. Credentials deliver automatically upon UPI settlement.
                       </p>
                     </div>
                   </div>
 
-                  {/* Amount to pay */}
                   <div>
-                    <span className="text-xs text-[#908fa0]">
-                      Amount Payable via UPI
-                    </span>
-                    <div className="text-3xl font-black text-[#dfe2ee] font-mono mt-0.5">
+                    <span className="text-xs text-slate-500">Amount Payable via UPI</span>
+                    <div className="text-3xl font-black text-slate-900 mt-0.5">
                       ₹{order.payable_amount || order.amount || currentTotal}{" "}
-                      <span className="text-base text-[#908fa0] font-normal font-sans">
-                        INR
-                      </span>
+                      <span className="text-base text-slate-500 font-normal">INR</span>
                     </div>
-                    <span className="text-[11px] text-[#908fa0] font-mono">
-                      (~${equivalentUsd} USD)
-                    </span>
-                    {(order.quantity || activeQuantity) > 1 && (
-                      <span className="text-[11px] text-[#908fa0] font-mono block mt-0.5">
-                        ({order.quantity || activeQuantity} units @ ₹
-                        {Math.round(
-                          Number(
-                            order.payable_amount ||
-                              order.amount ||
-                              currentTotal,
-                          ) / (order.quantity || activeQuantity),
-                        )}{" "}
-                        each)
-                      </span>
-                    )}
+                    <span className="text-[11px] text-slate-500">(~${equivalentUsd} USD)</span>
                   </div>
 
-                  {/* UPI QR Display or UPI link */}
-                  <div className="p-5 rounded-2xl bg-[#181c24] border border-[#262a33] flex flex-col items-center justify-center space-y-3">
+                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center justify-center space-y-3">
                     {order.qr_url ? (
-                      <div className="relative w-48 h-48 rounded-xl overflow-hidden shadow-md bg-white p-1">
+                      <div className="relative w-48 h-48 rounded-2xl overflow-hidden shadow-sm bg-white border border-slate-200 p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={order.qr_url}
@@ -1512,40 +1430,30 @@ export function CheckoutModal() {
                         />
                       </div>
                     ) : (
-                      <div className="w-44 h-44 rounded-2xl bg-[#10141d] border-2 border-dashed border-[#8083ff]/40 flex flex-col items-center justify-center p-4">
-                        <QrCode className="w-16 h-16 text-[#8083ff] mb-2 animate-pulse" />
-                        <span className="text-xs font-bold text-[#dfe2ee]">
-                          Scan with any UPI App
-                        </span>
-                        <span className="text-[11px] text-[#908fa0] font-mono">
+                      <div className="w-44 h-44 rounded-2xl bg-white border-2 border-dashed border-blue-300 flex flex-col items-center justify-center p-4">
+                        <QrCode className="w-16 h-16 text-blue-600 mb-2 animate-pulse" />
+                        <span className="text-xs font-bold text-slate-900">Scan with any UPI App</span>
+                        <span className="text-[11px] text-slate-500 font-mono">
                           {order.upi_id || "trinitymart@upi"}
-                        </span>
-                        <span className="text-[10px] text-[#8083ff] font-mono mt-1">
-                          Ref Order: #{order.order_id}
                         </span>
                       </div>
                     )}
 
-                    {/* Mobile Intent link */}
                     <a
                       href={order.upi_intent || "#"}
-                      className="w-full py-2.5 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <Smartphone className="w-4 h-4" />
                       <span>Open in UPI App (GPay / PhonePe / Paytm)</span>
                     </a>
                   </div>
 
-                  {/* Bank Reference / UTR Input Section */}
-                  <div className="p-4 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-3 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-left">
                     <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="utr-input"
-                        className="text-xs font-bold text-[#dfe2ee] flex items-center gap-1.5"
-                      >
-                        <span>🏦</span> Paid via UPI? Enter Bank UTR / Ref ID:
+                      <label htmlFor="utr-input" className="text-xs font-bold text-slate-800">
+                        Paid via UPI? Enter 12-Digit UTR / Ref ID:
                       </label>
-                      <span className="text-[10px] text-[#8083ff] font-semibold bg-[#8083ff]/10 px-2 py-0.5 rounded-full border border-[#8083ff]/20 font-mono">
+                      <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                         Instant Delivery
                       </span>
                     </div>
@@ -1560,38 +1468,21 @@ export function CheckoutModal() {
                           setVerificationError("");
                         }}
                         placeholder="12-digit UTR (e.g. 423456789012)"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/50 text-xs font-mono outline-none focus:border-[#8083ff] transition-colors"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 text-xs font-mono outline-none focus:border-blue-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleConfirmWithUtr()}
                         disabled={verifyingPayment}
-                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-[#4edea3] hover:bg-[#3ec48e] text-[#003822] disabled:opacity-50 flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#4edea3]/20 cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
                       >
-                        {verifyingPayment ? (
-                          <>
-                            <span className="w-3.5 h-3.5 border-2 border-[#003822]/40 border-t-[#003822] rounded-full animate-spin" />
-                            <span>Verifying DB…</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>✅ Confirm &amp; Claim</span>
-                          </>
-                        )}
+                        {verifyingPayment ? <span>Verifying…</span> : <span>Confirm &amp; Claim</span>}
                       </button>
                     </div>
 
                     {verificationError && (
-                      <p className="text-xs text-[#ffb4ab] font-semibold flex items-center gap-1">
-                        <span>⚠️</span> {verificationError}
-                      </p>
+                      <p className="text-xs text-rose-600 font-semibold">{verificationError}</p>
                     )}
-
-                    <p className="text-[11px] text-[#908fa0]">
-                      After completing payment in Google Pay / PhonePe / Paytm,
-                      copy the 12-digit UPI Transaction ID or Bank UTR and paste
-                      above.
-                    </p>
                   </div>
                 </>
               )}
@@ -1601,30 +1492,27 @@ export function CheckoutModal() {
           {/* Success State */}
           {paymentStatus === "success" && (
             <div className="space-y-5 text-center">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto animate-bounce">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto animate-bounce">
                 <CheckCircle className="w-10 h-10" />
               </div>
 
               <div>
-                <h4 className="text-xl font-black text-slate-900 dark:text-white">
-                  Payment Verified!
+                <h4 className="text-xl font-black text-slate-900">
+                  Payment Verified &amp; Delivered!
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Your credentials have been generated and dispatched to{" "}
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {email}
-                  </span>
+                <p className="text-xs text-slate-600 mt-1">
+                  Your credentials are ready below and have been emailed to{" "}
+                  <span className="font-semibold text-slate-900">{email}</span>
                 </p>
               </div>
 
-              {/* Order ID & Live Tracking Reference on Success */}
               {(order?.order_id || cryptoOrder?.order_id) && (
-                <div className="p-3.5 rounded-2xl bg-[#141923] border border-[#262f40] flex items-center justify-between gap-3 text-left">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-left">
                   <div className="min-w-0 flex-1">
-                    <span className="text-[10px] uppercase font-bold text-[#908fa0] tracking-wider block">
+                    <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block">
                       Order ID (Save for Tracking &amp; Warranty)
                     </span>
-                    <span className="font-mono font-bold text-xs sm:text-sm text-[#4edea3] truncate block mt-0.5 select-all">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-emerald-700 truncate block mt-0.5 select-all">
                       {order?.order_id || cryptoOrder?.order_id}
                     </span>
                   </div>
@@ -1637,17 +1525,16 @@ export function CheckoutModal() {
                           "success-order-id",
                         )
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-[#1f2430] hover:bg-[#2b3242] text-xs font-bold text-[#dfe2ee] flex items-center gap-1 border border-[#2e374a] transition-all cursor-pointer"
-                      title="Copy Order ID"
+                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1 border border-slate-200 cursor-pointer"
                     >
                       {copiedField === "success-order-id" ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-[#4edea3]" />
-                          <span className="text-[#4edea3]">Copied</span>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700">Copied</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5 text-[#908fa0]" />
+                          <Copy className="w-3.5 h-3.5 text-slate-400" />
                           <span>Copy</span>
                         </>
                       )}
@@ -1656,85 +1543,63 @@ export function CheckoutModal() {
                       href={`/orders/lookup?orderId=${encodeURIComponent(order?.order_id || cryptoOrder?.order_id || "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-bold flex items-center gap-1 border border-emerald-500/30 transition-all"
-                      title="Open Track Order page"
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex items-center gap-1 border border-emerald-200"
                     >
-                      <span>Track Order</span>
+                      <span>Track</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 </div>
               )}
 
-              {/* Delivered Credentials Card */}
-              {((deliveredList && deliveredList.length > 0) ||
-                deliveredCreds) && (
+              {((deliveredList && deliveredList.length > 0) || deliveredCreds) && (
                 <div className="space-y-3 text-left">
-                  {(deliveredList && deliveredList.length > 0
-                    ? deliveredList
-                    : [deliveredCreds!]
-                  ).map((cred, idx) => {
+                  {(deliveredList && deliveredList.length > 0 ? deliveredList : [deliveredCreds!]).map((cred, idx) => {
                     const itemTitle =
                       cred.productName ||
-                      (deliveredList.length > 1
-                        ? `Unit #${idx + 1}`
-                        : currentTitle);
+                      (deliveredList.length > 1 ? `Unit #${idx + 1}` : currentTitle);
                     const accountId =
                       cred.fields?.id ||
                       cred.fields?.username ||
                       cred.fields?.login ||
-                      (cred.email &&
-                      cred.email !== email &&
-                      !cred.email.includes("@")
+                      (cred.email && cred.email !== email && !cred.email.includes("@")
                         ? cred.email
-                        : cred.fields?.email ||
-                          (cred.email !== email ? cred.email : ""));
+                        : cred.fields?.email || (cred.email !== email ? cred.email : ""));
                     const password =
-                      cred.fields?.password ||
-                      cred.password ||
-                      cred.emailPassword;
-                    const token =
-                      cred.fields?.token || cred.token || cred.fields?.key;
+                      cred.fields?.password || cred.password || cred.emailPassword;
+                    const token = cred.fields?.token || cred.token || cred.fields?.key;
                     const pin =
-                      cred.fields?.pin ||
-                      cred.twoFactorKey ||
-                      cred.fields?.["2fa"];
+                      cred.fields?.pin || cred.twoFactorKey || cred.fields?.["2fa"];
 
                     return (
                       <div
                         key={cred.id || idx}
-                        className="p-4 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-2.5"
+                        className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5"
                       >
-                        <div className="flex items-center justify-between text-xs font-bold text-[#4edea3] pb-1.5 border-b border-[#262a33]">
+                        <div className="flex items-center justify-between text-xs font-bold text-emerald-700 pb-1.5 border-b border-slate-200">
                           <span className="flex items-center gap-1.5">
                             <Zap className="w-3.5 h-3.5" />
                             {itemTitle}
                           </span>
-                          <span className="text-[10px] bg-[#005236]/30 text-[#4edea3] border border-[#4edea3]/30 px-2 py-0.5 rounded-full font-semibold">
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">
                             Active Warranty
                           </span>
                         </div>
 
-                        {/* Account ID / Username */}
                         {accountId && (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-[#10141d] border border-[#262a33]">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                             <div className="text-xs">
-                              <span className="text-[#908fa0] block text-[10px] font-bold">
+                              <span className="text-slate-500 block text-[10px] font-bold">
                                 ACCOUNT ID / USERNAME
                               </span>
-                              <span className="font-mono font-bold text-[#dfe2ee]">
-                                {accountId}
-                              </span>
+                              <span className="font-mono font-bold text-slate-900">{accountId}</span>
                             </div>
                             <button
-                              onClick={() =>
-                                copyToClipboard(accountId, `id-${idx}`)
-                              }
-                              className="p-1.5 text-[#908fa0] hover:text-[#8083ff] cursor-pointer"
-                              title="Copy ID"
+                              onClick={() => copyToClipboard(accountId, `id-${idx}`)}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
                             >
                               {copiedField === `id-${idx}` ? (
-                                <Check className="w-4 h-4 text-[#4edea3]" />
+                                <Check className="w-4 h-4 text-emerald-600" />
                               ) : (
                                 <Copy className="w-4 h-4" />
                               )}
@@ -1742,26 +1607,20 @@ export function CheckoutModal() {
                           </div>
                         )}
 
-                        {/* Password */}
                         {password && (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-[#10141d] border border-[#262a33]">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                             <div className="text-xs">
-                              <span className="text-[#908fa0] block text-[10px] font-bold">
+                              <span className="text-slate-500 block text-[10px] font-bold">
                                 PASSWORD / ACCESS
                               </span>
-                              <span className="font-mono font-bold text-[#dfe2ee]">
-                                {password}
-                              </span>
+                              <span className="font-mono font-bold text-slate-900">{password}</span>
                             </div>
                             <button
-                              onClick={() =>
-                                copyToClipboard(password, `pass-${idx}`)
-                              }
-                              className="p-1.5 text-[#908fa0] hover:text-[#8083ff] cursor-pointer"
-                              title="Copy Password"
+                              onClick={() => copyToClipboard(password, `pass-${idx}`)}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
                             >
                               {copiedField === `pass-${idx}` ? (
-                                <Check className="w-4 h-4 text-[#4edea3]" />
+                                <Check className="w-4 h-4 text-emerald-600" />
                               ) : (
                                 <Copy className="w-4 h-4" />
                               )}
@@ -1769,26 +1628,20 @@ export function CheckoutModal() {
                           </div>
                         )}
 
-                        {/* License Key / Token */}
                         {token && (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-[#10141d] border border-[#262a33]">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                             <div className="text-xs">
-                              <span className="text-[#908fa0] block text-[10px] font-bold">
+                              <span className="text-slate-500 block text-[10px] font-bold">
                                 LICENSE KEY / CODE
                               </span>
-                              <span className="font-mono font-bold text-[#dfe2ee] break-all">
-                                {token}
-                              </span>
+                              <span className="font-mono font-bold text-slate-900 break-all">{token}</span>
                             </div>
                             <button
-                              onClick={() =>
-                                copyToClipboard(token, `token-${idx}`)
-                              }
-                              className="p-1.5 text-[#908fa0] hover:text-[#8083ff] cursor-pointer"
-                              title="Copy Key"
+                              onClick={() => copyToClipboard(token, `token-${idx}`)}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
                             >
                               {copiedField === `token-${idx}` ? (
-                                <Check className="w-4 h-4 text-[#4edea3]" />
+                                <Check className="w-4 h-4 text-emerald-600" />
                               ) : (
                                 <Copy className="w-4 h-4" />
                               )}
@@ -1796,24 +1649,20 @@ export function CheckoutModal() {
                           </div>
                         )}
 
-                        {/* 2FA / PIN */}
                         {pin && (
-                          <div className="flex items-center justify-between p-2 rounded-lg bg-[#10141d] border border-[#262a33]">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
                             <div className="text-xs">
-                              <span className="text-[#908fa0] block text-[10px] font-bold">
+                              <span className="text-slate-500 block text-[10px] font-bold">
                                 2FA / PIN CODE
                               </span>
-                              <span className="font-mono font-bold text-[#dfe2ee]">
-                                {pin}
-                              </span>
+                              <span className="font-mono font-bold text-slate-900">{pin}</span>
                             </div>
                             <button
                               onClick={() => copyToClipboard(pin, `pin-${idx}`)}
-                              className="p-1.5 text-[#908fa0] hover:text-[#8083ff] cursor-pointer"
-                              title="Copy PIN"
+                              className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
                             >
                               {copiedField === `pin-${idx}` ? (
-                                <Check className="w-4 h-4 text-[#4edea3]" />
+                                <Check className="w-4 h-4 text-emerald-600" />
                               ) : (
                                 <Copy className="w-4 h-4" />
                               )}
@@ -1821,7 +1670,6 @@ export function CheckoutModal() {
                           </div>
                         )}
 
-                        {/* Additional Custom Options & Credential Fields */}
                         {cred.fields &&
                           Object.entries(cred.fields).map(([k, v]) => {
                             if (
@@ -1854,25 +1702,22 @@ export function CheckoutModal() {
                             return (
                               <div
                                 key={k}
-                                className="flex items-center justify-between p-2 rounded-lg bg-[#10141d] border border-[#262a33]"
+                                className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200"
                               >
                                 <div className="text-xs min-w-0 pr-2">
-                                  <span className="text-[#908fa0] block text-[10px] font-bold uppercase truncate">
+                                  <span className="text-slate-500 block text-[10px] font-bold uppercase truncate">
                                     {k}
                                   </span>
-                                  <span className="font-mono font-bold text-[#dfe2ee] break-all">
+                                  <span className="font-mono font-bold text-slate-900 break-all">
                                     {valStr}
                                   </span>
                                 </div>
                                 <button
-                                  onClick={() =>
-                                    copyToClipboard(valStr, copyKey)
-                                  }
-                                  className="p-1.5 text-[#908fa0] hover:text-[#8083ff] cursor-pointer shrink-0"
-                                  title={`Copy ${k}`}
+                                  onClick={() => copyToClipboard(valStr, copyKey)}
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer shrink-0"
                                 >
                                   {copiedField === copyKey ? (
-                                    <Check className="w-4 h-4 text-[#4edea3]" />
+                                    <Check className="w-4 h-4 text-emerald-600" />
                                   ) : (
                                     <Copy className="w-4 h-4" />
                                   )}
@@ -1886,34 +1731,30 @@ export function CheckoutModal() {
                 </div>
               )}
 
-              {/* Action buttons */}
               <div className="space-y-2">
                 {(order?.order_id || cryptoOrder?.order_id) && (
                   <a
                     href={`/orders/lookup?orderId=${encodeURIComponent(order?.order_id || cryptoOrder?.order_id || "")}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#1c2230] hover:bg-[#262e40] border border-[#2e394e] text-[#dfe2ee] text-xs font-bold transition-all"
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-all"
                   >
-                    <span>🔍 View Order Details &amp; Track Status</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#8083ff]" />
+                    <span>View Order Details &amp; Track Status</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
                   </a>
                 )}
 
                 <a
-                  href={APP_CONFIG.discordLink || "/discord"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#5865F2] hover:bg-[#4752c4] text-white text-xs font-bold transition-all"
+                  href="/support"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all"
                 >
                   <Headset className="w-4 h-4" />
-                  <span>Join Discord for 24/7 Warranty Support</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Need Help? Contact 24/7 Support</span>
                 </a>
 
                 <button
                   onClick={handleClose}
-                  className="w-full py-2.5 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#dfe2ee] text-xs font-bold transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
                 >
                   Done &amp; Continue Shopping
                 </button>
@@ -1924,31 +1765,29 @@ export function CheckoutModal() {
           {/* Failed State */}
           {paymentStatus === "failed" && (
             <div className="space-y-4 text-center">
-              <div className="w-14 h-14 rounded-full bg-[#93000a]/20 text-[#ffb4ab] border border-[#ffb4ab]/30 flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto">
                 <AlertCircle className="w-8 h-8" />
               </div>
-              <h4 className="text-lg font-bold text-[#dfe2ee]">
+              <h4 className="text-lg font-bold text-slate-900">
                 Payment Not Completed
               </h4>
-              <p className="text-xs text-[#908fa0] max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 max-w-sm mx-auto">
                 {failReason ||
                   "The payment session expired or was interrupted. No charges were made."}
               </p>
               <div className="flex gap-2 pt-2">
                 <button
                   onClick={() => setPaymentStatus("idle")}
-                  className="flex-1 py-3 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white text-xs font-bold cursor-pointer"
+                  className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
                 >
                   Try Again
                 </button>
                 <a
-                  href={APP_CONFIG.discordLink || "/discord"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-3 rounded-xl bg-[#181c24] border border-[#262a33] text-[#dfe2ee] hover:bg-[#262a33] text-xs font-bold flex items-center justify-center gap-1.5"
+                  href="/support"
+                  className="flex-1 py-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-200 text-xs font-bold flex items-center justify-center gap-1.5"
                 >
                   <Headset className="w-3.5 h-3.5" />
-                  <span>Get Help on Discord</span>
+                  <span>Get Support</span>
                 </a>
               </div>
             </div>

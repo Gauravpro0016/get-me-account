@@ -802,8 +802,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
     setEditCategory(prod.category || "Gaming");
     setEditPrice(String(prod.price));
     setEditOriginalPrice(prod.originalPrice ? String(prod.originalPrice) : "");
-    setEditStockCount(String(prod.stockCount ?? 0));
-    setEditInStock(prod.inStock ?? true);
+    const activeUnits = (prod.inventory && prod.inventory.length > 0 ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
+    setEditStockCount(String(activeUnits));
+    setEditInStock(prod.inStock ?? activeUnits > 0);
     setEditBadge(prod.badge || "None");
     setEditDeliveryType(prod.deliveryType || "Instant Account ID + Pass");
     setEditWarranty(prod.warranty || "Full Replacement Warranty");
@@ -870,7 +871,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
           category: editCategory,
           price: Number(editPrice),
           originalPrice: editOriginalPrice ? Number(editOriginalPrice) : Number(editPrice),
-          stockCount: Math.max(0, Number(editStockCount) || 0),
+          stockCount: editInStock ? Math.max(1, Number(editStockCount) || 1) : 0,
           inStock: editInStock,
           badge: editBadge,
           deliveryType: editDeliveryType,
@@ -1018,6 +1019,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         type: "success",
         text: "Credential successfully removed from database!",
       });
+      await loadProducts();
     } catch (err: any) {
       alert(err.message || "Failed to delete credential");
     } finally {
@@ -1130,6 +1132,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
       // Automatically switch to "view" tab to see newly added credentials
       setStockModalTab("view");
+      await loadProducts();
     } catch (err: any) {
       setStockBulkError(err.message || "Failed to update stock");
       setStatusMsg({
@@ -1180,29 +1183,29 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
   });
 
   return (
-    <div className="space-y-6 text-[#dfe2ee]">
+    <div className="space-y-6 text-slate-900 dark:text-slate-100">
       {/* Top Banner and Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-[#181c24] border border-[#262a33] shadow-lg">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-lg">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="p-1 rounded bg-[#262a33] text-[#8083ff] border border-[#31353e]">
+            <span className="p-1 rounded bg-slate-100 dark:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15">
               <Package className="w-3.5 h-3.5" />
             </span>
-            <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-[#8083ff]">
+            <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
               Trinitymart Product Operations
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#dfe2ee] tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
             Inventory &amp; Stock Catalog
           </h2>
-          <p className="font-mono text-xs text-[#908fa0] mt-1">
+          <p className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-1">
             Publish accounts, restock credentials, configure custom fields, or hide products.
           </p>
         </div>
 
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono font-bold text-xs sm:text-sm shadow-lg shadow-[#8083ff]/20 active:scale-95 transition-all cursor-pointer shrink-0"
+          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs sm:text-sm shadow-lg shadow-[#8083ff]/20 active:scale-95 transition-all cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add New Product</span>
@@ -1213,12 +1216,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         <div
           className={`p-4 rounded-xl border flex items-center justify-between text-xs font-mono font-bold ${
             statusMsg.type === "success"
-              ? "bg-[#00a572]/15 border-[#00a572]/30 text-[#4edea3]"
-              : "bg-[#93000a]/20 border-[#ffb4ab]/30 text-[#ffb4ab]"
+              ? "bg-emerald-600/15 border-emerald-500/30 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400"
+              : "bg-rose-50 dark:bg-rose-500/15 border-rose-300/30 dark:border-rose-400/30 text-rose-600 dark:text-rose-300"
           }`}
         >
           <span>{statusMsg.text}</span>
-          <button onClick={() => setStatusMsg(null)} className="underline text-[#908fa0] hover:text-[#dfe2ee]">
+          <button onClick={() => setStatusMsg(null)} className="underline text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100">
             Dismiss
           </button>
         </div>
@@ -1226,17 +1229,17 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
       {/* View Mode Tabs (Active vs Removed) */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-[#181c24] border border-[#262a33]">
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
           <button
             onClick={() => setViewMode("active")}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
               viewMode === "active"
-                ? "bg-[#8083ff] text-[#0d0096] shadow-md"
-                : "text-[#c7c4d7] hover:text-[#dfe2ee]"
+                ? "bg-blue-600 text-white shadow-md"
+                : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100"
             }`}
           >
             <span>Active Products</span>
-            <span className="bg-[#0f131c] px-2 py-0.5 rounded-full text-[10px] text-[#dfe2ee]">
+            <span className="bg-slate-50 dark:bg-[#0d0f1a] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
               {activeProducts.length}
             </span>
           </button>
@@ -1245,22 +1248,22 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             onClick={() => setViewMode("removed")}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
               viewMode === "removed"
-                ? "bg-[#93000a]/40 text-[#ffb4ab] border border-[#ffb4ab]/30 shadow-md"
-                : "text-[#c7c4d7] hover:text-[#dfe2ee]"
+                ? "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-300/30 dark:border-rose-400/30 shadow-md"
+                : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100"
             }`}
           >
             <span>Removed / Unlisted</span>
-            <span className="bg-[#0f131c] px-2 py-0.5 rounded-full text-[10px] text-[#dfe2ee]">
+            <span className="bg-slate-50 dark:bg-[#0d0f1a] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
               {removedProducts.length}
             </span>
           </button>
         </div>
 
-        <div className="font-mono text-xs text-[#908fa0]">
+        <div className="font-mono text-xs text-slate-500 dark:text-slate-400">
           {viewMode === "active" ? (
             <span>Live products displayed on storefront catalog.</span>
           ) : (
-            <span className="text-[#ffb4ab]">
+            <span className="text-rose-600 dark:text-rose-300">
               These products are unlisted and hidden from buyer views.
             </span>
           )}
@@ -1268,15 +1271,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#181c24] border border-[#262a33]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-[#908fa0] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search products by title or category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 font-mono focus:outline-none focus:border-[#8083ff]"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-blue-500 dark:border-blue-400"
           />
         </div>
 
@@ -1287,8 +1290,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap transition-all ${
                 categoryFilter === cat
-                  ? "bg-[#8083ff] text-[#0d0096]"
-                  : "bg-[#0f131c] text-[#c7c4d7] hover:text-[#dfe2ee] border border-[#262a33]"
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-50 dark:bg-[#0d0f1a] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
               }`}
             >
               {cat}
@@ -1299,8 +1302,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
       {/* Products Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="text-center py-16 p-8 rounded-2xl bg-[#181c24] border border-[#262a33] space-y-3">
-          <p className="font-mono text-sm font-bold text-[#908fa0]">
+        <div className="text-center py-16 p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3">
+          <p className="font-mono text-sm font-bold text-slate-500 dark:text-slate-400">
             {viewMode === "active"
               ? "No active products found matching filters."
               : "No removed or unlisted products."}
@@ -1311,7 +1314,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
           {filteredProducts.map((prod) => (
             <div
               key={prod.id}
-              className="p-5 rounded-2xl bg-[#181c24] border border-[#262a33] hover:border-[#8083ff]/40 transition-all space-y-4 shadow-xl relative overflow-hidden group"
+              className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 hover:border-blue-500/40 dark:border-blue-400/40 transition-all space-y-4 shadow-xl relative overflow-hidden group"
               style={
                 prod.customBgUrl
                   ? {
@@ -1329,21 +1332,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     type={prod.iconType}
                     customLogoUrl={prod.customLogoUrl}
                     logoSize={prod.logoSize}
-                    className="w-12 h-12 shrink-0 rounded-xl bg-[#0f131c] border border-[#262a33] p-1.5"
+                    className="w-12 h-12 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1.5"
                     size={22}
                   />
                   <div className="min-w-0">
-                    <h3 className="text-sm font-black text-[#dfe2ee] truncate" title={prod.name}>
+                    <h3 className="text-sm font-black text-slate-900 dark:text-slate-100 truncate" title={prod.name}>
                       {prod.name}
                     </h3>
                     <div className="flex items-baseline gap-2 mt-1 font-mono">
-                      <span className="text-sm font-black text-[#8083ff]">
+                      <span className="text-sm font-black text-blue-600 dark:text-blue-400">
                         ₹{prod.price}
                       </span>
-                      <span className="text-[11px] text-[#908fa0]">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
                         (~${(prod.price * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD)
                       </span>
-                      <span className="text-[9px] uppercase font-bold text-[#c7c4d7] bg-[#262a33] px-1.5 py-0.5 rounded">
+                      <span className="text-[9px] uppercase font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded">
                         {prod.category}
                       </span>
                     </div>
@@ -1354,7 +1357,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 {viewMode === "active" ? (
                   <button
                     onClick={() => handleRemoveProduct(prod.id, prod.name)}
-                    className="p-2 text-[#908fa0] hover:text-[#ffb4ab] hover:bg-[#93000a]/20 rounded-xl transition-all cursor-pointer"
+                    className="p-2 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:bg-rose-500/15 rounded-xl transition-all cursor-pointer"
                     title="Remove product from store"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1362,7 +1365,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 ) : (
                   <button
                     onClick={() => handleRestoreProduct(prod.id, prod.name)}
-                    className="p-2 text-[#4edea3] hover:bg-[#00a572]/20 rounded-xl transition-all cursor-pointer"
+                    className="p-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600/20 rounded-xl transition-all cursor-pointer"
                     title="Restore product to store"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -1372,20 +1375,20 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
               {/* Specs Preview */}
               {(() => {
-                const activeUnits = (prod.inventory ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
+                const activeUnits = (prod.inventory && prod.inventory.length > 0 ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
                 return (
-                  <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-1.5 text-xs font-mono">
-                    <div className="flex justify-between items-center text-[#908fa0] gap-2 min-w-0">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5 text-xs font-mono">
+                    <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 gap-2 min-w-0">
                       <span className="shrink-0">Delivery:</span>
-                      <span className="font-semibold text-[#4edea3] truncate text-right">{prod.deliveryType}</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400 truncate text-right">{prod.deliveryType}</span>
                     </div>
-                    <div className="flex justify-between items-center text-[#908fa0] gap-2 min-w-0">
+                    <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 gap-2 min-w-0">
                       <span className="shrink-0">Database Stock:</span>
                       <span
                         className={`font-black text-[11px] px-2 py-0.5 rounded-md border flex items-center gap-1 shrink-0 ${
                           activeUnits > 0
-                            ? "text-[#4edea3] bg-[#00a572]/15 border-[#00a572]/30"
-                            : "text-[#ffb4ab] bg-[#93000a]/20 border-[#ffb4ab]/30"
+                            ? "text-emerald-600 dark:text-emerald-400 bg-emerald-600/15 border-emerald-500/30 dark:border-emerald-400/30"
+                            : "text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border-rose-300/30 dark:border-rose-400/30"
                         }`}
                       >
                         <span>📦</span>
@@ -1393,9 +1396,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       </span>
                     </div>
                     {prod.customFields && prod.customFields.length > 0 && (
-                      <div className="pt-1 border-t border-[#262a33] flex flex-wrap gap-1 max-w-full overflow-hidden">
+                      <div className="pt-1 border-t border-slate-200 dark:border-white/10 flex flex-wrap gap-1 max-w-full overflow-hidden">
                         {prod.customFields.map((f: any, i: number) => (
-                          <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-[#262a33] text-[#c7c4d7] border border-[#31353e] max-w-full truncate break-all">
+                          <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/15 max-w-full truncate break-all">
                             {f.name}
                           </span>
                         ))}
@@ -1407,23 +1410,23 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
               {/* Action Buttons for this product (Responsive 3-column grid that never overflows) */}
               {(() => {
-                const activeUnits = (prod.inventory ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
+                const activeUnits = (prod.inventory && prod.inventory.length > 0 ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
                 return (
                   <div className="pt-2 font-mono text-xs">
                     {viewMode === "active" ? (
                       <div className="grid grid-cols-3 gap-1.5 w-full">
                         <button
                           onClick={() => openEditModal(prod)}
-                          className="py-2 px-1.5 rounded-lg bg-[#262a33] hover:bg-[#31353e] text-[#dfe2ee] font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-[#31353e] min-w-0"
+                          className="py-2 px-1.5 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-slate-100 font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-slate-200 dark:border-white/15 min-w-0"
                           title="Edit product details"
                         >
-                          <Pencil className="w-3.5 h-3.5 text-[#8083ff] shrink-0" />
+                          <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                           <span className="truncate">Edit</span>
                         </button>
 
                         <button
                           onClick={() => openStockModal(prod)}
-                          className="py-2 px-1.5 rounded-lg bg-[#00a572]/15 hover:bg-[#00a572]/25 text-[#4edea3] font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-[#00a572]/30 min-w-0"
+                          className="py-2 px-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-600 dark:text-emerald-400 font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-emerald-500/30 dark:border-emerald-400/30 min-w-0"
                           title="View and manage available accounts & credentials in database"
                         >
                           <Layers className="w-3.5 h-3.5 shrink-0" />
@@ -1432,7 +1435,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                         <button
                           onClick={() => handleRemoveProduct(prod.id, prod.name)}
-                          className="py-2 px-1.5 rounded-lg bg-[#93000a]/20 hover:bg-[#93000a]/40 text-[#ffb4ab] font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-[#ffb4ab]/30 min-w-0"
+                          className="py-2 px-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-rose-300/30 dark:border-rose-400/30 min-w-0"
                           title="Remove product from store"
                         >
                           <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -1442,7 +1445,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     ) : (
                       <button
                         onClick={() => handleRestoreProduct(prod.id, prod.name)}
-                        className="w-full py-2.5 px-3 rounded-lg bg-[#00a572]/20 hover:bg-[#00a572]/40 text-[#4edea3] font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-[#00a572]/40"
+                        className="w-full py-2.5 px-3 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-500/40 dark:border-emerald-400/40"
                       >
                         <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                         <span>Restore Product to Store</span>
@@ -1461,22 +1464,22 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setIsAddModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
 
-          <div className="relative w-full max-w-2xl bg-[#181c24] rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#262a33] z-10 max-h-[90vh] overflow-y-auto space-y-6 text-[#dfe2ee]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#262a33]">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#131624] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <ProductIcon
                   type={iconType}
                   customLogoUrl={customLogoUrl}
                   logoSize={logoSize}
-                  className="w-10 h-10 shrink-0 rounded-xl bg-[#0f131c] border border-[#262a33] p-1"
+                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
                   size={20}
                 />
                 <div>
-                  <h3 className="text-lg font-black text-[#dfe2ee]">Create New Store Product</h3>
-                  <p className="font-mono text-xs text-[#908fa0]">Configure product details, pricing, and custom ID/Password fields.</p>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-slate-100">Create New Store Product</h3>
+                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">Configure product details, pricing, and custom ID/Password fields.</p>
                 </div>
               </div>
-              <button onClick={() => setIsAddModalOpen(false)} className="text-[#908fa0] hover:text-[#dfe2ee]">
+              <button onClick={() => setIsAddModalOpen(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100">
                 ✕
               </button>
             </div>
@@ -1484,25 +1487,25 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             <form onSubmit={handleCreateProduct} className="space-y-4">
               {/* Product Name */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Product Title</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Product Title</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Netflix 4K Key (Private Profile) or Steam CS2 Prime ID"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-bold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold"
                 />
               </div>
 
               {/* Category & Badge */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Category</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Streaming">Streaming</option>
                     <option value="Gaming">Gaming</option>
@@ -1513,11 +1516,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Badge</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Badge</label>
                   <select
                     value={badge}
                     onChange={(e) => setBadge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Instant Key">Instant Key</option>
                     <option value="Best Seller">Best Seller</option>
@@ -1532,9 +1535,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-mono text-xs font-bold text-[#c7c4d7]">Sale Price (₹ INR)</label>
+                    <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Sale Price (₹ INR)</label>
                     {Number(price) > 0 && (
-                      <span className="font-mono text-[11px] text-[#4edea3]">
+                      <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
                         ~${(Number(price) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                       </span>
                     )}
@@ -1546,15 +1549,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     placeholder="e.g. 199"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-bold font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold font-mono"
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-mono text-xs font-bold text-[#c7c4d7]">Original Price (₹ INR)</label>
+                    <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Original Price (₹ INR)</label>
                     {Number(originalPrice) > 0 && (
-                      <span className="font-mono text-[11px] text-[#908fa0]">
+                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                         ~${(Number(originalPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                       </span>
                     )}
@@ -1564,18 +1567,18 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     placeholder="e.g. 649 (for discount display)"
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-bold font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold font-mono"
                   />
                 </div>
               </div>
 
               {/* Delivery Type */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Delivery Method</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Delivery Method</label>
                 <select
                   value={deliveryType}
                   onChange={(e) => setDeliveryType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] focus:outline-none focus:border-[#8083ff] cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 cursor-pointer"
                 >
                   <option value="Instant Account ID + Pass">Instant Account ID + Pass (Steam / Netflix)</option>
                   <option value="Instant Activation Key">Instant Activation Key / Code (Steam Code / Windows)</option>
@@ -1584,29 +1587,29 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Product Visuals: Custom Logo & Background */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-[#262a33]">
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#8083ff]" />
-                    <span className="text-xs font-black text-[#dfe2ee] uppercase tracking-wider">
+                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Product Visuals: Custom Logo & Background
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#908fa0] font-mono">Custom styling &amp; live preview</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">Custom styling &amp; live preview</span>
                 </div>
 
                 {/* 1. Custom Logo & Brand Icon */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-[#c7c4d7] flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#8083ff]" />
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Custom Product Logo / Brand Icon</span>
                     </label>
                     {customLogoUrl && (
                       <button
                         type="button"
                         onClick={() => setCustomLogoUrl("")}
-                        className="text-[11px] text-[#ffb4ab] hover:underline font-semibold cursor-pointer"
+                        className="text-[11px] text-rose-600 dark:text-rose-300 hover:underline font-semibold cursor-pointer"
                       >
                         Reset to default icon
                       </button>
@@ -1619,9 +1622,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Image URL (https://...) or upload image file below"
                       value={customLogoUrl}
                       onChange={(e) => setCustomLogoUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload File</span>
                       <input
@@ -1639,10 +1642,10 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Built-in Brand Icons */}
                   <div>
-                    <label className="block text-[11px] text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
                       Or select from built-in brand icons:
                     </label>
-                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-[#0f131c] rounded-xl border border-[#262a33]">
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10">
                       {BUILTIN_ICONS.map((icon) => (
                         <button
                           key={icon}
@@ -1653,8 +1656,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
                             iconType === icon && !customLogoUrl
-                              ? "bg-[#8083ff] text-[#0d0096] font-black shadow-md shadow-[#8083ff]/20"
-                              : "bg-[#181c24] hover:bg-[#262a33] text-[#dfe2ee] border border-[#262a33]"
+                              ? "bg-blue-600 text-white font-black shadow-md shadow-[#8083ff]/20"
+                              : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
                           }`}
                         >
                           {icon}
@@ -1665,7 +1668,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Logo Size Selection */}
                   <div>
-                    <label className="block text-[11px] text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
                       Logo / Icon Size:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1676,12 +1679,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setLogoSize(sz.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             logoSize === sz.id
-                              ? "bg-[#8083ff]/15 border-[#8083ff] text-[#8083ff] shadow-md shadow-[#8083ff]/10"
-                              : "bg-[#0f131c] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-md shadow-[#8083ff]/10"
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <div className="text-xs font-bold">{sz.label}</div>
-                          <div className="text-[10px] text-[#908fa0]">{sz.desc}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{sz.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -1689,17 +1692,17 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 {/* 2. Custom Background & Styling */}
-                <div className="space-y-2.5 pt-2 border-t border-[#262a33]">
+                <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-[#c7c4d7] flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-[#8083ff]" />
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Card Background: Custom Image or Gradient Theme</span>
                     </label>
                     {customBgUrl && (
                       <button
                         type="button"
                         onClick={() => setCustomBgUrl("")}
-                        className="text-[11px] text-[#ffb4ab] hover:underline font-semibold cursor-pointer"
+                        className="text-[11px] text-rose-600 dark:text-rose-300 hover:underline font-semibold cursor-pointer"
                       >
                         Reset to theme gradient
                       </button>
@@ -1708,7 +1711,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Gradient presets */}
                   <div>
-                    <label className="block text-[11px] text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
                       Curated Gradient Themes:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1723,7 +1726,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                             bannerGradient === gp.value && !customBgUrl
                               ? `bg-white/15 ${gp.border} text-white shadow-md`
-                              : "bg-[#0f131c] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <span
@@ -1742,9 +1745,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Custom Background Image URL (https://...) or upload below"
                       value={customBgUrl}
                       onChange={(e) => setCustomBgUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload BG</span>
                       <input
@@ -1762,7 +1765,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Background Size Selection */}
                   <div>
-                    <label className="block text-[11px] text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
                       Background Image Size (Scaling Mode):
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1773,12 +1776,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setBgSize(bs.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             bgSize === bs.id
-                              ? "bg-[#8083ff]/15 border-[#8083ff] text-[#8083ff] shadow-md shadow-[#8083ff]/10"
-                              : "bg-[#0f131c] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-md shadow-[#8083ff]/10"
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <div className="text-xs font-bold">{bs.label}</div>
-                          <div className="text-[10px] text-[#908fa0]">{bs.desc}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{bs.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -1786,15 +1789,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 {/* 3. Live Real-Time Card Preview */}
-                <div className="pt-2 border-t border-[#262a33]">
-                  <label className="block text-[11px] font-bold text-[#dfe2ee] mb-2 flex items-center gap-1.5">
-                    <Maximize2 className="w-3.5 h-3.5 text-[#8083ff]" />
+                <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                  <label className="block text-[11px] font-bold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Live Storefront Card Preview</span>
                   </label>
-                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-[#181c24] border border-[#262a33] overflow-hidden shadow-xl">
+                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
                     <div
                       className={`relative h-36 w-full p-4 flex flex-col justify-between overflow-hidden ${
-                        !customBgUrl ? `bg-gradient-to-br ${bannerGradient}` : "bg-[#0f131c]"
+                        !customBgUrl ? `bg-gradient-to-br ${bannerGradient}` : "bg-slate-50 dark:bg-[#0d0f1a]"
                       }`}
                       style={
                         customBgUrl
@@ -1808,14 +1811,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       }
                     >
                       {customBgUrl && (
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0f131c] via-black/40 to-black/30 pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-50 dark:from-[#0d0f1a] via-black/40 to-black/30 pointer-events-none" />
                       )}
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#0f131c]/80 text-[#8083ff] backdrop-blur-md border border-[#262a33]">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-50/80 dark:bg-[#0d0f1a]/80 text-blue-600 dark:text-blue-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
                           {category}
                         </span>
                         {badge && badge !== "None" && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#8083ff] text-[#0d0096]">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-600 text-white">
                             {badge}
                           </span>
                         )}
@@ -1826,28 +1829,28 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           type={iconType}
                           customLogoUrl={customLogoUrl}
                           logoSize={logoSize}
-                          className="w-12 h-12 rounded-xl bg-[#0f131c] border border-[#262a33] p-1"
+                          className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
                           size={24}
                         />
-                        <div className="px-2 py-0.5 rounded-lg bg-[#0f131c]/80 backdrop-blur-md border border-[#262a33] text-[#4edea3] text-[10px] font-bold">
+                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#0d0f1a]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
                           ⚡ Instant
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-[#181c24] border-t border-[#262a33] space-y-1">
-                      <div className="text-xs font-black text-[#dfe2ee] truncate">
+                    <div className="p-3 bg-white dark:bg-[#131624] border-t border-slate-200 dark:border-white/10 space-y-1">
+                      <div className="text-xs font-black text-slate-900 dark:text-slate-100 truncate">
                         {name.trim() || "Product Title Example"}
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-black text-[#8083ff] font-mono">
+                        <span className="text-sm font-black text-blue-600 dark:text-blue-400 font-mono">
                           ₹{price || "199"}
                         </span>
-                        <span className="text-[11px] text-[#908fa0] font-mono">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           ~${(Number(price || 199) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                         </span>
                         {originalPrice && (
-                          <span className="text-[10px] text-[#908fa0] line-through font-mono">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 line-through font-mono">
                             ₹{originalPrice}
                           </span>
                         )}
@@ -1858,61 +1861,61 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Custom Options / Credentials Selection */}
-              <div className="p-4 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black text-[#dfe2ee] uppercase tracking-wider">
+                  <label className="block text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                     Select Custom Options / Credential Fields to Deliver
                   </label>
-                  <span className="text-[11px] text-[#908fa0] font-mono">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                     Define what buyer receives
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:bg-[#181c24] text-[#dfe2ee] transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includeId}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includeId: e.target.checked })}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>Account ID / Login</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:bg-[#181c24] text-[#dfe2ee] transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includePassword}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includePassword: e.target.checked })}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>Password</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:bg-[#181c24] text-[#dfe2ee] transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includeKey}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includeKey: e.target.checked })}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>License Key</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:bg-[#181c24] text-[#dfe2ee] transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includePin}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includePin: e.target.checked })}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>PIN / 2FA</span>
                   </label>
                 </div>
 
                 {/* Additional Custom Options (e.g. Profile PIN, Server, Region, Access URL) */}
-                <div className="space-y-2 pt-2 border-t border-[#262a33]">
-                  <label className="block text-[11px] font-bold text-[#c7c4d7]">
+                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
                     Add Extra Custom Options (e.g. Profile PIN, Server, Backup Code, Region)
                   </label>
                   <div className="flex gap-2">
@@ -1927,12 +1930,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           handleAddCustomOption();
                         }
                       }}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomOption}
-                      className="px-4 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-bold transition-all cursor-pointer shrink-0"
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
                     >
                       + Add Option
                     </button>
@@ -1944,13 +1947,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {customOptionNames.map((optName) => (
                         <span
                           key={optName}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#8083ff]/15 border border-[#8083ff]/30 text-[#8083ff] text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400 text-xs font-semibold"
                         >
                           <span>{optName}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveCustomOption(optName)}
-                            className="hover:text-[#ffb4ab] text-[#908fa0] font-bold ml-1 cursor-pointer"
+                            className="hover:text-rose-600 dark:text-rose-300 text-slate-500 dark:text-slate-400 font-bold ml-1 cursor-pointer"
                             title="Remove custom option"
                           >
                             ✕
@@ -1963,15 +1966,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Add Initial Stock Credentials */}
-              <div className="p-4 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black text-[#dfe2ee] uppercase tracking-wider">
+                  <label className="block text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                     Add Initial Stock Credentials ({inventoryList.length} items ready)
                   </label>
                   <button
                     type="button"
                     onClick={() => setBulkMode(!bulkMode)}
-                    className="text-xs text-[#8083ff] hover:underline font-bold cursor-pointer font-mono"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer font-mono"
                   >
                     {bulkMode ? "Switch to Form Mode" : "Bulk Paste Mode (ID:PASS)"}
                   </button>
@@ -1979,28 +1982,23 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {bulkMode ? (
                   <div className="space-y-3">
-                    {/* Header with Quick Presets & Controls */}
-                    <div className="p-3 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[#dfe2ee] flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-[#8083ff]" />
-                          <span>Initial Stock Bulk Ingestion</span>
-                        </span>
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                            Paste Multiple Accounts or Keys
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Put 1 item per line (e.g. <code className="text-blue-600 dark:text-blue-400">email:password</code>, <code className="text-blue-600 dark:text-blue-400">email:password:2fa</code>, or a <code className="text-blue-600 dark:text-blue-400">LICENSE-KEY</code>).
+                          </span>
+                        </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              setCreateBulkDedup(!createBulkDedup);
-                              setCreateBulkError("");
-                            }}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                              createBulkDedup
-                                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                                : "bg-[#181c24] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee]"
-                            }`}
+                            onClick={() => handleInsertSample("userpass", "create")}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] hover:bg-blue-50 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${createBulkDedup ? "bg-emerald-400 animate-pulse" : "bg-[#908fa0]"}`} />
-                            <span>{createBulkDedup ? "Auto-Dedup: ON" : "Auto-Dedup: OFF"}</span>
+                            Insert Example
                           </button>
                           {bulkStockText && (
                             <button
@@ -2009,92 +2007,71 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 setBulkStockText("");
                                 setCreateBulkError("");
                               }}
-                              className="px-2 py-0.5 rounded-lg text-[10px] font-mono bg-[#181c24] hover:bg-rose-950/40 text-[#908fa0] hover:text-rose-300 border border-[#262a33] transition-all cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                             >
-                              ✕ Clear
+                              Clear
                             </button>
                           )}
                         </div>
                       </div>
 
-                      {/* Quick Sample Format Buttons */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1e222b]">
-                        <span className="text-[10px] font-mono text-[#908fa0] mr-1">Presets:</span>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("userpass", "create")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] transition-colors cursor-pointer"
-                        >
-                          + user:pass
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("userpass2fa", "create")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] transition-colors cursor-pointer"
-                        >
-                          + user:pass:2fa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("keys", "create")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] transition-colors cursor-pointer"
-                        >
-                          + License Keys
-                        </button>
+                      <textarea
+                        rows={5}
+                        placeholder={"john@gmail.com:Pass123\njane@gmail.com:Pass456:948201\nABCD-EFGH-IJKL-MNOP"}
+                        value={bulkStockText}
+                        onChange={(e) => {
+                          setBulkStockText(e.target.value);
+                          if (createBulkError) setCreateBulkError("");
+                        }}
+                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-y leading-relaxed"
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={createBulkDedup}
+                            onChange={() => {
+                              setCreateBulkDedup(!createBulkDedup);
+                              setCreateBulkError("");
+                            }}
+                            className="w-3.5 h-3.5 rounded accent-blue-600"
+                          />
+                          <span>Skip duplicates automatically</span>
+                        </label>
+
+                        {bulkStockText.trim() && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+                              ✓ {createBulkParsed.validCount} ready
+                            </span>
+                            {createBulkParsed.duplicateCount > 0 && (
+                              <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30">
+                                {createBulkParsed.duplicateCount} duplicate{createBulkParsed.duplicateCount === 1 ? "" : "s"}
+                              </span>
+                            )}
+                            {createBulkParsed.preview.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setCreateBulkPreviewExpanded(!createBulkPreviewExpanded)}
+                                className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                              >
+                                {createBulkPreviewExpanded ? "Hide Preview" : "Preview"}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <textarea
-                      rows={5}
-                      placeholder={`Paste credentials lines here (one per line). Supported: user:pass, user:pass:token, user|pass, keys`}
-                      value={bulkStockText}
-                      onChange={(e) => {
-                        setBulkStockText(e.target.value);
-                        if (createBulkError) setCreateBulkError("");
-                      }}
-                      className="w-full px-3 py-2 text-xs rounded-xl bg-[#090d14] border border-[#262a33] text-[#dfe2ee] font-mono placeholder-[#908fa0]/50 focus:outline-none focus:border-[#8083ff] resize-y leading-relaxed"
-                    />
-
-                    {/* Summary Badges & Live Preview Toggle */}
-                    {bulkStockText.trim() && (
-                      <div className="p-2.5 rounded-xl bg-[#10141d] border border-[#262a33] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-[#908fa0]">
-                            Lines: <strong className="text-[#dfe2ee]">{createBulkParsed.totalLines}</strong>
-                          </span>
-                          <span className="text-[#262a33]">|</span>
-                          <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                            <strong>{createBulkParsed.validCount}</strong> valid accounts
-                          </span>
-                          {createBulkParsed.duplicateCount > 0 && (
-                            <span className="text-[11px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25">
-                              <strong>{createBulkParsed.duplicateCount}</strong> duplicates {createBulkDedup ? "skipped" : "detected"}
-                            </span>
-                          )}
-                        </div>
-
-                        {createBulkParsed.preview.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setCreateBulkPreviewExpanded(!createBulkPreviewExpanded)}
-                            className="text-[11px] text-[#8083ff] hover:text-[#9fa1ff] font-bold cursor-pointer underline flex items-center gap-1"
-                          >
-                            <span>{createBulkPreviewExpanded ? "Hide Preview" : "Show Preview"}</span>
-                            <span>{createBulkPreviewExpanded ? "▲" : "▼"}</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Live Preview List */}
                     {bulkStockText.trim() && createBulkPreviewExpanded && createBulkParsed.preview.length > 0 && (
-                      <div className="p-2.5 rounded-xl bg-[#090d14] border border-[#262a33] space-y-1.5 max-h-48 overflow-y-auto">
-                        <div className="flex items-center justify-between pb-1 text-[10px] font-mono text-[#908fa0] border-b border-[#1e222b]">
-                          <span>Previewing Parsed Accounts</span>
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5 max-h-44 overflow-y-auto">
+                        <div className="flex items-center justify-between pb-1.5 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/10">
+                          <span className="font-semibold">Preview ({createBulkParsed.preview.length})</span>
                           <button
                             type="button"
                             onClick={() => setShowCreateBulkPasswords(!showCreateBulkPasswords)}
-                            className="text-[#8083ff] hover:underline cursor-pointer"
+                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                           >
                             {showCreateBulkPasswords ? "Hide Passwords" : "Show Passwords"}
                           </button>
@@ -2104,38 +2081,32 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           return (
                             <div
                               key={idx}
-                              className={`p-1.5 rounded-lg text-xs font-mono flex items-center justify-between gap-2 border ${
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-mono flex items-center justify-between gap-2 border ${
                                 !p.isValid
-                                  ? "bg-rose-950/20 border-rose-500/30 text-rose-300"
+                                  ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                                   : isSkipped
-                                  ? "bg-amber-950/20 border-amber-500/30 text-amber-200/80 opacity-70"
-                                  : "bg-[#10141d] border-[#262a33] text-[#dfe2ee]"
+                                  ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 opacity-75"
+                                  : "bg-slate-50 dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
                               }`}
                             >
-                              <span className="text-[10px] text-[#908fa0] w-6 shrink-0">#{p.lineNum}</span>
                               <span className="truncate flex-1 min-w-0 text-[11px]">
+                                <span className="text-slate-400 mr-2">#{p.lineNum}</span>
                                 {p.isValid ? (
                                   <>
-                                    <strong className="text-white">{p.item.id || p.item.email || "—"}</strong>
+                                    <strong>{p.item.id || p.item.email || "—"}</strong>
                                     {p.item.password && (
-                                      <span className="text-[#908fa0] ml-2">
-                                        pass: {showCreateBulkPasswords ? p.item.password : "••••••••"}
+                                      <span className="text-slate-500 dark:text-slate-400 ml-2">
+                                        · {showCreateBulkPasswords ? p.item.password : "••••••"}
                                       </span>
                                     )}
-                                    {p.item.token && <span className="text-[#8083ff] ml-2">key: {p.item.token}</span>}
+                                    {p.item.token && <span className="text-blue-600 dark:text-blue-400 ml-2">· {p.item.token}</span>}
                                   </>
                                 ) : (
-                                  <span className="text-rose-300">Invalid: {p.raw}</span>
+                                  <span>Invalid line: {p.raw}</span>
                                 )}
                               </span>
                               <span className="text-[10px] font-bold shrink-0">
-                                {!p.isValid ? (
-                                  <span className="text-rose-400">Invalid</span>
-                                ) : isSkipped ? (
-                                  <span className="text-amber-400">Duplicate</span>
-                                ) : (
-                                  <span className="text-emerald-400">Ready</span>
-                                )}
+                                {!p.isValid ? "Invalid" : isSkipped ? "Skipped" : "Ready"}
                               </span>
                             </div>
                           );
@@ -2143,17 +2114,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       </div>
                     )}
 
-                    {/* Inline Error */}
                     {createBulkError && (
-                      <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-2 font-mono">
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{createBulkError}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setCreateBulkError("")}
-                          className="text-rose-400 hover:text-white px-1 cursor-pointer"
+                          className="px-1 cursor-pointer"
                         >
                           ✕
                         </button>
@@ -2164,9 +2134,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       type="button"
                       onClick={handleParseBulk}
                       disabled={createBulkParsed.validCount === 0}
-                      className="w-full py-2.5 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 font-mono shadow-md shadow-[#8083ff]/20"
+                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shadow-sm"
                     >
-                      ⚡ Parse &amp; Queue {createBulkParsed.validCount} Accounts
+                      Add {createBulkParsed.validCount} Account{createBulkParsed.validCount === 1 ? "" : "s"} to Product
                     </button>
                   </div>
                 ) : (
@@ -2174,56 +2144,56 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {fieldOptions.includeId && (
                         <div>
-                          <label className="block text-[10px] text-[#908fa0] uppercase font-bold mb-0.5">Account ID / Username</label>
+                          <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold mb-0.5">Account ID / Username</label>
                           <input
                             type="text"
                             placeholder="e.g. user_account_01"
                             value={stockInputId}
                             onChange={(e) => setStockInputId(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                           />
                         </div>
                       )}
                       {fieldOptions.includePassword && (
                         <div>
-                          <label className="block text-[10px] text-[#908fa0] uppercase font-bold mb-0.5">Password</label>
+                          <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold mb-0.5">Password</label>
                           <input
                             type="text"
                             placeholder="Account Password"
                             value={stockInputPass}
                             onChange={(e) => setStockInputPass(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                           />
                         </div>
                       )}
                       {fieldOptions.includeKey && (
                         <div>
-                          <label className="block text-[10px] text-[#908fa0] uppercase font-bold mb-0.5">License Key / Token</label>
+                          <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold mb-0.5">License Key / Token</label>
                           <input
                             type="text"
                             placeholder="XXXX-YYYY-ZZZZ"
                             value={stockInputKey}
                             onChange={(e) => setStockInputKey(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                           />
                         </div>
                       )}
                       {fieldOptions.includePin && (
                         <div>
-                          <label className="block text-[10px] text-[#908fa0] uppercase font-bold mb-0.5">PIN / 2FA Secret</label>
+                          <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold mb-0.5">PIN / 2FA Secret</label>
                           <input
                             type="text"
                             placeholder="PIN or 2FA code"
                             value={stockInputPin}
                             onChange={(e) => setStockInputPin(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                           />
                         </div>
                       )}
                       {/* Render inputs for EVERY custom option! */}
                       {customOptionNames.map((optName) => (
                         <div key={optName}>
-                          <label className="block text-[10px] text-[#8083ff] uppercase font-bold mb-0.5">
+                          <label className="block text-[10px] text-blue-600 dark:text-blue-400 uppercase font-bold mb-0.5">
                             {optName}
                           </label>
                           <input
@@ -2236,7 +2206,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 [optName]: e.target.value,
                               })
                             }
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] focus:outline-none focus:border-[#8083ff] font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                           />
                         </div>
                       ))}
@@ -2244,7 +2214,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <button
                       type="button"
                       onClick={handleAddStockItem}
-                      className="px-4 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#dfe2ee] text-xs font-bold border border-[#31353e] transition-all cursor-pointer"
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-slate-100 text-xs font-bold border border-slate-200 dark:border-white/15 transition-all cursor-pointer"
                     >
                       + Add Item to Stock Batch
                     </button>
@@ -2253,16 +2223,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {/* Display added items in batch (Responsive container that never overflows) */}
                 {inventoryList.length > 0 && (
-                  <div className="space-y-1.5 p-2.5 bg-[#0f131c] rounded-xl border border-[#262a33] text-[11px] font-mono">
-                    <div className="flex items-center justify-between pb-1.5 border-b border-[#262a33]/60 px-0.5">
-                      <span className="text-[10px] uppercase font-bold text-[#8083ff] flex items-center gap-1.5">
+                  <div className="space-y-1.5 p-2.5 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10 text-[11px] font-mono">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/60 dark:border-white/10 px-0.5">
+                      <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
                         <span>📦</span>
                         <span>Pending Stock Batch ({inventoryList.length} accounts ready)</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setInventoryList([])}
-                        className="text-[10px] text-[#ffb4ab] hover:underline cursor-pointer font-bold"
+                        className="text-[10px] text-rose-600 dark:text-rose-300 hover:underline cursor-pointer font-bold"
                       >
                         Clear All
                       </button>
@@ -2271,18 +2241,18 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {inventoryList.map((item, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#141822] border border-[#262a33] text-[#c7c4d7] min-w-0"
+                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 min-w-0"
                         >
                           <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded bg-[#8083ff]/20 text-[#8083ff] font-bold text-[10px] shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold text-[10px] shrink-0">
                               #{idx + 1}
                             </span>
                             {Object.entries(item).map(([k, v]) => (
                               <span
                                 key={k}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0f131c] text-[#dfe2ee] border border-[#262a33] text-[10px] max-w-full truncate"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-[#0d0f1a] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-[10px] max-w-full truncate"
                               >
-                                <span className="text-[#908fa0] uppercase text-[9px] font-semibold">{k}:</span>
+                                <span className="text-slate-500 dark:text-slate-400 uppercase text-[9px] font-semibold">{k}:</span>
                                 <span className="font-bold truncate select-all">{v}</span>
                               </span>
                             ))}
@@ -2290,7 +2260,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           <button
                             type="button"
                             onClick={() => setInventoryList(inventoryList.filter((_, i) => i !== idx))}
-                            className="p-1 text-[#ffb4ab] hover:text-white hover:bg-[#93000a]/20 rounded font-bold cursor-pointer shrink-0 transition-colors"
+                            className="p-1 text-rose-600 dark:text-rose-300 hover:text-white hover:bg-rose-50 dark:bg-rose-500/15 rounded font-bold cursor-pointer shrink-0 transition-colors"
                             title="Remove item from batch"
                           >
                             ✕
@@ -2304,23 +2274,23 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
               {/* Description & Features */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Short Description</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Description</label>
                 <input
                   type="text"
                   placeholder="e.g. Ultra HD 4K streaming key with private PIN profile."
                   value={shortDescription}
                   onChange={(e) => setShortDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                 />
               </div>
 
               {/* Product Features / Highlights */}
-              <div className="p-3.5 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-2.5">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-mono font-bold text-[#8083ff] uppercase tracking-wider">
+                  <label className="block text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                     Product Features / Highlights ({featureInputs.length})
                   </label>
-                  <span className="text-[10px] text-[#908fa0] font-mono">Store card badges</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Store card badges</span>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -2337,7 +2307,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         }
                       }
                     }}
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                   />
                   <button
                     type="button"
@@ -2347,7 +2317,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         setNewAddFeatureText("");
                       }
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono font-bold text-xs cursor-pointer transition-all shrink-0"
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs cursor-pointer transition-all shrink-0"
                   >
                     + Add
                   </button>
@@ -2357,13 +2327,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     {featureInputs.map((feat, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-[#0f131c] border border-[#262a33] text-xs text-[#c7c4d7] min-w-0"
+                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 min-w-0"
                       >
                         <span className="truncate flex-1 min-w-0">{feat}</span>
                         <button
                           type="button"
                           onClick={() => setFeatureInputs(featureInputs.filter((_, i) => i !== idx))}
-                          className="text-[#ffb4ab] hover:text-white shrink-0 p-1 rounded hover:bg-[#93000a]/20 cursor-pointer font-bold"
+                          className="text-rose-600 dark:text-rose-300 hover:text-white shrink-0 p-1 rounded hover:bg-rose-50 dark:bg-rose-500/15 cursor-pointer font-bold"
                           title="Remove feature"
                         >
                           ✕
@@ -2378,7 +2348,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 rounded-2xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-black text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50 transition-all"
+                  className="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50 transition-all"
                 >
                   {submitting ? "Publishing Product to Store..." : "Publish Product to Trinitymart Store"}
                 </button>
@@ -2393,54 +2363,54 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-5">
           <div onClick={() => setIsStockModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
 
-          <div className="relative w-full max-w-3xl bg-[#181c24] rounded-2xl p-5 sm:p-7 shadow-2xl border border-[#262a33] z-10 max-h-[92vh] overflow-y-auto space-y-5 text-[#dfe2ee]">
+          <div className="relative w-full max-w-3xl bg-white dark:bg-[#131624] rounded-2xl p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[92vh] overflow-y-auto space-y-5 text-slate-900 dark:text-slate-100">
             {/* Modal Header */}
-            <div className="flex items-start justify-between pb-4 border-b border-[#262a33] gap-3">
+            <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-white/10 gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <ProductIcon
                   type={targetProduct.iconType}
                   customLogoUrl={targetProduct.customLogoUrl}
                   logoSize={targetProduct.logoSize}
-                  className="w-11 h-11 shrink-0 rounded-xl bg-[#0f131c] border border-[#262a33] p-1"
+                  className="w-11 h-11 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
                   size={22}
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base sm:text-lg font-black text-[#dfe2ee] truncate">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100 truncate">
                       {targetProduct.name}
                     </h3>
                     <span
                       className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
-                        ((targetProduct.inventory ? targetProduct.inventory.filter((i: any) => !i.claimedAt).length : targetProduct.stockCount) ?? 0) > 0
-                          ? "bg-[#005236]/30 text-[#4edea3] border-[#4edea3]/30"
-                          : "bg-[#93000a]/20 text-[#ffb4ab] border-[#ffb4ab]/30"
+                        ((targetProduct.inventory && targetProduct.inventory.length > 0 ? targetProduct.inventory.filter((i: any) => !i.claimedAt).length : targetProduct.stockCount) ?? 0) > 0
+                          ? "bg-[#005236]/30 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 dark:border-emerald-400/30"
+                          : "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-300/30 dark:border-rose-400/30"
                       }`}
                     >
-                      📦 {((targetProduct.inventory ? targetProduct.inventory.filter((i: any) => !i.claimedAt).length : targetProduct.stockCount) ?? 0)} Available in DB
+                      📦 {((targetProduct.inventory && targetProduct.inventory.length > 0 ? targetProduct.inventory.filter((i: any) => !i.claimedAt).length : targetProduct.stockCount) ?? 0)} Available in DB
                     </span>
                   </div>
-                  <p className="text-xs text-[#908fa0] mt-0.5 font-mono">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
                     Live database stock linked directly to account credentials (ID, Password, Token).
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsStockModalOpen(false)}
-                className="p-1.5 rounded-xl bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
               >
                 ✕
               </button>
             </div>
 
             {/* Navigation Tabs inside Stock Modal */}
-            <div className="flex items-center gap-2 p-1 rounded-xl bg-[#10141d] border border-[#262a33]">
+            <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setStockModalTab("view")}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   stockModalTab === "view"
-                    ? "bg-[#8083ff] text-[#0d0096] shadow-md shadow-[#8083ff]/20 font-black"
-                    : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                    ? "bg-blue-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                 }`}
               >
                 <span>📋 Available Credentials</span>
@@ -2454,8 +2424,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 onClick={() => setStockModalTab("add")}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   stockModalTab === "add"
-                    ? "bg-[#8083ff] text-[#0d0096] shadow-md shadow-[#8083ff]/20 font-black"
-                    : "text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                    ? "bg-blue-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -2470,13 +2440,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 {targetProduct.inventory && targetProduct.inventory.length > 0 && (
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                     <div className="relative flex-1">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#908fa0]" />
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                       <input
                         type="text"
                         placeholder="Search by ID, username, token, or PIN…"
                         value={stockSearchQuery}
                         onChange={(e) => setStockSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                       />
                     </div>
 
@@ -2484,7 +2454,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       <button
                         type="button"
                         onClick={toggleShowAllPasswords}
-                        className="px-3 py-2 text-xs font-bold rounded-xl bg-[#262a33] hover:bg-[#31353e] border border-[#31353e] text-[#dfe2ee] transition-all cursor-pointer flex items-center gap-1.5"
+                        className="px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 transition-all cursor-pointer flex items-center gap-1.5"
                       >
                         {showAllStockPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         <span>{showAllStockPasswords ? "Hide All Passwords" : "Show All Passwords"}</span>
@@ -2493,9 +2463,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       <button
                         type="button"
                         onClick={handleCopyAllCredentials}
-                        className="px-3 py-2 text-xs font-bold rounded-xl bg-[#8083ff]/15 hover:bg-[#8083ff]/25 border border-[#8083ff]/30 text-[#8083ff] transition-all cursor-pointer flex items-center gap-1.5"
+                        className="px-3 py-2 text-xs font-bold rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400 transition-all cursor-pointer flex items-center gap-1.5"
                       >
-                        {copiedStockId === "all-credentials" ? <Check className="w-3.5 h-3.5 text-[#4edea3]" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedStockId === "all-credentials" ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>{copiedStockId === "all-credentials" ? "Copied All!" : "Copy All (ID:PASS)"}</span>
                       </button>
                     </div>
@@ -2504,22 +2474,22 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {/* Empty State */}
                 {(!targetProduct.inventory || targetProduct.inventory.length === 0) && (
-                  <div className="text-center py-10 px-4 rounded-2xl bg-[#10141d] border border-[#262a33] space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#8083ff]/10 border border-[#8083ff]/20 flex items-center justify-center text-[#8083ff] text-xl">
+                  <div className="text-center py-10 px-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-600/10 border border-blue-500/20 dark:border-blue-400/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-xl">
                       📦
                     </div>
                     <div className="space-y-1">
-                      <h4 className="text-sm font-black text-[#dfe2ee]">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-slate-100">
                         No Credentials Stored in Database Yet
                       </h4>
-                      <p className="text-xs text-[#908fa0] max-w-sm mx-auto">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                         Add account IDs, passwords, or license keys using the &ldquo;Add Stock&rdquo; tab so this product has available units in the database and shows as In Stock to buyers.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setStockModalTab("add")}
-                      className="px-4 py-2.5 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-black text-xs shadow-lg shadow-[#8083ff]/25 cursor-pointer transition-all"
+                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-xs shadow-lg shadow-[#8083ff]/25 cursor-pointer transition-all"
                     >
                       ➕ Add First Account ID &amp; Password
                     </button>
@@ -2550,27 +2520,27 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             key={item.id || idx}
                             className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
                               isClaimed
-                                ? "bg-[#10141d]/50 border-[#262a33]/50 opacity-60"
-                                : "bg-[#10141d] border-[#262a33] hover:border-[#3b3f49]"
+                                ? "bg-slate-50/50 dark:bg-[#0d0f1a]/50 border-slate-200/50 dark:border-white/10 opacity-60"
+                                : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 hover:border-[#3b3f49]"
                             }`}
                           >
                             {/* Card Top: Index, Status, Added At, Delete Button */}
-                            <div className="flex items-center justify-between pb-2 border-b border-[#262a33] text-xs">
+                            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10 text-xs">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-[#8083ff] bg-[#8083ff]/10 px-2 py-0.5 rounded-lg border border-[#8083ff]/20 text-[10px]">
+                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-600/10 px-2 py-0.5 rounded-lg border border-blue-500/20 dark:border-blue-400/20 text-[10px]">
                                   #{idx + 1}
                                 </span>
                                 <span
                                   className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                                     isClaimed
                                       ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                                      : "bg-[#005236]/30 text-[#4edea3] border-[#4edea3]/30"
+                                      : "bg-[#005236]/30 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 dark:border-emerald-400/30"
                                   }`}
                                 >
                                   {isClaimed ? "Delivered / Claimed" : "Available in DB"}
                                 </span>
                                 {item.addedAt && (
-                                  <span className="text-[10px] text-[#908fa0] font-mono hidden sm:inline">
+                                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono hidden sm:inline">
                                     Added: {new Date(item.addedAt).toLocaleDateString([], { month: "short", day: "numeric" })}{" "}
                                     {new Date(item.addedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                   </span>
@@ -2581,11 +2551,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 type="button"
                                 disabled={deletingStockItemId === item.id}
                                 onClick={() => handleDeleteStockItem(item.id)}
-                                className="text-[#908fa0] hover:text-[#ffb4ab] p-1.5 rounded-lg hover:bg-[#93000a]/20 transition-colors cursor-pointer flex items-center gap-1 text-[11px]"
+                                className="text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:text-rose-300 p-1.5 rounded-lg hover:bg-rose-50 dark:bg-rose-500/15 transition-colors cursor-pointer flex items-center gap-1 text-[11px]"
                                 title="Delete this credential from database"
                               >
                                 {deletingStockItemId === item.id ? (
-                                  <span className="w-3.5 h-3.5 border-2 border-[#ffb4ab] border-t-transparent rounded-full animate-spin" />
+                                  <span className="w-3.5 h-3.5 border-2 border-rose-300 dark:border-rose-400 border-t-transparent rounded-full animate-spin" />
                                 ) : (
                                   <Trash2 className="w-3.5 h-3.5" />
                                 )}
@@ -2597,14 +2567,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                               {/* Account ID / Username */}
                               {accountId && (
-                                <div className="p-2.5 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <User className="w-3.5 h-3.5 text-[#8083ff] shrink-0" />
+                                    <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                                     <div className="min-w-0">
-                                      <span className="text-[9px] uppercase tracking-wider text-[#908fa0] block font-sans">
+                                      <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         Account ID / Login
                                       </span>
-                                      <span className="text-[#dfe2ee] font-bold truncate block select-all">
+                                      <span className="text-slate-900 dark:text-slate-100 font-bold truncate block select-all">
                                         {accountId}
                                       </span>
                                     </div>
@@ -2612,11 +2582,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(accountId, `id-${item.id}`)}
-                                    className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy Account ID"
                                   >
                                     {copiedStockId === `id-${item.id}` ? (
-                                      <Check className="w-3 h-3 text-[#4edea3]" />
+                                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                     ) : (
                                       <Copy className="w-3 h-3" />
                                     )}
@@ -2626,14 +2596,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* Password */}
                               {password && (
-                                <div className="p-2.5 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <Lock className="w-3.5 h-3.5 text-[#8083ff] shrink-0" />
+                                    <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                                     <div className="min-w-0">
-                                      <span className="text-[9px] uppercase tracking-wider text-[#908fa0] block font-sans">
+                                      <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         Password
                                       </span>
-                                      <span className="text-[#dfe2ee] font-bold truncate block select-all">
+                                      <span className="text-slate-900 dark:text-slate-100 font-bold truncate block select-all">
                                         {isPwdRevealed ? password : "••••••••••••"}
                                       </span>
                                     </div>
@@ -2642,7 +2612,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     <button
                                       type="button"
                                       onClick={() => toggleRevealStockPassword(item.id)}
-                                      className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer"
+                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
                                       title={isPwdRevealed ? "Hide Password" : "Show Password"}
                                     >
                                       {isPwdRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -2650,11 +2620,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     <button
                                       type="button"
                                       onClick={() => copyStockValue(password, `pwd-${item.id}`)}
-                                      className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer"
+                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
                                       title="Copy Password"
                                     >
                                       {copiedStockId === `pwd-${item.id}` ? (
-                                        <Check className="w-3 h-3 text-[#4edea3]" />
+                                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                       ) : (
                                         <Copy className="w-3 h-3" />
                                       )}
@@ -2665,14 +2635,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* License Key / Token */}
                               {token && (
-                                <div className="p-2.5 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <Key className="w-3.5 h-3.5 text-[#8083ff] shrink-0" />
+                                    <Key className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                                     <div className="min-w-0">
-                                      <span className="text-[9px] uppercase tracking-wider text-[#908fa0] block font-sans">
+                                      <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         License Key / Code
                                       </span>
-                                      <span className="text-[#8083ff] font-bold truncate block select-all">
+                                      <span className="text-blue-600 dark:text-blue-400 font-bold truncate block select-all">
                                         {token}
                                       </span>
                                     </div>
@@ -2680,11 +2650,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(token, `tok-${item.id}`)}
-                                    className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy Key"
                                   >
                                     {copiedStockId === `tok-${item.id}` ? (
-                                      <Check className="w-3 h-3 text-[#4edea3]" />
+                                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                     ) : (
                                       <Copy className="w-3 h-3" />
                                     )}
@@ -2694,11 +2664,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* 2FA / PIN */}
                               {pin && (
-                                <div className="p-2.5 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
                                     <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                     <div className="min-w-0">
-                                      <span className="text-[9px] uppercase tracking-wider text-[#908fa0] block font-sans">
+                                      <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         PIN / 2FA Secret
                                       </span>
                                       <span className="text-amber-300 font-bold truncate block select-all">
@@ -2709,11 +2679,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(pin, `pin-${item.id}`)}
-                                    className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy PIN"
                                   >
                                     {copiedStockId === `pin-${item.id}` ? (
-                                      <Check className="w-3 h-3 text-[#4edea3]" />
+                                      <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                     ) : (
                                       <Copy className="w-3 h-3" />
                                     )}
@@ -2728,22 +2698,22 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     return null;
                                   }
                                   return (
-                                    <div key={k} className="p-2.5 rounded-xl bg-[#181c24] border border-[#262a33] flex items-center justify-between gap-2">
+                                    <div key={k} className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                       <div className="min-w-0">
-                                        <span className="text-[9px] uppercase tracking-wider text-[#908fa0] block font-sans">
+                                        <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                           {k}
                                         </span>
-                                        <span className="text-[#dfe2ee] font-bold truncate block select-all">
+                                        <span className="text-slate-900 dark:text-slate-100 font-bold truncate block select-all">
                                           {String(v)}
                                         </span>
                                       </div>
                                       <button
                                         type="button"
                                         onClick={() => copyStockValue(String(v), `custom-${item.id}-${k}`)}
-                                        className="p-1 rounded-md bg-[#0f131c] hover:bg-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] transition-colors cursor-pointer shrink-0"
+                                        className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                       >
                                         {copiedStockId === `custom-${item.id}-${k}` ? (
-                                          <Check className="w-3 h-3 text-[#4edea3]" />
+                                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                         ) : (
                                           <Copy className="w-3 h-3" />
                                         )}
@@ -2764,48 +2734,41 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             {stockModalTab === "add" && (
               <form onSubmit={handleSaveStockToDatabase} className="space-y-4">
                 {/* Switcher: Single vs Bulk Paste */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#10141d] border border-[#262a33]">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
                   <div>
-                    <span className="text-xs font-bold text-[#dfe2ee] block">Input Mode</span>
-                    <span className="text-[10px] text-[#908fa0] font-mono">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">Input Mode</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                       {stockBulkMode ? "Paste multiple accounts (one per line)" : "Add a single account credential"}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStockBulkMode(!stockBulkMode)}
-                    className="px-3 py-1.5 rounded-xl bg-[#262a33] text-[#8083ff] border border-[#31353e] text-xs font-bold hover:bg-[#8083ff] hover:text-[#0d0096] transition-all cursor-pointer font-mono"
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold hover:bg-blue-600 hover:text-white transition-all cursor-pointer font-mono"
                   >
                     {stockBulkMode ? "Switch to Form Mode" : "⚡ Switch to Bulk Paste Mode"}
                   </button>
                 </div>
 
                 {stockBulkMode ? (
-                  /* Redesigned Bulk Paste Mode */
                   <div className="space-y-3">
-                    {/* Header with Quick Presets & Controls */}
-                    <div className="p-3.5 rounded-xl bg-[#0f131c] border border-[#262a33] space-y-2.5">
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="font-mono text-xs font-bold text-[#dfe2ee] flex items-center gap-1.5">
-                          <Layers className="w-3.5 h-3.5 text-[#8083ff]" />
-                          <span>Bulk Credential Paste Engine</span>
-                        </label>
+                        <div>
+                          <label className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                            Paste Multiple Accounts or Keys
+                          </label>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            One per line — e.g. <code className="text-blue-600 dark:text-blue-400">email:password</code>, <code className="text-blue-600 dark:text-blue-400">email:password:2fa</code>, or a <code className="text-blue-600 dark:text-blue-400">LICENSE-KEY</code>.
+                          </p>
+                        </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              setStockBulkDedup(!stockBulkDedup);
-                              setStockBulkError("");
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                              stockBulkDedup
-                                ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                                : "bg-[#181c24] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee]"
-                            }`}
-                            title="When enabled, duplicates within pasted lines or accounts already in database will be filtered out automatically"
+                            onClick={() => handleInsertSample("userpass", "stock")}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] hover:bg-blue-50 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${stockBulkDedup ? "bg-emerald-400 animate-pulse" : "bg-[#908fa0]"}`} />
-                            <span>{stockBulkDedup ? "Auto-Dedup: ON" : "Auto-Dedup: OFF"}</span>
+                            Insert Example
                           </button>
                           {stockBulkText && (
                             <button
@@ -2814,202 +2777,126 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 setStockBulkText("");
                                 setStockBulkError("");
                               }}
-                              className="px-2 py-1 rounded-lg text-[10px] font-mono font-semibold bg-[#181c24] hover:bg-rose-950/40 text-[#908fa0] hover:text-rose-300 border border-[#262a33] hover:border-rose-500/30 transition-all cursor-pointer"
-                              title="Clear all pasted text"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                             >
-                              ✕ Clear
+                              Clear
                             </button>
                           )}
                         </div>
                       </div>
 
-                      {/* Quick Sample Format Buttons */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#1e222b]">
-                        <span className="text-[10px] font-mono text-[#908fa0] mr-1">Quick Presets:</span>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("userpass", "stock")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] hover:border-[#8083ff]/40 transition-colors cursor-pointer"
-                        >
-                          + user:pass
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("userpass2fa", "stock")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] hover:border-[#8083ff]/40 transition-colors cursor-pointer"
-                        >
-                          + user:pass:2fa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("keys", "stock")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] hover:border-[#8083ff]/40 transition-colors cursor-pointer"
-                        >
-                          + License Keys
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSample("tab", "stock")}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#181c24] hover:bg-[#8083ff]/20 text-[#c7c4d7] hover:text-[#8083ff] border border-[#262a33] hover:border-[#8083ff]/40 transition-colors cursor-pointer"
-                        >
-                          + Tab-Separated
-                        </button>
-                      </div>
-
-                      {/* Delimiters Supported */}
-                      <div className="text-[10px] font-mono text-[#908fa0] flex items-center gap-1.5 flex-wrap">
-                        <span>Delimiters supported:</span>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">:</code>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">|</code>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">\t (tab)</code>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">;</code>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">,</code>
-                        <code className="text-[#8083ff] bg-[#181c24] px-1.5 py-0.5 rounded border border-[#262a33]">----</code>
-                      </div>
-                    </div>
-
-                    {/* Textarea */}
-                    <div>
                       <textarea
                         rows={6}
-                        placeholder={`Paste credentials lines here (one per line). Examples:\nuser1:Password123\nuser2@email.com:SecretPass:2FA_PIN\nSTEAM-LICENSE-KEY-XXXXX\nuser4 | pass4 | token4`}
+                        placeholder={"john@gmail.com:Pass123\njane@gmail.com:Pass456:948201\nSTEAM-KEY-12345"}
                         value={stockBulkText}
                         onChange={(e) => {
                           setStockBulkText(e.target.value);
                           if (stockBulkError) setStockBulkError("");
                         }}
-                        className="w-full px-3.5 py-3 rounded-xl bg-[#090d14] border border-[#262a33] text-xs text-[#dfe2ee] font-mono placeholder-[#908fa0]/50 focus:outline-none focus:border-[#8083ff] focus:ring-1 focus:ring-[#8083ff]/40 resize-y leading-relaxed"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-y leading-relaxed"
                       />
-                    </div>
 
-                    {/* Live Parse Summary Badges */}
-                    {stockBulkText.trim() && (
-                      <div className="p-2.5 rounded-xl bg-[#10141d] border border-[#262a33] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-[#908fa0]">
-                            Total lines: <strong className="text-[#dfe2ee]">{stockBulkParsed.totalLines}</strong>
-                          </span>
-                          <span className="text-[#262a33]">|</span>
-                          <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3" />
-                            <strong>{stockBulkParsed.validCount}</strong> ready to save
-                          </span>
-                          {stockBulkParsed.duplicateCount > 0 && (
-                            <span className="text-[11px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25 flex items-center gap-1" title="Duplicate accounts">
-                              <AlertCircle className="w-3 h-3" />
-                              <strong>{stockBulkParsed.duplicateCount}</strong> duplicates {stockBulkDedup ? "filtered" : "detected"}
-                            </span>
-                          )}
-                          {stockBulkParsed.invalidCount > 0 && (
-                            <span className="text-[11px] text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md border border-rose-500/20">
-                              <strong>{stockBulkParsed.invalidCount}</strong> invalid lines
-                            </span>
-                          )}
-                        </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label className="inline-flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={stockBulkDedup}
+                            onChange={() => {
+                              setStockBulkDedup(!stockBulkDedup);
+                              setStockBulkError("");
+                            }}
+                            className="w-3.5 h-3.5 rounded accent-blue-600"
+                          />
+                          <span>Skip duplicates already in stock</span>
+                        </label>
 
-                        {stockBulkParsed.preview.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setStockBulkPreviewExpanded(!stockBulkPreviewExpanded)}
-                            className="text-[11px] text-[#8083ff] hover:text-[#9fa1ff] font-bold cursor-pointer underline flex items-center gap-1"
-                          >
-                            <span>{stockBulkPreviewExpanded ? "Hide Preview" : "Live Preview Table"}</span>
-                            <span>{stockBulkPreviewExpanded ? "▲" : "▼"}</span>
-                          </button>
+                        {stockBulkText.trim() && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+                              ✓ {stockBulkParsed.validCount} ready to save
+                            </span>
+                            {stockBulkParsed.duplicateCount > 0 && (
+                              <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30">
+                                {stockBulkParsed.duplicateCount} duplicate{stockBulkParsed.duplicateCount === 1 ? "" : "s"}
+                              </span>
+                            )}
+                            {stockBulkParsed.invalidCount > 0 && (
+                              <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 px-2.5 py-0.5 rounded-full border border-rose-200 dark:border-rose-500/30">
+                                {stockBulkParsed.invalidCount} invalid
+                              </span>
+                            )}
+                            {stockBulkParsed.preview.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setStockBulkPreviewExpanded(!stockBulkPreviewExpanded)}
+                                className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                              >
+                                {stockBulkPreviewExpanded ? "Hide Preview" : "Show Preview"}
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
+                    </div>
 
-                    {/* Live Preview Table */}
                     {stockBulkText.trim() && stockBulkPreviewExpanded && stockBulkParsed.preview.length > 0 && (
-                      <div className="p-3 rounded-xl bg-[#090d14] border border-[#262a33] space-y-2">
-                        <div className="flex items-center justify-between pb-1.5 border-b border-[#1e222b] text-[11px] font-mono text-[#908fa0]">
-                          <span className="font-bold text-[#dfe2ee]">
-                            Live Parsed Preview ({stockBulkParsed.preview.length} lines parsed)
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5">
+                        <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            Preview ({stockBulkParsed.preview.length})
                           </span>
                           <button
                             type="button"
                             onClick={() => setShowBulkPasswords(!showBulkPasswords)}
-                            className="text-[#8083ff] hover:underline cursor-pointer text-[10px] flex items-center gap-1"
+                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
                           >
                             {showBulkPasswords ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                            <span>{showBulkPasswords ? "Hide Passwords" : "Reveal Passwords"}</span>
+                            <span>{showBulkPasswords ? "Hide Passwords" : "Show Passwords"}</span>
                           </button>
                         </div>
 
-                        <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                        <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                           {stockBulkParsed.preview.map((p, idx) => {
                             const isSkipped = stockBulkDedup && (p.isDuplicateInBatch || p.existsInDb);
                             return (
                               <div
                                 key={idx}
-                                className={`p-2 rounded-lg text-xs font-mono flex items-center justify-between gap-2 border transition-all ${
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-mono flex items-center justify-between gap-2 border ${
                                   !p.isValid
-                                    ? "bg-rose-950/20 border-rose-500/30 text-rose-300"
+                                    ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                                     : isSkipped
-                                    ? "bg-amber-950/20 border-amber-500/30 text-amber-200/80 opacity-70"
-                                    : "bg-[#10141d] border-[#262a33] text-[#dfe2ee]"
+                                    ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 opacity-75"
+                                    : "bg-slate-50 dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
                                 }`}
                               >
-                                <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <span className="text-[10px] text-[#908fa0] w-6 shrink-0">#{p.lineNum}</span>
+                                <span className="truncate flex-1 min-w-0 text-[11px]">
+                                  <span className="text-slate-400 mr-2">#{p.lineNum}</span>
                                   {p.isValid ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5 flex-1 min-w-0 text-[11px]">
-                                      <div className="truncate">
-                                        <span className="text-[9px] text-[#908fa0] block">LOGIN / ID:</span>
-                                        <span className="font-bold text-white truncate block">
-                                          {p.item.id || p.item.email || "—"}
+                                    <>
+                                      <strong>{p.item.id || p.item.email || "—"}</strong>
+                                      {p.item.password && (
+                                        <span className="text-slate-500 dark:text-slate-400 ml-2">
+                                          · {showBulkPasswords ? p.item.password : "••••••"}
                                         </span>
-                                      </div>
-                                      <div className="truncate">
-                                        <span className="text-[9px] text-[#908fa0] block">PASSWORD:</span>
-                                        <span className="text-[#dfe2ee] truncate block">
-                                          {p.item.password
-                                            ? showBulkPasswords
-                                              ? p.item.password
-                                              : "••••••••"
-                                            : "—"}
+                                      )}
+                                      {(p.item.token || p.item.key) && (
+                                        <span className="text-blue-600 dark:text-blue-400 ml-2">
+                                          · {p.item.token || p.item.key}
                                         </span>
-                                      </div>
-                                      <div className="truncate">
-                                        <span className="text-[9px] text-[#908fa0] block">KEY / TOKEN:</span>
-                                        <span className="text-[#8083ff] truncate block">
-                                          {p.item.token || p.item.key || "—"}
+                                      )}
+                                      {(p.item.pin || p.item.twoFactorKey) && (
+                                        <span className="text-emerald-600 dark:text-emerald-400 ml-2">
+                                          · 2FA: {p.item.pin || p.item.twoFactorKey}
                                         </span>
-                                      </div>
-                                      <div className="truncate">
-                                        <span className="text-[9px] text-[#908fa0] block">2FA / PIN:</span>
-                                        <span className="text-cyan-300 truncate block">
-                                          {p.item.pin || p.item.twoFactorKey || "—"}
-                                        </span>
-                                      </div>
-                                    </div>
+                                      )}
+                                    </>
                                   ) : (
-                                    <span className="text-[11px] text-rose-300 truncate">
-                                      Invalid format: {p.raw}
-                                    </span>
+                                    <span>Invalid line: {p.raw}</span>
                                   )}
-                                </div>
-
-                                <div className="shrink-0 text-[10px] font-bold">
-                                  {!p.isValid ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                                      Invalid
-                                    </span>
-                                  ) : p.existsInDb ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">
-                                      {stockBulkDedup ? "Skipped (In DB)" : "Warning: In DB"}
-                                    </span>
-                                  ) : p.isDuplicateInBatch ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                      {stockBulkDedup ? "Skipped (Duplicate)" : "Duplicate"}
-                                    </span>
-                                  ) : (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                      ✓ Ready
-                                    </span>
-                                  )}
-                                </div>
+                                </span>
+                                <span className="text-[10px] font-bold shrink-0">
+                                  {!p.isValid ? "Invalid" : isSkipped ? "Skipped" : "Ready"}
+                                </span>
                               </div>
                             );
                           })}
@@ -3017,17 +2904,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       </div>
                     )}
 
-                    {/* Inline Error Banner */}
                     {stockBulkError && (
-                      <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-2.5 font-mono">
+                      <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                          <AlertCircle className="w-4 h-4 shrink-0" />
                           <span>{stockBulkError}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setStockBulkError("")}
-                          className="text-rose-400 hover:text-white cursor-pointer px-1.5 py-0.5"
+                          className="cursor-pointer px-1.5 py-0.5"
                         >
                           ✕
                         </button>
@@ -3038,7 +2924,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   /* Single Form Mode */
                   <div className="space-y-3">
                     <div>
-                      <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">
+                      <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Account ID / Login / Username / Email
                       </label>
                       <input
@@ -3046,12 +2932,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         placeholder="e.g. steam_pro_acc10 or buyer@netflix.com"
                         value={singleStockId}
                         onChange={(e) => setSingleStockId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">
+                      <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Account Password
                       </label>
                       <div className="relative">
@@ -3060,12 +2946,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="Account password"
                           value={singleStockPass}
                           onChange={(e) => setSingleStockPass(e.target.value)}
-                          className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                          className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                         />
                         <button
                           type="button"
                           onClick={() => setShowSinglePass(!showSinglePass)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#908fa0] hover:text-[#dfe2ee]"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100"
                         >
                           {showSinglePass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -3074,7 +2960,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">
+                        <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                           License Key / Redeem Code (Optional)
                         </label>
                         <input
@@ -3082,12 +2968,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="e.g. STEAM-XXXX-YYYY or Activation Token"
                           value={singleStockKey}
                           onChange={(e) => setSingleStockKey(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">
+                        <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                           2FA / Backup PIN / Profile PIN (Optional)
                         </label>
                         <input
@@ -3095,21 +2981,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="e.g. 1234 or 2FA backup codes"
                           value={singleStockPin}
                           onChange={(e) => setSingleStockPin(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                         />
                       </div>
                     </div>
 
                     {/* Render inputs for any Custom Options defined on this product */}
                     {stockModalCustomFields.length > 0 && (
-                      <div className="space-y-2 pt-2 border-t border-[#262a33]">
-                        <label className="block text-xs font-bold text-[#8083ff]">
+                      <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                        <label className="block text-xs font-bold text-blue-600 dark:text-blue-400">
                           Custom Product Options ({stockModalCustomFields.length})
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {stockModalCustomFields.map((optName) => (
                             <div key={optName}>
-                              <label className="block text-[11px] font-bold text-[#c7c4d7] mb-1">
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                                 {optName}
                               </label>
                               <input
@@ -3122,7 +3008,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     [optName]: e.target.value,
                                   })
                                 }
-                                className="w-full px-3.5 py-2 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] placeholder-[#908fa0]/60 font-mono focus:outline-none focus:border-[#8083ff]"
+                                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-blue-500 dark:border-blue-400"
                               />
                             </div>
                           ))}
@@ -3131,8 +3017,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     )}
 
                     {/* Inline Add Custom Option Field for this product */}
-                    <div className="pt-2 border-t border-[#262a33] space-y-1.5">
-                      <label className="block text-[11px] font-bold text-[#908fa0]">
+                    <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-1.5">
+                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400">
                         + Add another custom option field to this product:
                       </label>
                       <div className="flex gap-2">
@@ -3151,7 +3037,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               }
                             }
                           }}
-                          className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                          className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                         />
                         <button
                           type="button"
@@ -3162,7 +3048,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               setNewStockModalCustomOption("");
                             }
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-bold transition-all cursor-pointer shrink-0"
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
                         >
                           + Add Field
                         </button>
@@ -3175,7 +3061,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <button
                     type="submit"
                     disabled={addingStock || (stockBulkMode && stockBulkParsed.validCount === 0)}
-                    className="w-full py-3.5 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-black text-xs shadow-xl shadow-[#8083ff]/25 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 transition-all font-mono"
+                    className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-xs shadow-xl shadow-[#8083ff]/25 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 transition-all font-mono"
                   >
                     {addingStock ? (
                       <>
@@ -3205,45 +3091,45 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       {isEditModalOpen && editingProduct && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setIsEditModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
-          <div className="relative w-full max-w-2xl bg-[#181c24] rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#262a33] z-10 max-h-[90vh] overflow-y-auto space-y-6 text-[#dfe2ee]">
-            <div className="flex items-center justify-between pb-4 border-b border-[#262a33]">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#131624] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <ProductIcon
                   type={editIconType}
                   customLogoUrl={editCustomLogoUrl}
                   logoSize={editLogoSize}
-                  className="w-10 h-10 shrink-0 rounded-xl bg-[#0f131c] border border-[#262a33] p-1"
+                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
                   size={20}
                 />
                 <div>
-                  <h3 className="text-lg font-black text-[#dfe2ee]">Edit Product Details</h3>
-                  <p className="font-mono text-xs text-[#908fa0]">Update title, dual pricing (INR &amp; USD), database stock units, and specs.</p>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-slate-100">Edit Product Details</h3>
+                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">Update title, dual pricing (INR &amp; USD), database stock units, and specs.</p>
                 </div>
               </div>
-              <button onClick={() => setIsEditModalOpen(false)} className="text-[#908fa0] hover:text-[#dfe2ee]">✕</button>
+              <button onClick={() => setIsEditModalOpen(false)} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100">✕</button>
             </div>
 
             <form onSubmit={handleSaveEdit} className="space-y-4">
               {/* Product Title */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Product Title</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Product Title</label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] font-bold focus:outline-none focus:border-[#8083ff]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
                 />
               </div>
 
               {/* Category & Badge */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Category</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
                   <select
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Streaming">Streaming</option>
                     <option value="Gaming">Gaming</option>
@@ -3254,11 +3140,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Badge</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Badge</label>
                   <select
                     value={editBadge}
                     onChange={(e) => setEditBadge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="None">None</option>
                     <option value="Instant Key">Instant Key</option>
@@ -3274,9 +3160,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-mono text-xs font-bold text-[#c7c4d7]">Sale Price (₹ INR)</label>
+                    <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Sale Price (₹ INR)</label>
                     {Number(editPrice) > 0 && (
-                      <span className="font-mono text-[11px] text-[#4edea3]">
+                      <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
                         ~${(Number(editPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                       </span>
                     )}
@@ -3287,15 +3173,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     min="1"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] font-mono font-bold focus:outline-none focus:border-[#8083ff]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-mono text-xs font-bold text-[#c7c4d7]">Original Price (₹ INR)</label>
+                    <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Original Price (₹ INR)</label>
                     {Number(editOriginalPrice) > 0 && (
-                      <span className="font-mono text-[11px] text-[#908fa0]">
+                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                         ~${(Number(editOriginalPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
                       </span>
                     )}
@@ -3304,19 +3190,27 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     type="number"
                     value={editOriginalPrice}
                     onChange={(e) => setEditOriginalPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] font-mono font-bold focus:outline-none focus:border-[#8083ff]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Database Stock Units</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Database Stock Units</label>
                   <input
                     type="number"
                     required
                     min="0"
                     value={editStockCount}
-                    onChange={(e) => setEditStockCount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-sm text-[#dfe2ee] font-mono font-bold focus:outline-none focus:border-[#8083ff]"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditStockCount(val);
+                      if (Number(val) > 0 && !editInStock) {
+                        setEditInStock(true);
+                      } else if (Number(val) === 0 && val !== "") {
+                        setEditInStock(false);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
                   />
                 </div>
               </div>
@@ -3324,11 +3218,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               {/* Delivery Type & Stock Status Toggle */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Delivery Method</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Delivery Method</label>
                   <select
                     value={editDeliveryType}
                     onChange={(e) => setEditDeliveryType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] focus:outline-none focus:border-[#8083ff] cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 cursor-pointer"
                   >
                     <option value="Instant Account ID + Pass">Instant Account ID + Pass (Steam / Netflix)</option>
                     <option value="Instant Activation Key">Instant Activation Key / Code</option>
@@ -3337,17 +3231,25 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Stock Availability</label>
+                  <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Stock Availability</label>
                   <button
                     type="button"
-                    onClick={() => setEditInStock(!editInStock)}
+                    onClick={() => {
+                      const next = !editInStock;
+                      setEditInStock(next);
+                      if (next && (!Number(editStockCount) || Number(editStockCount) <= 0)) {
+                        setEditStockCount("1");
+                      } else if (!next) {
+                        setEditStockCount("0");
+                      }
+                    }}
                     className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold font-mono transition-all border flex items-center justify-center gap-2 cursor-pointer ${
                       editInStock
-                        ? "bg-[#005236]/30 text-[#4edea3] border-[#4edea3]/40"
-                        : "bg-[#93000a]/20 text-[#ffb4ab] border-[#ffb4ab]/40"
+                        ? "bg-[#005236]/30 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 dark:border-emerald-400/40"
+                        : "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-300/40 dark:border-rose-400/40"
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${editInStock ? "bg-[#4edea3]" : "bg-[#ffb4ab]"}`} />
+                    <span className={`w-2 h-2 rounded-full ${editInStock ? "bg-emerald-500" : "bg-[#ffb4ab]"}`} />
                     <span>{editInStock ? "In Stock (Available)" : "Marked Out of Stock"}</span>
                   </button>
                 </div>
@@ -3355,73 +3257,73 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
               {/* Warranty */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Warranty Guarantee</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Warranty Guarantee</label>
                 <input
                   type="text"
                   value={editWarranty}
                   onChange={(e) => setEditWarranty(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] focus:outline-none focus:border-[#8083ff]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                 />
               </div>
 
               {/* Custom Options / Credential Fields to Deliver for Edit Product */}
-              <div className="p-4 sm:p-5 rounded-xl bg-[#10141d] border border-[#262a33] space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-[#262a33]">
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-[#8083ff] uppercase tracking-wider">
+                    <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                       Custom Options &amp; Credential Fields to Deliver
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-[#908fa0]">
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     Define credentials buyer receives
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:border-[#31353e] transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludeId}
                       onChange={(e) => setEditIncludeId(e.target.checked)}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>Account ID / Login</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:border-[#31353e] transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludePassword}
                       onChange={(e) => setEditIncludePassword(e.target.checked)}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>Password</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:border-[#31353e] transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludeKey}
                       onChange={(e) => setEditIncludeKey(e.target.checked)}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>License Key</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] cursor-pointer hover:border-[#31353e] transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludePin}
                       onChange={(e) => setEditIncludePin(e.target.checked)}
-                      className="rounded accent-[#8083ff]"
+                      className="rounded accent-blue-600"
                     />
                     <span>PIN / 2FA</span>
                   </label>
                 </div>
 
                 {/* Extra Custom Options */}
-                <div className="space-y-2 pt-2 border-t border-[#262a33]">
-                  <label className="block text-[11px] font-mono font-bold text-[#c7c4d7]">
+                <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                  <label className="block text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
                     Extra Custom Options (e.g. Profile PIN, Server, Backup Code, Region)
                   </label>
                   <div className="flex gap-2">
@@ -3436,12 +3338,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           handleAddEditCustomOption();
                         }
                       }}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                     />
                     <button
                       type="button"
                       onClick={handleAddEditCustomOption}
-                      className="px-4 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-mono font-bold transition-all cursor-pointer shrink-0"
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold transition-all cursor-pointer shrink-0"
                     >
                       + Add Option
                     </button>
@@ -3453,13 +3355,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {editCustomOptionsList.map((optName) => (
                         <span
                           key={optName}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0f131c] border border-[#262a33] text-[#8083ff] text-xs font-mono font-semibold"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-blue-600 dark:text-blue-400 text-xs font-mono font-semibold"
                         >
                           <span>{optName}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveEditCustomOption(optName)}
-                            className="hover:text-[#ffb4ab] text-[#908fa0] font-bold ml-1 cursor-pointer"
+                            className="hover:text-rose-600 dark:text-rose-300 text-slate-500 dark:text-slate-400 font-bold ml-1 cursor-pointer"
                             title="Remove custom option"
                           >
                             ✕
@@ -3472,29 +3374,29 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Product Visuals: Custom Logo & Background */}
-              <div className="p-4 sm:p-5 rounded-xl bg-[#10141d] border border-[#262a33] space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-[#262a33]">
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#8083ff]" />
-                    <span className="text-xs font-mono font-bold text-[#8083ff] uppercase tracking-wider">
+                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                       Product Visuals: Custom Logo &amp; Background
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-[#908fa0]">Custom styling &amp; live preview</span>
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">Custom styling &amp; live preview</span>
                 </div>
 
                 {/* 1. Custom Logo & Brand Icon */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-mono font-bold text-[#c7c4d7] flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#8083ff]" />
+                    <label className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Custom Product Logo / Brand Icon</span>
                     </label>
                     {editCustomLogoUrl && (
                       <button
                         type="button"
                         onClick={() => setEditCustomLogoUrl("")}
-                        className="text-[11px] font-mono text-[#ffb4ab] hover:underline font-semibold cursor-pointer"
+                        className="text-[11px] font-mono text-rose-600 dark:text-rose-300 hover:underline font-semibold cursor-pointer"
                       >
                         Reset to default icon
                       </button>
@@ -3507,9 +3409,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Image URL (https://...) or upload image file below"
                       value={editCustomLogoUrl}
                       onChange={(e) => setEditCustomLogoUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload File</span>
                       <input
@@ -3527,10 +3429,10 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Built-in Brand Icons */}
                   <div>
-                    <label className="block text-[11px] font-mono text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1.5">
                       Or select from built-in brand icons:
                     </label>
-                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-[#0f131c] rounded-xl border border-[#262a33]">
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10">
                       {BUILTIN_ICONS.map((icon) => (
                         <button
                           key={icon}
@@ -3541,8 +3443,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold capitalize transition-all cursor-pointer ${
                             editIconType === icon && !editCustomLogoUrl
-                              ? "bg-[#8083ff] text-[#0d0096] font-bold shadow-md shadow-[#8083ff]/20"
-                              : "bg-[#181c24] hover:bg-[#262a33] text-[#dfe2ee] border border-[#262a33]"
+                              ? "bg-blue-600 text-white font-bold shadow-md shadow-[#8083ff]/20"
+                              : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
                           }`}
                         >
                           {icon}
@@ -3553,7 +3455,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Logo Size Selection */}
                   <div>
-                    <label className="block text-[11px] font-mono text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1.5">
                       Logo / Icon Size:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -3564,12 +3466,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setEditLogoSize(sz.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             editLogoSize === sz.id
-                              ? "bg-[#8083ff]/15 border-[#8083ff] text-[#8083ff] shadow-sm"
-                              : "bg-[#0f131c] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-sm"
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <div className="text-xs font-mono font-bold">{sz.label}</div>
-                          <div className="text-[10px] text-[#908fa0]">{sz.desc}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{sz.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -3577,17 +3479,17 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 {/* 2. Custom Background & Styling */}
-                <div className="space-y-2.5 pt-2 border-t border-[#262a33]">
+                <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-mono font-bold text-[#c7c4d7] flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-[#8083ff]" />
+                    <label className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                       <span>Card Background: Custom Image or Gradient Theme</span>
                     </label>
                     {editCustomBgUrl && (
                       <button
                         type="button"
                         onClick={() => setEditCustomBgUrl("")}
-                        className="text-[11px] font-mono text-[#ffb4ab] hover:underline font-semibold cursor-pointer"
+                        className="text-[11px] font-mono text-rose-600 dark:text-rose-300 hover:underline font-semibold cursor-pointer"
                       >
                         Reset to theme gradient
                       </button>
@@ -3596,7 +3498,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Gradient presets */}
                   <div>
-                    <label className="block text-[11px] font-mono text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1.5">
                       Curated Gradient Themes:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -3610,12 +3512,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs font-mono transition-all cursor-pointer ${
                             editBannerGradient === gp.value && !editCustomBgUrl
-                              ? `bg-[#262a33] border border-[#8083ff] text-[#dfe2ee] shadow-sm`
-                              : "bg-[#0f131c] border border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              ? `bg-slate-100 dark:bg-white/10 border border-blue-500 dark:border-blue-400 text-slate-900 dark:text-slate-100 shadow-sm`
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <span
-                            className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${gp.value} border border-[#262a33] shrink-0`}
+                            className={`w-3.5 h-3.5 rounded-full bg-gradient-to-br ${gp.value} border border-slate-200 dark:border-white/10 shrink-0`}
                           />
                           <span className="truncate">{gp.name}</span>
                         </button>
@@ -3630,9 +3532,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Custom Background Image URL (https://...) or upload below"
                       value={editCustomBgUrl}
                       onChange={(e) => setEditCustomBgUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff] font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-[#262a33] hover:bg-[#31353e] text-[#8083ff] border border-[#31353e] text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload BG</span>
                       <input
@@ -3650,7 +3552,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                   {/* Background Size Selection */}
                   <div>
-                    <label className="block text-[11px] font-mono text-[#908fa0] mb-1.5">
+                    <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1.5">
                       Background Image Size (Scaling Mode):
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -3661,12 +3563,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setEditBgSize(bs.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             editBgSize === bs.id
-                              ? "bg-[#8083ff]/15 border-[#8083ff] text-[#8083ff] shadow-sm"
-                              : "bg-[#0f131c] border-[#262a33] text-[#908fa0] hover:text-[#dfe2ee] hover:bg-[#181c24]"
+                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-sm"
+                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
                           }`}
                         >
                           <div className="text-xs font-mono font-bold">{bs.label}</div>
-                          <div className="text-[10px] text-[#908fa0]">{bs.desc}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{bs.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -3674,15 +3576,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 {/* 3. Live Real-Time Card Preview */}
-                <div className="pt-2 border-t border-[#262a33]">
-                  <label className="block text-[11px] font-mono font-bold text-[#8083ff] mb-2 flex items-center gap-1.5">
+                <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                  <label className="block text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 mb-2 flex items-center gap-1.5">
                     <Maximize2 className="w-3.5 h-3.5" />
                     <span>Live Storefront Card Preview</span>
                   </label>
-                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-[#181c24] border border-[#262a33] overflow-hidden shadow-xl">
+                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
                     <div
                       className={`relative h-36 w-full p-4 flex flex-col justify-between overflow-hidden ${
-                        !editCustomBgUrl ? `bg-gradient-to-br ${editBannerGradient}` : "bg-[#181c24]"
+                        !editCustomBgUrl ? `bg-gradient-to-br ${editBannerGradient}` : "bg-white dark:bg-[#131624]"
                       }`}
                       style={
                         editCustomBgUrl
@@ -3699,11 +3601,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         <div className="absolute inset-0 bg-gradient-to-t from-[#181c24] via-black/40 to-black/30 pointer-events-none" />
                       )}
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[#0f131c]/80 text-[#8083ff] backdrop-blur-md border border-[#262a33]">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-50/80 dark:bg-[#0d0f1a]/80 text-blue-600 dark:text-blue-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
                           {editCategory}
                         </span>
                         {editBadge && editBadge !== "None" && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[#8083ff] text-[#0d0096]">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-blue-600 text-white">
                             {editBadge}
                           </span>
                         )}
@@ -3717,22 +3619,22 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           className="w-12 h-12"
                           size={24}
                         />
-                        <div className="px-2 py-0.5 rounded-lg bg-[#0f131c]/80 backdrop-blur-md border border-[#262a33] text-[#4edea3] text-[10px] font-mono font-bold">
+                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#0d0f1a]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-bold">
                           ⚡ Instant
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-[#181c24] border-t border-[#262a33] space-y-1">
-                      <div className="text-xs font-bold text-[#dfe2ee] truncate">
+                    <div className="p-3 bg-white dark:bg-[#131624] border-t border-slate-200 dark:border-white/10 space-y-1">
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {editName.trim() || "Product Title Example"}
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-mono font-bold text-[#dfe2ee]">
+                        <span className="text-sm font-mono font-bold text-slate-900 dark:text-slate-100">
                           ₹{editPrice || "199"}
                         </span>
                         {editOriginalPrice && (
-                          <span className="text-[10px] font-mono text-[#908fa0] line-through">
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 line-through">
                             ₹{editOriginalPrice}
                           </span>
                         )}
@@ -3744,29 +3646,29 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
               {/* Short Description */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Short Description</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Description</label>
                 <input
                   type="text"
                   value={editShortDescription}
                   onChange={(e) => setEditShortDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] focus:outline-none focus:border-[#8083ff]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                 />
               </div>
 
               {/* Detailed Description */}
               <div>
-                <label className="block font-mono text-xs font-bold text-[#c7c4d7] mb-1">Full Detailed Description</label>
+                <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Detailed Description</label>
                 <textarea
                   rows={3}
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#dfe2ee] focus:outline-none focus:border-[#8083ff] resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 resize-none"
                 />
               </div>
 
               {/* Features List Editor */}
-              <div className="p-4 rounded-xl bg-[#10141d] border border-[#262a33] space-y-2">
-                <label className="block text-xs font-mono font-bold text-[#8083ff] uppercase tracking-wider">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
+                <label className="block text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
                   Product Features / Highlights ({editFeatures.length})
                 </label>
                 <div className="flex gap-2">
@@ -3784,7 +3686,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         }
                       }
                     }}
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-[#0f131c] border border-[#262a33] text-[#dfe2ee] placeholder-[#908fa0]/60 focus:outline-none focus:border-[#8083ff]"
+                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
                   />
                   <button
                     type="button"
@@ -3794,7 +3696,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         setNewFeatureText("");
                       }
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono font-bold text-xs cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs cursor-pointer"
                   >
                     Add
                   </button>
@@ -3802,12 +3704,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1 font-mono">
                   {editFeatures.map((feat, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#0f131c] border border-[#262a33] text-xs text-[#c7c4d7] min-w-0">
+                    <div key={idx} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 min-w-0">
                       <span className="truncate flex-1 min-w-0">{feat}</span>
                       <button
                         type="button"
                         onClick={() => setEditFeatures(editFeatures.filter((_, i) => i !== idx))}
-                        className="text-[#ffb4ab] hover:text-white shrink-0 p-1 rounded hover:bg-[#93000a]/20 cursor-pointer font-bold"
+                        className="text-rose-600 dark:text-rose-300 hover:text-white shrink-0 p-1 rounded hover:bg-rose-50 dark:bg-rose-500/15 cursor-pointer font-bold"
                         title="Remove feature"
                       >
                         ✕
@@ -3821,7 +3723,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 rounded-xl bg-[#8083ff] hover:bg-[#6366f1] text-[#0d0096] hover:text-white font-mono font-bold text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50"
+                  className="w-full py-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? "Saving Changes to Database..." : "Save Product Changes to Database"}
                 </button>

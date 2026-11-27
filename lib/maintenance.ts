@@ -1,6 +1,6 @@
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 
-export const MAINTENANCE_REDIS_KEY = "trinitymart_maintenance_mode";
+export const MAINTENANCE_MONGO_KEY = "trinitymart_maintenance_mode";
 
 export interface MaintenanceConfig {
   enabled: boolean;
@@ -9,18 +9,12 @@ export interface MaintenanceConfig {
   updatedBy?: string;
 }
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
-
-// In-memory cache for ultra-fast checks (5s TTL)
 let cachedConfig: MaintenanceConfig | null = null;
 let lastFetchTime = 0;
 const CACHE_TTL_MS = 3000;
 
 /**
- * Retrieves the current maintenance status from Redis with short in-memory caching.
+ * Retrieves the current maintenance status from MongoDB with short in-memory caching.
  */
 export async function getMaintenanceConfig(): Promise<MaintenanceConfig> {
   const now = Date.now();
@@ -29,7 +23,7 @@ export async function getMaintenanceConfig(): Promise<MaintenanceConfig> {
   }
 
   try {
-    const raw = await redis.get<MaintenanceConfig | string>(MAINTENANCE_REDIS_KEY);
+    const raw = await mongoStore.get<MaintenanceConfig | string>(MAINTENANCE_MONGO_KEY);
     let config: MaintenanceConfig;
 
     if (!raw) {
@@ -56,7 +50,7 @@ export async function getMaintenanceConfig(): Promise<MaintenanceConfig> {
     lastFetchTime = now;
     return config;
   } catch (err) {
-    console.warn("[MAINTENANCE] Error fetching maintenance mode from Redis, using fallback:", err);
+    console.warn("[MAINTENANCE] Error fetching maintenance mode from MongoDB, using fallback:", err);
     return cachedConfig || {
       enabled: false,
       reason: "Fallback",
@@ -66,7 +60,7 @@ export async function getMaintenanceConfig(): Promise<MaintenanceConfig> {
 }
 
 /**
- * Saves maintenance configuration to Redis.
+ * Saves maintenance configuration to MongoDB.
  */
 export async function setMaintenanceConfig(
   enabled: boolean,
@@ -79,20 +73,17 @@ export async function setMaintenanceConfig(
   };
 
   try {
-    await redis.set(MAINTENANCE_REDIS_KEY, config);
+    await mongoStore.set(MAINTENANCE_MONGO_KEY, config);
     cachedConfig = config;
     lastFetchTime = Date.now();
   } catch (err) {
-    console.error("[MAINTENANCE] Failed to save maintenance mode to Redis:", err);
+    console.error("[MAINTENANCE] Failed to save maintenance mode to MongoDB:", err);
     throw err;
   }
 
   return config;
 }
 
-/**
- * Fast boolean check if the storefront is offline.
- */
 export async function isStorefrontOffline(): Promise<boolean> {
   const config = await getMaintenanceConfig();
   return Boolean(config.enabled);

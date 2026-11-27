@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recordNewOrder, redis, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
+import { recordNewOrder, mongoStore, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
 
     // Save crypto-specific meta info
     try {
-      await redis.hset(`order_meta:${orderId}`, {
+      await mongoStore.hset(`order_meta:${orderId}`, {
         paymentMethod: "crypto_atlos",
         productId: productId || "",
         productName: productName || "Trinitymart Digital Asset",

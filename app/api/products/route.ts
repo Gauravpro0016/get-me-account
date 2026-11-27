@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { Product, PRODUCTS as DEFAULT_PRODUCTS } from "@/lib/products";
 import { getBlacklist } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
+
 
 const CUSTOM_PRODUCTS_KEY = "trinitymart_custom_products";
 const REMOVED_PRODUCTS_KEY = "trinitymart_removed_product_ids";
@@ -23,25 +22,25 @@ export async function GET() {
     let allReviews: any[] = [];
 
     try {
-      customProducts = (await redis.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
+      customProducts = (await mongoStore.get<Product[]>(CUSTOM_PRODUCTS_KEY)) || [];
     } catch {
       customProducts = [];
     }
 
     try {
-      removedIds = (await redis.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
+      removedIds = (await mongoStore.get<string[]>(REMOVED_PRODUCTS_KEY)) || [];
     } catch {
       removedIds = [];
     }
 
     try {
-      overrides = (await redis.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
+      overrides = (await mongoStore.get<Record<string, any>>(PRODUCT_OVERRIDES_KEY)) || {};
     } catch {
       overrides = {};
     }
 
     try {
-      allReviews = (await redis.get<any[]>(REVIEWS_REDIS_KEY)) || [];
+      allReviews = (await mongoStore.get<any[]>(REVIEWS_REDIS_KEY)) || [];
     } catch {
       allReviews = [];
     }
@@ -57,7 +56,7 @@ export async function GET() {
     const inventories = await Promise.all(
       merged.map(async (prod) => {
         try {
-          let inv = await redis.get<any[]>(`trinitymart_inventory_${prod.id}`);
+          let inv = await mongoStore.get<any[]>(`trinitymart_inventory_${prod.id}`);
           if (inv && Array.isArray(inv)) {
             // Filter out any blacklisted or deleted credentials
             const cleanInv = inv.filter((item) => {
@@ -76,7 +75,7 @@ export async function GET() {
 
           // Auto-sync nitro booster from credentials_pool only if clean items exist
           if (prod.id === "discord-nitro-booster") {
-            const pool = (await redis.get<any[]>("credentials_pool")) || [];
+            const pool = (await mongoStore.get<any[]>("credentials_pool")) || [];
             if (Array.isArray(pool) && pool.length > 0) {
               const cleanPool = pool.filter((item: any) => {
                 const id = String(item.id || "").trim().toLowerCase();
@@ -98,7 +97,7 @@ export async function GET() {
                   },
                   addedAt: item.addedAt || new Date().toISOString(),
                 }));
-                await redis.set(`trinitymart_inventory_${prod.id}`, migrated);
+                await mongoStore.set(`trinitymart_inventory_${prod.id}`, migrated);
                 return migrated;
               }
             }
@@ -122,16 +121,28 @@ export async function GET() {
       const inv = inventories[idx] || [];
       const activeInventory = inv.filter((item) => !item.claimedAt);
 
-      // Live inventory is strictly bound to database available inventory!
-      if (inv.length > 0) {
-        p.stockCount = activeInventory.length;
-        p.inStock = activeInventory.length > 0;
-      } else if (override?.manualStock === true && typeof override?.stockCount === "number") {
+      // Stock resolution prioritizing live database inventory, then admin overrides
+      if (override?.inStock === false) {
+        p.inStock = false;
+        p.stockCount = 0;
+      } else if (activeInventory.length > 0) {
+        p.stockCount =
+          override?.manualStock === true && typeof override?.stockCount === "number"
+            ? Math.max(activeInventory.length, Number(override.stockCount))
+            : activeInventory.length;
+        p.inStock = true;
+      } else if (override?.stockCount !== undefined) {
         p.stockCount = Math.max(0, Number(override.stockCount));
         p.inStock =
           override?.inStock !== undefined
             ? Boolean(override.inStock)
             : p.stockCount > 0;
+      } else if (override?.inStock === true) {
+        p.inStock = true;
+        p.stockCount = Math.max(1, p.stockCount || 1);
+      } else if (typeof prod.stockCount === "number" && prod.stockCount > 0) {
+        p.stockCount = prod.stockCount;
+        p.inStock = prod.inStock ?? true;
       } else {
         p.stockCount = 0;
         p.inStock = false;

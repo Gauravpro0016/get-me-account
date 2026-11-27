@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useRef } from "react";
-import { ChevronLeft, ChevronRight, Sparkles, Flame } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { Product } from "@/lib/products";
 import { ProductCard } from "./ProductCard";
+import { ScrollReveal } from "./ScrollReveal";
 
 interface ProductListScrollBarProps {
   products: Product[];
@@ -14,7 +15,7 @@ interface ProductListScrollBarProps {
 export function ProductListScrollBar({
   products,
   title = "Trending Digital Keys & Hot Picks",
-  subtitle = "Handpicked best sellers with instant automated delivery and full warranty",
+  subtitle = "Verified digital licenses with instant automated delivery and replacement warranty",
 }: ProductListScrollBarProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -29,57 +30,56 @@ export function ProductListScrollBar({
   };
 
   return (
-    <section className="relative py-8">
-      {/* Header with Title and Scroll Arrows */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="p-1 rounded-md bg-amber-500/10 text-amber-500">
-              <Flame className="w-4 h-4 fill-amber-500" />
-            </span>
-            <span className="text-xs uppercase font-extrabold tracking-widest text-cyan-500">
-              Hot Deals
-            </span>
+    <section className="relative py-6">
+      <ScrollReveal>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Recommended Showcase</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              {title}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-xl">
+              {subtitle}
+            </p>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {title}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xl">
-            {subtitle}
-          </p>
-        </div>
 
-        {/* Scroll navigation buttons */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <button
-            onClick={() => scroll("left")}
-            aria-label="Scroll Left"
-            className="p-2.5 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cyan-500 transition-all cursor-pointer shadow-sm active:scale-95"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => scroll("right")}
-            aria-label="Scroll Right"
-            className="p-2.5 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cyan-500 transition-all cursor-pointer shadow-sm active:scale-95"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => scroll("left")}
+              aria-label="Scroll Left"
+              className="p-2.5 rounded-full bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 hover:text-blue-600 transition-all cursor-pointer shadow-xs active:scale-95"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scroll("right")}
+              aria-label="Scroll Right"
+              className="p-2.5 rounded-full bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 hover:text-blue-600 transition-all cursor-pointer shadow-xs active:scale-95"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
 
-      {/* Scrollable Container with Custom Scrollbar */}
       <div
         ref={scrollContainerRef}
-        className="flex gap-5 overflow-x-auto pb-6 pt-2 snap-x snap-mandatory scroll-smooth scrollbar-custom [scrollbar-gutter:stable]"
+        className="flex gap-5 overflow-x-auto pb-4 pt-2 snap-x snap-mandatory scroll-smooth no-scrollbar"
       >
-        {products.map((product) => (
-          <div
+        {products.map((product, idx) => (
+          <ScrollReveal
             key={product.id}
-            className="w-[280px] sm:w-[320px] shrink-0 snap-start"
+            delay={Math.min(idx * 70, 350)}
+            direction="zoom"
+            className="w-[290px] sm:w-[325px] shrink-0 snap-start"
           >
             <ProductCard product={product} featured={product.badge === "Best Seller"} />
-          </div>
+          </ScrollReveal>
         ))}
       </div>
     </section>

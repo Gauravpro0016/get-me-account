@@ -1,19 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import crypto from "crypto";
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import { getClientIp } from "@/lib/rate-limit";
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
 
 export const ADMIN_SESSIONS_SET = "admin_active_sessions";
 export const ADMIN_SESSION_PREFIX = "admin_session:";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export interface AdminSession {
-  id: string; // Token
+  id: string;
   ip: string;
   userAgent: string;
   createdAt: string;
@@ -22,7 +17,7 @@ export interface AdminSession {
 }
 
 /**
- * Creates a new secure admin session in Redis and returns the token and session object.
+ * Creates a new secure admin session in MongoDB and returns the token and session object.
  */
 export async function createAdminSession(req: NextRequest): Promise<AdminSession> {
   const token = crypto.randomBytes(32).toString("hex");
@@ -41,10 +36,10 @@ export async function createAdminSession(req: NextRequest): Promise<AdminSession
   };
 
   try {
-    await redis.set(`${ADMIN_SESSION_PREFIX}${token}`, session, { ex: SESSION_TTL_SECONDS });
-    await redis.sadd(ADMIN_SESSIONS_SET, token);
+    await mongoStore.set(`${ADMIN_SESSION_PREFIX}${token}`, session, { ex: SESSION_TTL_SECONDS });
+    await mongoStore.sadd(ADMIN_SESSIONS_SET, token);
   } catch (err) {
-    console.error("[ADMIN SESSIONS] Failed to write session to Redis:", err);
+    console.error("[ADMIN SESSIONS] Failed to write session to MongoDB:", err);
   }
 
   return session;
@@ -63,7 +58,6 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
   const ip = getClientIp(req);
   const adminPassword = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
 
-  // 1. Check for session token in cookies or headers
   const cookieToken = req.cookies.get("admin_session_token")?.value;
   const headerToken = req.headers.get("x-admin-session");
   const authHeader = req.headers.get("authorization");
@@ -73,20 +67,18 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
 
   if (candidateToken && candidateToken.length >= 32) {
     try {
-      const session = await redis.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${candidateToken}`);
+      const session = await mongoStore.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${candidateToken}`);
       if (session && session.id) {
-        // Touch lastActiveAt asynchronously
         const nowIso = new Date().toISOString();
         session.lastActiveAt = nowIso;
-        redis.set(`${ADMIN_SESSION_PREFIX}${candidateToken}`, session, { ex: SESSION_TTL_SECONDS }).catch(() => {});
+        mongoStore.set(`${ADMIN_SESSION_PREFIX}${candidateToken}`, session, { ex: SESSION_TTL_SECONDS }).catch(() => {});
         return { authenticated: true, session, ip };
       }
     } catch (err) {
-      console.warn("[ADMIN AUTH] Redis session lookup error:", err);
+      console.warn("[ADMIN AUTH] MongoDB session lookup error:", err);
     }
   }
 
-  // 2. Fallback check for raw admin password (for external scripts / legacy endpoints)
   const providedPassword = (
     req.headers.get("x-admin-password") ||
     (candidateToken === adminPassword ? candidateToken : "") ||
@@ -101,13 +93,13 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
 }
 
 /**
- * Destroys a session in Redis and removes it from the active sessions set.
+ * Destroys a session in MongoDB and removes it from the active sessions set.
  */
 export async function destroyAdminSession(token: string): Promise<boolean> {
   if (!token) return false;
   try {
-    await redis.del(`${ADMIN_SESSION_PREFIX}${token}`);
-    await redis.srem(ADMIN_SESSIONS_SET, token);
+    await mongoStore.del(`${ADMIN_SESSION_PREFIX}${token}`);
+    await mongoStore.srem(ADMIN_SESSIONS_SET, token);
     return true;
   } catch (err) {
     console.warn("[ADMIN SESSIONS] Failed to destroy session:", err);
@@ -116,11 +108,11 @@ export async function destroyAdminSession(token: string): Promise<boolean> {
 }
 
 /**
- * Retrieves all active admin sessions from Redis.
+ * Retrieves all active admin sessions from MongoDB.
  */
 export async function getAllAdminSessions(): Promise<AdminSession[]> {
   try {
-    const tokens = await redis.smembers<string[]>(ADMIN_SESSIONS_SET);
+    const tokens = await mongoStore.smembers<string[]>(ADMIN_SESSIONS_SET);
     if (!tokens || tokens.length === 0) return [];
 
     const sessions: AdminSession[] = [];
@@ -128,7 +120,7 @@ export async function getAllAdminSessions(): Promise<AdminSession[]> {
 
     for (const token of tokens) {
       if (!token) continue;
-      const s = await redis.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${token}`);
+      const s = await mongoStore.get<AdminSession>(`${ADMIN_SESSION_PREFIX}${token}`);
       if (s) {
         sessions.push(s);
       } else {
@@ -136,14 +128,12 @@ export async function getAllAdminSessions(): Promise<AdminSession[]> {
       }
     }
 
-    // Clean up expired tokens from set
     if (deadTokens.length > 0) {
       for (const dt of deadTokens) {
-        await redis.srem(ADMIN_SESSIONS_SET, dt).catch(() => {});
+        await mongoStore.srem(ADMIN_SESSIONS_SET, dt).catch(() => {});
       }
     }
 
-    // Sort newest active sessions first
     return sessions.sort((a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime());
   } catch (err) {
     console.error("[ADMIN SESSIONS] Failed to list sessions:", err);
@@ -151,9 +141,6 @@ export async function getAllAdminSessions(): Promise<AdminSession[]> {
   }
 }
 
-/**
- * Revokes all sessions except the current session token.
- */
 export async function revokeAllOtherAdminSessions(currentToken: string): Promise<number> {
   try {
     const all = await getAllAdminSessions();

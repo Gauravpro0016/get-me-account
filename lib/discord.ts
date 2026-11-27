@@ -65,14 +65,9 @@ async function postWithRetry(
   }
 }
 
-import { Redis } from "@upstash/redis";
+import { mongoStore } from "@/lib/mongodb-store";
 import fs from "fs";
 import path from "path";
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
 
 function readEnvLocalValue(key: string): string | undefined {
   try {
@@ -105,11 +100,11 @@ export interface DiscordConfig {
 }
 
 export async function getDiscordConfig(): Promise<DiscordConfig> {
-  let redisConfig: DiscordConfig | null = null;
+  let dbConfig: DiscordConfig | null = null;
   try {
-    redisConfig = await redis.get<DiscordConfig>(DISCORD_CONFIG_KEY);
+    dbConfig = await mongoStore.get<DiscordConfig>(DISCORD_CONFIG_KEY);
   } catch (e) {
-    console.warn("Could not read DISCORD_CONFIG_KEY from Redis:", e);
+    console.warn("Could not read DISCORD_CONFIG_KEY from MongoDB:", e);
   }
 
   const salesFromDisk =
@@ -122,7 +117,7 @@ export async function getDiscordConfig(): Promise<DiscordConfig> {
     readEnvLocalValue("DISCORD_RESTOCK_WEBHOOK_URL");
 
   const salesWebhookUrl = (
-    redisConfig?.salesWebhookUrl ||
+    dbConfig?.salesWebhookUrl ||
     salesFromDisk ||
     process.env.DISCORD_SALES_WEBHOOK_URL ||
     process.env.DISCORD_ORDERS_WEBHOOK_URL ||
@@ -132,7 +127,7 @@ export async function getDiscordConfig(): Promise<DiscordConfig> {
   ).trim().replace(/^["']|["']$/g, "");
 
   const restockWebhookUrl = (
-    redisConfig?.restockWebhookUrl ||
+    dbConfig?.restockWebhookUrl ||
     restockFromDisk ||
     process.env.DISCORD_RESTOCK_WEBHOOK_URL ||
     salesWebhookUrl
@@ -144,7 +139,7 @@ export async function getDiscordConfig(): Promise<DiscordConfig> {
 export async function setDiscordConfig(config: DiscordConfig): Promise<void> {
   const cleanSales = (config.salesWebhookUrl || "").trim().replace(/^["']|["']$/g, "");
   const cleanRestock = (config.restockWebhookUrl || "").trim().replace(/^["']|["']$/g, "");
-  await redis.set(DISCORD_CONFIG_KEY, {
+  await mongoStore.set(DISCORD_CONFIG_KEY, {
     salesWebhookUrl: cleanSales,
     restockWebhookUrl: cleanRestock,
   });

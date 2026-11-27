@@ -7,7 +7,7 @@ import {
   isAlreadySent,
   checkFamGatewayOrderStatus,
   checkAtlosOrderStatus,
-  redis,
+  mongoStore,
   ORDERS_HISTORY_KEY,
   StoredOrder,
 } from "@/lib/fulfillment";
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Check if queryId is a 12-digit UTR in orders history
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const matchedByUtr = history.find(
       (o) => (o.utr && o.utr.trim() === queryId) || o.orderId === queryId
     );

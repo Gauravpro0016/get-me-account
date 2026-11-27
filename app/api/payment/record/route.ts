@@ -8,7 +8,7 @@ import {
   sendOrderInitiatedEmail,
   storeFulfilledCredentials,
   Credential,
-  redis,
+  mongoStore,
   ORDERS_HISTORY_KEY,
   StoredOrder,
   checkFamGatewayOrderStatus,
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
 
       // Save additional meta info
       try {
-        await redis.hset(`order_meta:${orderId}`, {
+        await mongoStore.hset(`order_meta:${orderId}`, {
           productId: productId || "",
           productName: productName || "Trinitymart Digital Asset",
           cartItems: JSON.stringify(cartItems || []),
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
       // 2. Check for duplicate UTR reuse
       let isUsed = false;
       try {
-        isUsed = Boolean(await redis.sismember("used_bank_utrs", cleanUtr));
+        isUsed = Boolean(await mongoStore.sismember("used_bank_utrs", cleanUtr));
       } catch (e) {
         console.warn("Redis used_bank_utrs check error:", e);
       }
@@ -167,14 +167,14 @@ export async function POST(req: NextRequest) {
 
       // 3. Immediately persist submitted UTR to orders_history so admin sees it right away
       try {
-        const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+        const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
         const idx = history.findIndex((o) => o.orderId === orderId);
         if (idx !== -1) {
           history[idx].utr = cleanUtr;
           if (senderName) history[idx].senderName = senderName;
-          await redis.set(ORDERS_HISTORY_KEY, history);
+          await mongoStore.set(ORDERS_HISTORY_KEY, history);
         }
-        await redis.hset(`order_meta:${orderId}`, { utr: cleanUtr });
+        await mongoStore.hset(`order_meta:${orderId}`, { utr: cleanUtr });
       } catch (e) {
         console.warn("Could not record submitted UTR on order:", e);
       }
@@ -199,7 +199,7 @@ export async function POST(req: NextRequest) {
 
       // Remember this UTR so it cannot be used again
       try {
-        await redis.sadd("used_bank_utrs", cleanUtr);
+        await mongoStore.sadd("used_bank_utrs", cleanUtr);
       } catch (e) {
         console.warn("Failed to store in used_bank_utrs:", e);
       }
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
       const resolvedProductName = productName || savedOrder?.productName;
       const resolvedCartItems = cartItems || savedOrder?.cartItems;
 
-      // Fulfill order: Claim REAL credentials directly from product database inventory in Redis,
+      // Fulfill order: Claim REAL credentials directly from product database inventory in mongoStore,
       // dispatch automated customer email, merchant notification, and Discord sale embed
       const result = await fulfillOrder({
         orderId,
@@ -269,7 +269,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Invalid orderId" }, { status: 400 });
     }
 
-    const history = (await redis.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
     const order = history.find((o) => o.orderId === orderId);
 
     if (!order) {
