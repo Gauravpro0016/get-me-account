@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrderById, getOrdersByEmail } from "@/lib/fulfillment";
+import {
+  getOrderById,
+  getOrdersByEmail,
+  reconcileSingleOrderLive,
+} from "@/lib/fulfillment";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isSuspiciousPayload } from "@/lib/sanitize";
 import { describeMongoError } from "@/lib/mongodb-client";
@@ -24,19 +28,15 @@ export async function GET(req: NextRequest) {
   }
 
   if (isSuspiciousPayload(query) || query.length > 255) {
-    return NextResponse.json(
-      { error: "Invalid search query." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Invalid search query." }, { status: 400 });
   }
 
   const isEmailQuery = query.includes("@");
 
   try {
-    // Run rate limiting & order lookup in parallel for minimal latency
     const [rate, lookupResult] = await Promise.all([
-      checkRateLimit(req, { prefix: "order-lookup", limit: 30, windowSeconds: 60 }),
-      isEmailQuery ? getOrdersByEmail(query) : getOrderById(query),
+      checkRateLimit(req, { prefix: "order-lookup", limit: 40, windowSeconds: 60 }),
+      isEmailQuery ? getOrdersByEmail(query) : reconcileSingleOrderLive(query).then((o) => o || getOrderById(query)),
     ]);
 
     if (!rate.allowed) {
@@ -47,13 +47,35 @@ export async function GET(req: NextRequest) {
     }
 
     if (isEmailQuery) {
-      const orders = Array.isArray(lookupResult) ? lookupResult : [];
-      return NextResponse.json({
-        type: "email",
-        query,
-        count: orders.length,
-        orders: orders.map((o) => sanitizeOrderForCustomer(o, true)),
-      });
+      let orders = Array.isArray(lookupResult) ? lookupResult : [];
+
+      // Live-sync recent unresolved orders (last 48h) so email refresh reflects late gateway payments & emails immediately
+      const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+      const toReconcile = orders
+        .filter((o) => {
+          const isUnresolved =
+            o.status === "pending" ||
+            o.status === "underpaid" ||
+            o.status === "expired" ||
+            (o.status === "confirmed" && (!o.emailSentAt || o.emailStatus === "failed"));
+          return isUnresolved && new Date(o.createdAt).getTime() >= cutoff;
+        })
+        .slice(0, 3);
+
+      if (toReconcile.length > 0) {
+        await Promise.allSettled(toReconcile.map((o) => reconcileSingleOrderLive(o.orderId)));
+        orders = await getOrdersByEmail(query);
+      }
+
+      return NextResponse.json(
+        {
+          type: "email",
+          query,
+          count: orders.length,
+          orders: orders.map((o) => sanitizeOrderForCustomer(o, true)),
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
     }
 
     const order = !Array.isArray(lookupResult) ? lookupResult : null;
@@ -66,11 +88,14 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
-      type: "order",
-      query,
-      order: sanitizeOrderForCustomer(order, false),
-    });
+    return NextResponse.json(
+      {
+        type: "order",
+        query,
+        order: sanitizeOrderForCustomer(order, false),
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
   } catch (err: any) {
     const detailed = describeMongoError(err);
     console.error("[ORDER LOOKUP ERROR]:", detailed);
@@ -95,6 +120,13 @@ function sanitizeOrderForCustomer(order: any, isEmailLookup: boolean = false) {
     orderId: order.orderId,
     email: order.email,
     amount: order.amount,
+    expectedAmount: order.expectedAmount ?? order.amount,
+    paidAmount: order.paidAmount ?? (order.status === "confirmed" ? order.amount : 0),
+    remainingAmount: order.remainingAmount ?? 0,
+    expectedUsd: order.expectedUsd,
+    paidUsd: order.paidUsd,
+    remainingUsd: order.remainingUsd,
+    parentOrderId: order.parentOrderId,
     quantity: order.quantity || 1,
     productId: order.productId,
     productName: order.productName,

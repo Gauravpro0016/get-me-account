@@ -18,6 +18,7 @@ import {
 import { escapeHtml } from "@/lib/sanitize";
 import {
   releaseStockLock,
+  extendStockLock,
   pruneExpiredLocksOnly,
   registerBackgroundSweepHandler,
   ensureBackgroundStockScanner,
@@ -58,6 +59,7 @@ export type OrderData = {
   cartItems?: CartOrderItem[];
   couponCode?: string;
   discountAmount?: number;
+  parentOrderId?: string;
 };
 
 export { mongoStore } from "@/lib/mongodb-store";
@@ -1618,6 +1620,32 @@ export async function fulfillOrder({
     void releaseStockLock(orderId);
     const existingList = await waitForFulfilled(4);
     if (existingList.length > 0) {
+      // Auto-heal: if credentials were claimed earlier (e.g. webhook/expired timer race) but delivery email wasn't sent yet, dispatch it now
+      try {
+        const hist = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
+        const ord = hist.find((o) => o.orderId === orderId);
+        const targetEmail = (email || ord?.email || "").trim().toLowerCase();
+        if (targetEmail && ord && (!ord.emailSentAt || ord.emailStatus === "failed" || ord.emailStatus === "pending")) {
+          const sentInfo = await sendCredentialEmail({
+            email: targetEmail,
+            orderId,
+            credential: existingList[0],
+            credentials: existingList,
+            utr: utr || ord.utr,
+            senderName: senderName || ord.senderName,
+            amount: ord.amount || amount,
+            productName: ord.productName || productName,
+          });
+          await recordEmailSent(orderId, {
+            messageId: sentInfo?.messageId,
+            recipient: targetEmail,
+            response: sentInfo?.response,
+          });
+        }
+      } catch (retryErr) {
+        console.warn(`[FULFILL] Failed auto-healing email retry for ${orderId}:`, retryErr);
+      }
+
       return {
         success: true,
         alreadySent: true,
@@ -1955,7 +1983,15 @@ export type StoredOrder = {
   cartItems?: CartOrderItem[];
   couponCode?: string;
   discountAmount?: number;
-  status: "pending" | "confirmed" | "failed" | "expired";
+  status: "pending" | "underpaid" | "confirmed" | "failed" | "expired";
+  expectedAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  expectedUsd?: number;
+  paidUsd?: number;
+  remainingUsd?: number;
+  parentOrderId?: string;
+  topupOrderIds?: string[];
   createdAt: string;
   confirmedAt?: string;
   utr?: string;
@@ -2202,22 +2238,21 @@ export function startBackgroundOrderWatcher(
       }
 
       if (isPaid) {
-        console.log(`[WATCHER] 💰 Payment confirmed in background for ${orderId}! Dispatching email...`);
-        const orderData = await getOrder(orderId);
-        await fulfillOrder({
+        console.log(`[WATCHER] 💰 Payment confirmed in background for ${orderId}! Settling order...`);
+        const res = await settleOrderPayment({
           orderId,
           email,
+          method,
+          paidInr: method !== "crypto" ? amount : undefined,
+          paidUsd: method === "crypto" ? amount : undefined,
           utr,
           senderName,
-          amount: amount || orderData?.amount || APP_CONFIG.price,
-          quantity: orderData?.quantity || 1,
-          productId: orderData?.productId,
-          productName: orderData?.productName,
-          cartItems: orderData?.cartItems,
         });
 
-        activeWatchers.delete(orderId);
-        return;
+        if (res.outcome === "confirmed" || res.outcome === "underpaid") {
+          activeWatchers.delete(orderId);
+          return;
+        }
       }
     } catch (err) {
       console.warn(`[WATCHER] Tick error for ${orderId}:`, err);
@@ -2249,7 +2284,7 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; fulfi
     const twoHoursAgo = now - 2 * 60 * 60 * 1000;
 
     const pendingOrders = history.filter((o) => {
-      if (o.status !== "pending") return false;
+      if (o.status !== "pending" && o.status !== "underpaid") return false;
       const createdTime = new Date(o.createdAt).getTime();
       return createdTime >= twoHoursAgo;
     });
@@ -2257,60 +2292,20 @@ export async function reconcilePendingOrders(): Promise<{ checked: number; fulfi
     let fulfilledCount = 0;
 
     for (const ord of pendingOrders) {
-      if (await isAlreadySent(ord.orderId)) {
-        await Promise.all([
-          markOrderConfirmedInHistory({
-            orderId: ord.orderId,
-            quantity: ord.quantity || 1,
-          }),
-          releaseStockLock(ord.orderId),
-        ]);
+      const updated = await reconcileSingleOrderLive(ord.orderId);
+      if (updated?.status === "confirmed") {
         fulfilledCount++;
-        continue;
-      }
-
-      const isCryptoOrder =
-        ord.paymentMethod === "crypto" ||
-        ord.orderId.startsWith("ORD-CR-") ||
-        ord.orderId.startsWith("crypto_");
-
-      if (isCryptoOrder) {
-        const cryptoStatus = await checkAtlosOrderStatus(ord.orderId);
-        if (cryptoStatus.status === "success") {
-          console.log(`[RECONCILE] Automatically fulfilling paid crypto order ${ord.orderId} and sending email to ${ord.email}...`);
-          const result = await fulfillOrder({
-            orderId: ord.orderId,
-            email: ord.email,
-            utr: cryptoStatus.txid ? `CRYPTO:${cryptoStatus.txid}` : undefined,
-            amount: cryptoStatus.amount || ord.amount,
-            quantity: ord.quantity || 1,
-            productId: ord.productId,
-            productName: ord.productName,
-            cartItems: ord.cartItems,
-          });
-          if (result.success) fulfilledCount++;
+      } else if (ord.status === "pending") {
+        const isCryptoOrder =
+          ord.paymentMethod === "crypto" ||
+          ord.orderId.startsWith("ORD-CR-") ||
+          ord.orderId.startsWith("crypto_");
+        if (!isCryptoOrder) {
+          const upiStatus = await checkFamGatewayOrderStatus(ord.orderId);
+          if (upiStatus.status === "expired") {
+            await releaseStockLock(ord.orderId);
+          }
         }
-        continue;
-      }
-
-      // Check UPI status
-      const upiStatus = await checkFamGatewayOrderStatus(ord.orderId);
-      if (upiStatus.status === "success") {
-        console.log(`[RECONCILE] Automatically fulfilling paid order ${ord.orderId} and sending email to ${ord.email}...`);
-        const result = await fulfillOrder({
-          orderId: ord.orderId,
-          email: ord.email,
-          utr: upiStatus.utr,
-          senderName: upiStatus.senderName,
-          amount: upiStatus.amount || ord.amount,
-          quantity: ord.quantity || 1,
-          productId: ord.productId,
-          productName: ord.productName,
-          cartItems: ord.cartItems,
-        });
-        if (result.success) fulfilledCount++;
-      } else if (upiStatus.status === "expired") {
-        await releaseStockLock(ord.orderId);
       }
     }
 
@@ -2336,6 +2331,7 @@ export async function recordNewOrder(data: {
   couponCode?: string;
   discountAmount?: number;
   paymentMethod?: "upi" | "crypto" | string;
+  parentOrderId?: string;
 }): Promise<void> {
   const quantity = Math.max(1, data.quantity || 1);
   const resolvedPaymentMethod: "upi" | "crypto" =
@@ -2351,12 +2347,14 @@ export async function recordNewOrder(data: {
     orderId: data.orderId,
     email: data.email,
     amount: data.amount,
+    expectedAmount: data.amount,
     quantity,
     productId: data.productId,
     productName: data.productName,
     cartItems: data.cartItems,
     couponCode: data.couponCode,
     discountAmount: data.discountAmount,
+    parentOrderId: data.parentOrderId,
     status: "pending",
     paymentMethod: resolvedPaymentMethod,
     createdAt: new Date().toISOString(),
@@ -2373,6 +2371,7 @@ export async function recordNewOrder(data: {
     cartItems: data.cartItems,
     couponCode: data.couponCode,
     discountAmount: data.discountAmount,
+    parentOrderId: data.parentOrderId,
     createdAt: Date.now(),
   });
 
@@ -2388,6 +2387,7 @@ export async function recordNewOrder(data: {
       cartItems: JSON.stringify(data.cartItems || []),
       couponCode: data.couponCode || "",
       discountAmount: String(data.discountAmount || 0),
+      parentOrderId: data.parentOrderId || "",
       paymentMethod: resolvedPaymentMethod,
       createdAt: new Date().toISOString(),
     });
@@ -2397,18 +2397,41 @@ export async function recordNewOrder(data: {
 
   try {
     const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    // Deduplicate if already present
     const filtered = history.filter((o) => o.orderId !== data.orderId);
     filtered.unshift(newOrder);
+    if (data.parentOrderId) {
+      const parentIdx = filtered.findIndex((o) => o.orderId === data.parentOrderId);
+      if (parentIdx !== -1) {
+        const existingTopups = Array.isArray(filtered[parentIdx].topupOrderIds)
+          ? filtered[parentIdx].topupOrderIds!
+          : [];
+        if (!existingTopups.includes(data.orderId)) {
+          filtered[parentIdx].topupOrderIds = [...existingTopups, data.orderId];
+        }
+      }
+    }
     if (filtered.length > 500) filtered.length = 500;
     await mongoStore.set(ORDERS_HISTORY_KEY, filtered);
   } catch (err) {
     console.warn("Could not save to orders_history:", err);
   }
 
-  // ── AUTOMATIC BACKGROUND WATCHER ──
-  // Immediately start server-side background monitoring so if the user closes
-  // or cuts the browser window, payment completion automatically triggers fulfillment & email!
+  if (data.parentOrderId) {
+    try {
+      const parentMeta = (await mongoStore.hgetall(`order_meta:${data.parentOrderId}`)) || {};
+      let existingTopups: string[] = [];
+      try {
+        existingTopups = parentMeta.topupOrderIds ? JSON.parse(parentMeta.topupOrderIds) : [];
+      } catch {}
+      if (!existingTopups.includes(data.orderId)) {
+        existingTopups.push(data.orderId);
+        await mongoStore.hset(`order_meta:${data.parentOrderId}`, {
+          topupOrderIds: JSON.stringify(existingTopups),
+        });
+      }
+    } catch {}
+  }
+
   try {
     startBackgroundOrderWatcher(
       data.orderId,
@@ -2933,10 +2956,381 @@ export async function getOrderById(orderId: string): Promise<StoredOrder | null>
     productId: fallback.productId,
     productName: fallback.productName,
     cartItems: fallback.cartItems,
+    parentOrderId: fallback.parentOrderId,
     status: deliveredRaw ? "confirmed" : "pending",
     deliveredCredentials: deliveredCreds.length > 0 ? deliveredCreds : undefined,
     createdAt: new Date(fallback.createdAt || Date.now()).toISOString(),
   };
+}
+
+export async function markOrderUnderpaid(params: {
+  orderId: string;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  expectedUsd?: number;
+  paidUsd?: number;
+  remainingUsd?: number;
+  utr?: string;
+}): Promise<void> {
+  const { orderId, expectedAmount, paidAmount, remainingAmount, expectedUsd, paidUsd, remainingUsd, utr } =
+    params;
+  await extendStockLock(orderId, 900);
+
+  try {
+    await mongoStore.hset(`order_meta:${orderId}`, {
+      status: "underpaid",
+      expectedAmount: String(expectedAmount),
+      paidAmount: String(paidAmount),
+      remainingAmount: String(remainingAmount),
+      expectedUsd: expectedUsd !== undefined ? String(expectedUsd) : "",
+      paidUsd: paidUsd !== undefined ? String(paidUsd) : "",
+      remainingUsd: remainingUsd !== undefined ? String(remainingUsd) : "",
+      ...(utr ? { utr } : {}),
+    });
+  } catch {}
+
+  try {
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const idx = history.findIndex((o) => o.orderId === orderId);
+    if (idx !== -1 && history[idx].status !== "confirmed") {
+      history[idx].status = "underpaid";
+      history[idx].expectedAmount = expectedAmount;
+      history[idx].paidAmount = paidAmount;
+      history[idx].remainingAmount = remainingAmount;
+      history[idx].expectedUsd = expectedUsd;
+      history[idx].paidUsd = paidUsd;
+      history[idx].remainingUsd = remainingUsd;
+      if (utr) history[idx].utr = utr;
+      await mongoStore.set(ORDERS_HISTORY_KEY, history);
+    }
+  } catch (err) {
+    console.warn("Could not mark order underpaid in orders_history:", err);
+  }
+}
+
+export interface SettlementResult {
+  outcome: "confirmed" | "underpaid" | "error";
+  orderId: string;
+  alreadySent?: boolean;
+  credential?: Credential;
+  credentials?: Credential[];
+  expectedAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  expectedUsd?: number;
+  paidUsd?: number;
+  remainingUsd?: number;
+  utr?: string;
+  error?: string;
+}
+
+/**
+ * Authoritatively checks received amount against cart/order total (including prior partial
+ * payments or top-up orders). Marks `underpaid` when less amount is received; otherwise fulfills cleanly.
+ */
+export async function settleOrderPayment(params: {
+  orderId: string;
+  email?: string;
+  method: "upi" | "crypto" | string;
+  paidInr?: number;
+  paidUsd?: number;
+  utr?: string;
+  senderName?: string;
+}): Promise<SettlementResult> {
+  const { orderId, method, paidInr, paidUsd, utr, senderName } = params;
+  const inrRate = APP_CONFIG.inrToUsdRate || 0.0118;
+
+  const [orderData, metaRaw, historyRaw] = await Promise.all([
+    getOrder(orderId),
+    mongoStore.hgetall<Record<string, string>>(`order_meta:${orderId}`).catch(() => null),
+    mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY).catch(() => null),
+  ]);
+
+  const meta = metaRaw || {};
+  const history = Array.isArray(historyRaw) ? historyRaw : [];
+  const histOrder = history.find((o) => o.orderId === orderId);
+
+  const parentOrderId =
+    orderData?.parentOrderId || histOrder?.parentOrderId || meta.parentOrderId || "";
+
+  // If this is a top-up payment for an underpaid parent order, settle & aggregate against the parent order
+  if (parentOrderId) {
+    const settledTopupLock = `settled_topup:${orderId}`;
+    const alreadyCredited = await mongoStore.get(settledTopupLock);
+
+    // Mark top-up order confirmed cleanly without claiming new inventory
+    if (!alreadyCredited) {
+      await mongoStore.set(settledTopupLock, "1", { ex: 60 * 60 * 24 * 7 });
+      const topupIdx = history.findIndex((o) => o.orderId === orderId);
+      if (topupIdx !== -1) {
+        history[topupIdx].status = "confirmed";
+        history[topupIdx].confirmedAt = new Date().toISOString();
+        if (utr) history[topupIdx].utr = utr;
+        history[topupIdx].emailStatus = "sent";
+      }
+
+      const [parentOrd, parentMetaRaw] = await Promise.all([
+        getOrder(parentOrderId),
+        mongoStore.hgetall<Record<string, string>>(`order_meta:${parentOrderId}`).catch(() => null),
+      ]);
+      const parentMeta = parentMetaRaw || {};
+      const parentHistIdx = history.findIndex((o) => o.orderId === parentOrderId);
+      const parentHist = parentHistIdx !== -1 ? history[parentHistIdx] : undefined;
+
+      const parentExpectedInr =
+        parentHist?.expectedAmount ||
+        parentHist?.amount ||
+        parentOrd?.amount ||
+        Number(parentMeta.amountInr || parentMeta.amount) ||
+        APP_CONFIG.price;
+      const parentExpectedUsd =
+        parentHist?.expectedUsd ||
+        (parentMeta.amountUsd ? Number(parentMeta.amountUsd) : undefined) ||
+        Math.max(0.01, Number((parentExpectedInr * inrRate).toFixed(2)));
+
+      const prevPaidInr = Number(parentHist?.paidAmount ?? parentMeta.paidAmount ?? 0) || 0;
+      const prevPaidUsd = Number(parentHist?.paidUsd ?? parentMeta.paidUsd ?? 0) || 0;
+
+      const topupOrderExpectedInr = orderData?.amount || histOrder?.amount || Number(meta.amount) || 0;
+      const addedUsd =
+        paidUsd !== undefined && paidUsd > 0
+          ? paidUsd
+          : paidInr !== undefined && paidInr > 0
+            ? Number((paidInr * inrRate).toFixed(2))
+            : Number((topupOrderExpectedInr * inrRate).toFixed(2));
+      const addedInr =
+        paidInr !== undefined && paidInr > 0
+          ? paidInr
+          : paidUsd !== undefined && paidUsd > 0
+            ? Math.round((paidUsd / parentExpectedUsd) * parentExpectedInr)
+            : topupOrderExpectedInr;
+
+      const combinedInr = Number((prevPaidInr + addedInr).toFixed(0));
+      const combinedUsd = Number((prevPaidUsd + addedUsd).toFixed(2));
+
+      if (historyRaw) {
+        await mongoStore.set(ORDERS_HISTORY_KEY, history).catch(() => {});
+      }
+
+      return settleOrderPayment({
+        orderId: parentOrderId,
+        email: params.email || parentHist?.email || parentOrd?.email,
+        method,
+        paidInr: combinedInr,
+        paidUsd: combinedUsd,
+        utr: utr || parentHist?.utr,
+        senderName,
+      });
+    }
+
+    // Already credited top-up -> return current parent status
+    const parentFulfilled = await getFulfilledCredentials(parentOrderId);
+    if (parentFulfilled.length > 0) {
+      return {
+        outcome: "confirmed",
+        orderId: parentOrderId,
+        alreadySent: true,
+        credential: parentFulfilled[0],
+        credentials: parentFulfilled,
+        utr,
+      };
+    }
+  }
+
+  const targetEmail = (params.email || histOrder?.email || orderData?.email || "").trim().toLowerCase();
+  const expectedInr =
+    histOrder?.expectedAmount ||
+    histOrder?.amount ||
+    orderData?.amount ||
+    Number(meta.amountInr || meta.amount) ||
+    APP_CONFIG.price;
+  const expectedUsd =
+    histOrder?.expectedUsd ||
+    (meta.amountUsd ? Number(meta.amountUsd) : undefined) ||
+    Math.max(0.01, Number((expectedInr * inrRate).toFixed(2)));
+
+  let isUnderpaid = false;
+  let computedPaidInr = expectedInr;
+  let computedPaidUsd = expectedUsd;
+
+  if (method === "crypto" || orderId.startsWith("ORD-CR-") || orderId.startsWith("crypto_")) {
+    if (paidUsd !== undefined && paidUsd > 0 && expectedUsd > 0.03 && paidUsd < expectedUsd - 0.03) {
+      isUnderpaid = true;
+      computedPaidUsd = Number(paidUsd.toFixed(2));
+      computedPaidInr = Math.min(expectedInr - 1, Math.max(0, Math.round((paidUsd / expectedUsd) * expectedInr)));
+    } else if (paidUsd !== undefined && paidUsd > 0) {
+      computedPaidUsd = Number(paidUsd.toFixed(2));
+      computedPaidInr = Math.max(expectedInr, Math.round((paidUsd / expectedUsd) * expectedInr));
+    }
+  } else {
+    if (paidInr !== undefined && paidInr > 0 && expectedInr > 1 && paidInr < expectedInr - 1) {
+      isUnderpaid = true;
+      computedPaidInr = Math.round(paidInr);
+      computedPaidUsd = Number((computedPaidInr * inrRate).toFixed(2));
+    }
+  }
+
+  if (isUnderpaid) {
+    const remainingAmount = Math.max(1, Math.round(expectedInr - computedPaidInr));
+    const remainingUsd = Math.max(0.01, Number((expectedUsd - computedPaidUsd).toFixed(2)));
+    await markOrderUnderpaid({
+      orderId,
+      expectedAmount: expectedInr,
+      paidAmount: computedPaidInr,
+      remainingAmount,
+      expectedUsd,
+      paidUsd: computedPaidUsd,
+      remainingUsd,
+      utr,
+    });
+    return {
+      outcome: "underpaid",
+      orderId,
+      expectedAmount: expectedInr,
+      paidAmount: computedPaidInr,
+      remainingAmount,
+      expectedUsd,
+      paidUsd: computedPaidUsd,
+      remainingUsd,
+      utr,
+      error: `Less amount received: ₹${computedPaidInr} (~$${computedPaidUsd}) received out of ₹${expectedInr} (~$${expectedUsd}). Please pay the remaining ₹${remainingAmount} (~$${remainingUsd}) to receive your order.`,
+    };
+  }
+
+  const fulfillRes = await fulfillOrder({
+    orderId,
+    email: targetEmail,
+    utr,
+    senderName,
+    amount: expectedInr,
+    quantity: histOrder?.quantity || orderData?.quantity || 1,
+    productId: histOrder?.productId || orderData?.productId,
+    productName: histOrder?.productName || orderData?.productName,
+    cartItems: histOrder?.cartItems || orderData?.cartItems,
+  });
+
+  if (!fulfillRes.success && fulfillRes.error) {
+    return { outcome: "error", orderId, error: fulfillRes.error };
+  }
+
+  return {
+    outcome: "confirmed",
+    orderId,
+    alreadySent: fulfillRes.alreadySent,
+    credential: fulfillRes.credential,
+    credentials: fulfillRes.credentials || (fulfillRes.credential ? [fulfillRes.credential] : []),
+    expectedAmount: expectedInr,
+    paidAmount: computedPaidInr,
+    expectedUsd,
+    paidUsd: computedPaidUsd,
+    utr,
+  };
+}
+
+/**
+ * Checks a pending/underpaid/expired order (and any linked top-up orders) live with
+ * FamGateway / Atlos, auto-fulfills and sends email if settled, or updates shortfall status.
+ */
+export async function reconcileSingleOrderLive(orderId: string): Promise<StoredOrder | null> {
+  const cleanId = orderId.trim();
+  let order = await getOrderById(cleanId);
+  if (!order) return null;
+
+  // 1. If already fulfilled, ensure email delivery receipt didn't stay unsent/failed
+  if (order.status === "confirmed" || (await isAlreadySent(cleanId))) {
+    if (order.email && (!order.emailSentAt || order.emailStatus === "failed" || order.emailStatus === "pending")) {
+      await fulfillOrder({
+        orderId: order.orderId,
+        email: order.email,
+        utr: order.utr,
+        amount: order.amount,
+        quantity: order.quantity || 1,
+        productId: order.productId,
+        productName: order.productName,
+        cartItems: order.cartItems,
+      });
+      order = (await getOrderById(cleanId)) || order;
+    }
+    return order;
+  }
+
+  // 2. Check linked pending top-up order(s) first if present
+  const meta = (await mongoStore.hgetall<Record<string, string>>(`order_meta:${cleanId}`).catch(() => null)) || {};
+  let topups: string[] = Array.isArray(order.topupOrderIds) ? [...order.topupOrderIds] : [];
+  if (meta.topupOrderIds) {
+    try {
+      const parsed = JSON.parse(meta.topupOrderIds);
+      if (Array.isArray(parsed)) {
+        for (const id of parsed) if (!topups.includes(id)) topups.push(id);
+      }
+    } catch {}
+  }
+
+  for (const tid of topups) {
+    const isTopupCrypto = tid.startsWith("ORD-CR-") || tid.startsWith("crypto_");
+    if (isTopupCrypto) {
+      const res = await verifyWithAtlosGateway({ orderId: tid });
+      if (res.state === "confirmed") {
+        await settleOrderPayment({
+          orderId: tid,
+          email: order.email,
+          method: "crypto",
+          paidUsd: res.amount,
+          utr: res.txid ? `CRYPTO:${res.txid}` : undefined,
+        });
+      }
+    } else {
+      const fg = await checkFamGatewayOrderStatus(tid);
+      if (fg.status === "success") {
+        await settleOrderPayment({
+          orderId: tid,
+          email: order.email,
+          method: "upi",
+          paidInr: fg.amount,
+          utr: fg.utr,
+          senderName: fg.senderName,
+        });
+      }
+    }
+  }
+
+  // Refresh after topup check
+  order = (await getOrderById(cleanId)) || order;
+  if (order.status === "confirmed") return order;
+
+  // 3. Check primary order live with its gateway
+  const isCrypto =
+    order.paymentMethod === "crypto" ||
+    cleanId.startsWith("ORD-CR-") ||
+    cleanId.startsWith("crypto_");
+
+  if (isCrypto) {
+    const res = await verifyWithAtlosGateway({ orderId: cleanId });
+    if (res.state === "confirmed") {
+      await settleOrderPayment({
+        orderId: cleanId,
+        email: order.email,
+        method: "crypto",
+        paidUsd: res.amount,
+        utr: res.txid ? `CRYPTO:${res.txid}` : undefined,
+      });
+    }
+  } else {
+    const fg = await checkFamGatewayOrderStatus(cleanId);
+    if (fg.status === "success") {
+      await settleOrderPayment({
+        orderId: cleanId,
+        email: order.email,
+        method: "upi",
+        paidInr: fg.amount,
+        utr: fg.utr,
+        senderName: fg.senderName,
+      });
+    }
+  }
+
+  return await getOrderById(cleanId);
 }
 
 /**

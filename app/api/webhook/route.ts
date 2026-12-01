@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import {
-  fulfillOrder,
+  settleOrderPayment,
   getOrder,
   checkFamGatewayOrderStatus,
   checkAtlosOrderStatus,
@@ -176,27 +176,32 @@ export async function POST(req: NextRequest) {
 
       console.log(`[WEBHOOK] 🚀 Automatically fulfilling order ${orderId} and emailing customer ${email}...`);
 
-      const result = await fulfillOrder({
+      const isCryptoHook =
+        orderId.startsWith("ORD-CR-") ||
+        orderId.startsWith("crypto_") ||
+        Boolean(utr && (utr.startsWith("CRYPTO:") || utr.startsWith("0x")));
+
+      const settlement = await settleOrderPayment({
         orderId,
         email,
+        method: isCryptoHook ? "crypto" : "upi",
+        paidInr: !isCryptoHook ? amount : undefined,
+        paidUsd: isCryptoHook ? amount : undefined,
         utr,
         senderName,
-        amount: amount || orderData?.amount || APP_CONFIG.price,
-        quantity: orderData?.quantity || 1,
-        productId: orderData?.productId,
-        productName: orderData?.productName,
-        cartItems: orderData?.cartItems,
       });
 
-      console.log(`[WEBHOOK] Fulfillment completed for ${orderId}:`, {
-        delivered: result.success,
-        alreadySent: result.alreadySent,
+      console.log(`[WEBHOOK] Settlement completed for ${orderId}:`, {
+        outcome: settlement.outcome,
+        alreadySent: settlement.alreadySent,
       });
 
       return NextResponse.json({
-        status: "success",
-        delivered: result.success,
-        already_sent: result.alreadySent || false,
+        status: settlement.outcome === "underpaid" ? "underpaid" : "success",
+        delivered: settlement.outcome === "confirmed",
+        already_sent: settlement.alreadySent || false,
+        underpaid: settlement.outcome === "underpaid",
+        remainingAmount: settlement.remainingAmount,
       });
     }
 

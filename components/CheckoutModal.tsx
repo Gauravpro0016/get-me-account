@@ -100,9 +100,26 @@ export function CheckoutModal() {
   const [order, setOrder] = useState<FamGatewayOrder | null>(null);
   const [cryptoOrder, setCryptoOrder] = useState<CryptoOrderData | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<
-    "idle" | "pending" | "success" | "failed"
+    "idle" | "pending" | "underpaid" | "success" | "failed"
   >("idle");
   const [timeLeft, setTimeLeft] = useState(300);
+  const [expiredOrderId, setExpiredOrderId] = useState<string>("");
+  const [underpaidInfo, setUnderpaidInfo] = useState<{
+    orderId: string;
+    expectedAmount: number;
+    paidAmount: number;
+    remainingAmount: number;
+    expectedUsd?: number;
+    paidUsd?: number;
+    remainingUsd?: number;
+    message?: string;
+  } | null>(null);
+  const [topupMethod, setTopupMethod] = useState<"upi" | "crypto">("upi");
+  const [topupTurnstileToken, setTopupTurnstileToken] = useState("");
+  const [topupTurnstileReady, setTopupTurnstileReady] = useState(false);
+  const [topupTurnstileReset, setTopupTurnstileReset] = useState(0);
+  const [topupLoading, setTopupLoading] = useState(false);
+  const [topupError, setTopupError] = useState("");
   const [deliveredCreds, setDeliveredCreds] = useState<CredentialResult | null>(
     null,
   );
@@ -255,8 +272,23 @@ export function CheckoutModal() {
             spread: 70,
             origin: { y: 0.6 },
           });
+        } else if (data.status === "underpaid" || data.underpaid === true) {
+          if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+          setUnderpaidInfo({
+            orderId: data.orderId || orderId,
+            expectedAmount: Number(data.expectedAmount) || currentTotal,
+            paidAmount: Number(data.paidAmount) || 0,
+            remainingAmount: Number(data.remainingAmount) || 1,
+            expectedUsd: data.expectedUsd,
+            paidUsd: data.paidUsd,
+            remainingUsd: data.remainingUsd,
+            message: data.message,
+          });
+          setTopupError("");
+          setPaymentStatus("underpaid");
         } else if (data.status === "FAILED" || data.status === "failed") {
           if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+          setExpiredOrderId(orderId);
           setPaymentStatus("failed");
           setFailReason(
             data.message || data.reason || "Payment transaction was rejected.",
@@ -438,6 +470,10 @@ export function CheckoutModal() {
     setCryptoHashNotice("");
     setMempoolDetected(false);
     setShowCancelConfirm(false);
+    setUnderpaidInfo(null);
+    setExpiredOrderId("");
+    setTopupError("");
+    setTopupTurnstileToken("");
     setAppliedCoupon(null);
     setCouponInput("");
     setCouponError("");
@@ -505,24 +541,70 @@ export function CheckoutModal() {
     setCouponError("");
   };
 
-  // Timer countdown
+  // Timer countdown: perform one final live gateway verification & background sync on timeout
   useEffect(() => {
     if (paymentStatus !== "pending") return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
-          setPaymentStatus("failed");
-          setFailReason(
-            "Payment session expired (5 minutes). Please try again.",
-          );
+          const activeId = cryptoOrder?.order_id || order?.order_id || "";
+          if (activeId) {
+            setExpiredOrderId(activeId);
+            notifyWindowCut(false);
+            const targetEmail = email.trim().toLowerCase();
+            fetch(
+              `/api/confirm-payment?orderId=${encodeURIComponent(activeId)}&method=${encodeURIComponent(paymentMethod)}${targetEmail ? `&email=${encodeURIComponent(targetEmail)}` : ""}`,
+              { cache: "no-store" }
+            )
+              .then(safeReadJson)
+              .then((finalData) => {
+                if (finalData.status === "confirmed") {
+                  setPaymentStatus("success");
+                  if (Array.isArray(finalData.credentials) && finalData.credentials.length > 0) {
+                    setDeliveredCreds(finalData.credentials[0]);
+                    setDeliveredList(finalData.credentials);
+                  } else if (finalData.credential) {
+                    setDeliveredCreds(finalData.credential);
+                  }
+                  return;
+                }
+                if (finalData.status === "underpaid" || finalData.underpaid) {
+                  setUnderpaidInfo({
+                    orderId: finalData.orderId || activeId,
+                    expectedAmount: Number(finalData.expectedAmount) || currentTotal,
+                    paidAmount: Number(finalData.paidAmount) || 0,
+                    remainingAmount: Number(finalData.remainingAmount) || 1,
+                    expectedUsd: finalData.expectedUsd,
+                    paidUsd: finalData.paidUsd,
+                    remainingUsd: finalData.remainingUsd,
+                    message: finalData.message,
+                  });
+                  setPaymentStatus("underpaid");
+                  return;
+                }
+                setPaymentStatus("failed");
+                setFailReason(
+                  "Payment session expired (5 minutes). If you already sent payment, click 'Check Live Order Status' below — your keys & email auto-deliver as soon as settled."
+                );
+              })
+              .catch(() => {
+                setPaymentStatus("failed");
+                setFailReason(
+                  "Payment session expired (5 minutes). If you already paid, check your Order Status page to sync & claim credentials."
+                );
+              });
+          } else {
+            setPaymentStatus("failed");
+            setFailReason("Payment session expired (5 minutes). Please try again.");
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [paymentStatus]);
+  }, [paymentStatus, cryptoOrder, order, email, paymentMethod, currentTotal]);
 
   // Clean up poll on unmount
   useEffect(() => {
@@ -740,7 +822,21 @@ export function CheckoutModal() {
       });
 
       const data = await safeReadJson(res);
-      if (res.ok && data.success) {
+      if (data.status === "underpaid" || data.underpaid === true) {
+        if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+        setUnderpaidInfo({
+          orderId: data.orderId || cryptoOrder?.order_id || order?.order_id || "",
+          expectedAmount: Number(data.expectedAmount) || currentTotal,
+          paidAmount: Number(data.paidAmount) || 0,
+          remainingAmount: Number(data.remainingAmount) || 1,
+          expectedUsd: data.expectedUsd,
+          paidUsd: data.paidUsd,
+          remainingUsd: data.remainingUsd,
+          message: data.message,
+        });
+        setTopupError("");
+        setPaymentStatus("underpaid");
+      } else if (res.ok && data.success) {
         if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
         setPaymentStatus("success");
         if (
@@ -836,7 +932,21 @@ export function CheckoutModal() {
       });
 
       const data = await safeReadJson(res);
-      if (res.ok && data.success) {
+      if (data.status === "underpaid" || data.underpaid === true) {
+        if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+        setUnderpaidInfo({
+          orderId: data.orderId || cryptoOrder?.order_id || order?.order_id || "",
+          expectedAmount: Number(data.expectedAmount) || currentTotal,
+          paidAmount: Number(data.paidAmount) || 0,
+          remainingAmount: Number(data.remainingAmount) || 1,
+          expectedUsd: data.expectedUsd,
+          paidUsd: data.paidUsd,
+          remainingUsd: data.remainingUsd,
+          message: data.message,
+        });
+        setTopupError("");
+        setPaymentStatus("underpaid");
+      } else if (res.ok && data.success) {
         if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
         setPaymentStatus("success");
         if (
@@ -867,6 +977,78 @@ export function CheckoutModal() {
       );
     } finally {
       setVerifyingPayment(false);
+    }
+  };
+
+  const handleInitiateRemainingPayment = async () => {
+    if (!underpaidInfo) return;
+    if (topupTurnstileReady && !topupTurnstileToken) {
+      setTopupError("Please complete the Cloudflare security check first.");
+      return;
+    }
+
+    setTopupLoading(true);
+    setTopupError("");
+
+    try {
+      const targetEmail = email.trim().toLowerCase();
+      const endpoint =
+        topupMethod === "crypto"
+          ? "/api/crypto/create-order"
+          : "/api/famgateway/create-order";
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: targetEmail,
+          parentOrderId: underpaidInfo.orderId,
+          amount: underpaidInfo.remainingAmount,
+          quantity: 1,
+          turnstileToken: topupTurnstileToken,
+        }),
+      });
+
+      const json = await safeReadJson(res);
+      if (!res.ok || json.error || !json.data) {
+        setTopupError(json.error || "Could not create remaining balance payment session.");
+        setTopupTurnstileReset((n) => n + 1);
+        return;
+      }
+
+      setPaymentMethod(topupMethod);
+      setTimeLeft(300);
+      setTopupTurnstileReset((n) => n + 1);
+      setUtrInput("");
+      setCryptoHashInput("");
+      setVerificationError("");
+      setCryptoHashError("");
+
+      if (topupMethod === "crypto") {
+        const cryptoData: CryptoOrderData = json.data;
+        setCryptoOrder(cryptoData);
+        setOrder({
+          order_id: cryptoData.order_id,
+          amount: cryptoData.amount_inr,
+          payable_amount: cryptoData.amount_usd,
+          quantity: 1,
+          qr_url: "",
+          checkout_url: "",
+          upi_intent: "",
+        });
+        setPaymentStatus("pending");
+        startPolling(cryptoData.order_id, targetEmail, "crypto");
+        handleOpenAtlosModal(cryptoData);
+      } else {
+        setCryptoOrder(null);
+        setOrder(json.data);
+        setPaymentStatus("pending");
+        startPolling(json.data.order_id, targetEmail, "upi");
+      }
+    } catch {
+      setTopupError("Network error while creating remaining balance session.");
+    } finally {
+      setTopupLoading(false);
     }
   };
 
@@ -1827,20 +2009,152 @@ export function CheckoutModal() {
             </div>
           )}
 
-          {/* Failed State */}
+          {/* Underpaid / Less Amount Received State */}
+          {paymentStatus === "underpaid" && underpaidInfo && (
+            <div className="space-y-4 text-center">
+              <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center mx-auto">
+                <AlertCircle className="w-7 h-7" />
+              </div>
+              <div>
+                <h4 className="text-lg font-black text-slate-900 dark:text-white">
+                  Less Amount Received
+                </h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 max-w-sm mx-auto">
+                  {underpaidInfo.message ||
+                    "We received a partial payment. Your cart stock is still reserved — pay the remaining balance below to complete delivery."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">
+                    Cart Value
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    ₹{underpaidInfo.expectedAmount}
+                  </span>
+                  {underpaidInfo.expectedUsd !== undefined && (
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                      ${underpaidInfo.expectedUsd}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase block">
+                    Received
+                  </span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                    ₹{underpaidInfo.paidAmount}
+                  </span>
+                  {underpaidInfo.paidUsd !== undefined && (
+                    <span className="block text-[10px] text-emerald-600 dark:text-emerald-400">
+                      ${underpaidInfo.paidUsd}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase block">
+                    Pay More
+                  </span>
+                  <span className="font-black text-rose-700 dark:text-rose-300 text-sm">
+                    ₹{underpaidInfo.remainingAmount}
+                  </span>
+                  {underpaidInfo.remainingUsd !== undefined && (
+                    <span className="block text-[10px] text-rose-600 dark:text-rose-400 font-bold">
+                      ${underpaidInfo.remainingUsd} USD
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTopupMethod("upi")}
+                  className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                    topupMethod === "upi"
+                      ? "bg-blue-600 border-blue-600 text-white"
+                      : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  Pay Remaining via UPI (₹{underpaidInfo.remainingAmount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopupMethod("crypto")}
+                  className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                    topupMethod === "crypto"
+                      ? "bg-emerald-600 border-emerald-600 text-white"
+                      : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  Pay Remaining via Crypto (${underpaidInfo.remainingUsd ?? (underpaidInfo.remainingAmount * inrRate).toFixed(2)})
+                </button>
+              </div>
+
+              <TurnstileWidget
+                onVerify={(token) => {
+                  setTopupTurnstileToken(token);
+                  if (token && topupError.includes("Cloudflare")) setTopupError("");
+                }}
+                onReadyChange={setTopupTurnstileReady}
+                resetTrigger={topupTurnstileReset}
+              />
+
+              {topupError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
+                  {topupError}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleInitiateRemainingPayment}
+                disabled={topupLoading || (topupTurnstileReady && !topupTurnstileToken)}
+                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
+              >
+                {topupLoading
+                  ? "Creating Balance Payment..."
+                  : `Pay Remaining ₹${underpaidInfo.remainingAmount} Now`}
+              </button>
+
+              <a
+                href={`/orders/lookup?orderId=${encodeURIComponent(underpaidInfo.orderId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                <span>Open Order Status Portal</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+
+          {/* Failed / Expired State */}
           {paymentStatus === "failed" && (
             <div className="space-y-4 text-center">
-              <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 flex items-center justify-center mx-auto">
                 <AlertCircle className="w-8 h-8" />
               </div>
-              <h4 className="text-lg font-bold text-slate-900">
-                Payment Not Completed
+              <h4 className="text-lg font-bold text-slate-900 dark:text-white">
+                Payment Session Timed Out
               </h4>
-              <p className="text-xs text-slate-600 max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-sm mx-auto">
                 {failReason ||
-                  "The payment session expired or was interrupted. No charges were made."}
+                  "The payment session expired or was interrupted."}
               </p>
-              <div className="flex gap-2 pt-2">
+              {expiredOrderId && (
+                <a
+                  href={`/orders/lookup?orderId=${encodeURIComponent(expiredOrderId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
+                >
+                  <span>Already Paid? Check Live Order Status</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              <div className="flex gap-2 pt-1">
                 <button
                   onClick={() => setPaymentStatus("idle")}
                   className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
@@ -1849,7 +2163,7 @@ export function CheckoutModal() {
                 </button>
                 <a
                   href="/support"
-                  className="flex-1 py-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 hover:bg-slate-200 text-xs font-bold flex items-center justify-center gap-1.5"
+                  className="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-white/15 text-xs font-bold flex items-center justify-center gap-1.5"
                 >
                   <Headset className="w-3.5 h-3.5" />
                   <span>Get Support</span>

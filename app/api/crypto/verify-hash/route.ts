@@ -6,6 +6,7 @@ import {
   isAlreadySent,
   mongoStore,
   startBackgroundOrderWatcher,
+  settleOrderPayment,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
@@ -144,18 +145,32 @@ export async function POST(req: NextRequest) {
         console.warn("Failed to record used_crypto_hashes:", e);
       }
 
-      const result = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId,
         email,
+        method: "crypto",
+        paidUsd: atlosCheck.amount,
         utr: `CRYPTO:${atlosCheck.txid || txHash}`,
-        amount: orderData?.amount || APP_CONFIG.price,
-        quantity: orderData?.quantity || 1,
-        productId: orderData?.productId,
-        productName: orderData?.productName,
-        cartItems: orderData?.cartItems,
       });
 
-      if (!result.success && result.error) {
+      if (settlement.outcome === "underpaid") {
+        return NextResponse.json({
+          success: false,
+          underpaid: true,
+          status: "underpaid",
+          orderId: settlement.orderId,
+          expectedAmount: settlement.expectedAmount,
+          paidAmount: settlement.paidAmount,
+          remainingAmount: settlement.remainingAmount,
+          expectedUsd: settlement.expectedUsd,
+          paidUsd: settlement.paidUsd,
+          remainingUsd: settlement.remainingUsd,
+          txHash: atlosCheck.txid || txHash,
+          message: settlement.error,
+        });
+      }
+
+      if (settlement.outcome === "error") {
         return NextResponse.json(
           { error: "Payment verified, but stock is currently low. Support has been notified." },
           { status: 503 }
@@ -164,8 +179,9 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        credential: result.credential || undefined,
-        credentials: result.credentials || (result.credential ? [result.credential] : []),
+        orderId: settlement.orderId,
+        credential: settlement.credential || undefined,
+        credentials: settlement.credentials || [],
         txHash: atlosCheck.txid || txHash,
       });
     }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fulfillOrder, getOrder } from "@/lib/fulfillment";
+import { settleOrderPayment, getOrder } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { getAtlosCredentials, verifyAtlosSignature } from "@/lib/atlos";
 
@@ -97,29 +97,22 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Fulfill order: atomic lock, claim credential, send email with account details
-      const resolvedAmount =
-        orderData?.amount ||
-        (amount > 20 ? amount : Math.round(amount / (APP_CONFIG.inrToUsdRate || 0.0118))) ||
-        APP_CONFIG.price;
-
-      const result = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId,
         email,
+        method: "crypto",
+        paidUsd: Number(payload.PaidAmount) || undefined,
         utr: txHash ? `CRYPTO:${txHash}` : undefined,
-        amount: resolvedAmount,
-        quantity: orderData?.quantity || 1,
-        productId: orderData?.productId,
-        productName: orderData?.productName,
-        cartItems: orderData?.cartItems,
       });
 
-      console.log(`Atlos webhook fulfillment result for ${orderId}:`, result);
+      console.log(`Atlos webhook settlement result for ${orderId}:`, settlement.outcome);
 
       return NextResponse.json({
-        status: "success",
-        delivered: result.success,
-        already_sent: result.alreadySent || false,
+        status: settlement.outcome === "underpaid" ? "underpaid" : "success",
+        delivered: settlement.outcome === "confirmed",
+        already_sent: settlement.alreadySent || false,
+        underpaid: settlement.outcome === "underpaid",
+        remainingUsd: settlement.remainingUsd,
       });
     }
 

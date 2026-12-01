@@ -20,16 +20,24 @@ import {
   LifeBuoy,
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 
 type OrderItem = {
   orderId: string;
   email: string;
   amount: number;
+  expectedAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  expectedUsd?: number;
+  paidUsd?: number;
+  remainingUsd?: number;
+  parentOrderId?: string;
   quantity?: number;
   productId?: string;
   productName?: string;
   cartItems?: Array<{ productId: string; productName?: string; quantity: number; price?: number }>;
-  status: "pending" | "confirmed" | "failed" | "expired";
+  status: "pending" | "underpaid" | "confirmed" | "failed" | "expired";
   createdAt: string;
   confirmedAt?: string;
   utr?: string;
@@ -67,33 +75,59 @@ function OrderLookupContent() {
   const [revealedPasswords, setRevealedPasswords] = useState<Set<string>>(new Set());
   const [resendingEmail, setResendingEmail] = useState(false);
   const [resendFeedback, setResendFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [topupMethod, setTopupMethod] = useState<"upi" | "crypto">("upi");
+  const [topupLoading, setTopupLoading] = useState(false);
+  const [topupError, setTopupError] = useState("");
+  const [topupTurnstileToken, setTopupTurnstileToken] = useState("");
+  const [topupTurnstileReady, setTopupTurnstileReady] = useState(false);
+  const [topupTurnstileReset, setTopupTurnstileReset] = useState(0);
+  const [topupSession, setTopupSession] = useState<{
+    order_id: string;
+    qr_url?: string;
+    upi_intent?: string;
+    checkout_url?: string;
+    amount_inr: number;
+    amount_usd?: number;
+    method: "upi" | "crypto";
+  } | null>(null);
 
-  const performSearch = async (queryToSearch: string) => {
+  const performSearch = async (queryToSearch: string, silent: boolean = false) => {
     const q = queryToSearch.trim();
     if (!q) {
       setErrorMsg("Please enter an Order ID or Email address.");
       return;
     }
 
-    setLoading(true);
-    setErrorMsg("");
-    setOrder(null);
-    setOrdersList([]);
-    setResendFeedback(null);
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+      setErrorMsg("");
+      setOrder(null);
+      setOrdersList([]);
+      setResendFeedback(null);
+      setTopupSession(null);
+      setTopupError("");
+    }
 
     try {
-      const res = await fetch(`/api/orders/lookup?query=${encodeURIComponent(q)}`);
+      const res = await fetch(`/api/orders/lookup?query=${encodeURIComponent(q)}`, {
+        cache: "no-store",
+      });
       const raw = await res.text();
       const data = raw ? JSON.parse(raw) : {};
 
       if (!res.ok) {
-        setErrorMsg(data.error || "Order not found. Please verify the ID or email entered.");
+        if (!silent) {
+          setErrorMsg(data.error || "Order not found. Please verify the ID or email entered.");
+        }
         return;
       }
 
       if (data.type === "email") {
         if (data.orders.length === 0) {
-          setErrorMsg(`No orders found associated with ${q}.`);
+          if (!silent) setErrorMsg(`No orders found associated with ${q}.`);
         } else if (data.orders.length === 1) {
           setOrder(data.orders[0]);
         } else {
@@ -101,11 +135,17 @@ function OrderLookupContent() {
         }
       } else if (data.type === "order") {
         setOrder(data.order);
+        if (data.order?.status === "confirmed") {
+          setTopupSession(null);
+        }
       }
     } catch {
-      setErrorMsg("Network error while looking up order. Please check your connection.");
+      if (!silent) {
+        setErrorMsg("Network error while looking up order. Please check your connection.");
+      }
     } finally {
-      setLoading(false);
+      if (silent) setRefreshing(false);
+      else setLoading(false);
     }
   };
 
@@ -114,6 +154,98 @@ function OrderLookupContent() {
       performSearch(initialQuery);
     }
   }, [initialQuery]);
+
+  // Auto-sync pending / underpaid / expired orders live every 6s on Track Order
+  useEffect(() => {
+    if (!order) return;
+    const shouldPoll =
+      order.status === "pending" ||
+      order.status === "underpaid" ||
+      Boolean(topupSession);
+    if (!shouldPoll) return;
+
+    const timer = setInterval(() => {
+      performSearch(order.orderId, true);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [order?.orderId, order?.status, topupSession]);
+
+  const handlePayRemainingBalance = async () => {
+    if (!order) return;
+    if (topupTurnstileReady && !topupTurnstileToken) {
+      setTopupError("Please complete the Cloudflare security check first.");
+      return;
+    }
+
+    setTopupLoading(true);
+    setTopupError("");
+
+    try {
+      const endpoint =
+        topupMethod === "crypto"
+          ? "/api/crypto/create-order"
+          : "/api/famgateway/create-order";
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: order.email,
+          parentOrderId: order.orderId,
+          amount: order.remainingAmount || order.amount,
+          quantity: 1,
+          turnstileToken: topupTurnstileToken,
+        }),
+      });
+      const raw = await res.text();
+      const json = raw ? JSON.parse(raw) : {};
+      if (!res.ok || json.error || !json.data) {
+        setTopupError(json.error || "Could not create balance payment session.");
+        setTopupTurnstileReset((n) => n + 1);
+        return;
+      }
+
+      setTopupTurnstileReset((n) => n + 1);
+      setTopupSession({
+        order_id: json.data.order_id,
+        qr_url: json.data.qr_url,
+        upi_intent: json.data.upi_intent,
+        checkout_url: json.data.checkout_url,
+        amount_inr: json.data.amount_inr || json.data.amount || order.remainingAmount || 1,
+        amount_usd: json.data.amount_usd,
+        method: topupMethod,
+      });
+
+      if (topupMethod === "crypto" && typeof window !== "undefined") {
+        const launchAtlos = () => {
+          if ((window as any).atlos) {
+            (window as any).atlos.Pay({
+              merchantId: json.data.merchant_id || APP_CONFIG.atlosMerchantId || "ADK7QABYR0",
+              orderId: json.data.order_id,
+              orderAmount: json.data.amount_usd,
+              orderCurrency: "USD",
+              userEmail: order.email,
+              theme: "light",
+              onCompleted: () => performSearch(order.orderId, true),
+            });
+          }
+        };
+        if ((window as any).atlos) {
+          launchAtlos();
+        } else {
+          const s = document.createElement("script");
+          s.src = "https://atlos.io/packages/app/atlos.js";
+          s.async = true;
+          s.onload = launchAtlos;
+          document.body.appendChild(s);
+        }
+      }
+    } catch {
+      setTopupError("Network error while launching balance payment.");
+    } finally {
+      setTopupLoading(false);
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -356,11 +488,16 @@ function OrderLookupContent() {
                   </p>
                 </div>
 
-                <div>
+                <div className="flex items-center gap-2 flex-wrap">
                   {order.status === "confirmed" ? (
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       Confirmed &amp; Delivered
+                    </span>
+                  ) : order.status === "underpaid" ? (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                      <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                      Less Amount Received — Pay Balance
                     </span>
                   ) : order.status === "pending" ? (
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
@@ -373,6 +510,15 @@ function OrderLookupContent() {
                       {order.status}
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => performSearch(order.orderId, true)}
+                    disabled={refreshing || loading}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    <span>{refreshing ? "Checking..." : "Refresh"}</span>
+                  </button>
                 </div>
               </div>
 
@@ -627,28 +773,148 @@ function OrderLookupContent() {
               </div>
             )}
 
-            {order.status === "pending" && (
+            {order.status === "underpaid" && (
+              <div className="p-5 sm:p-7 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 space-y-5">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                      Less Amount Received — Pay Remaining Balance
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                      Your partial payment was recorded, but it is less than the total order value. Pay the remaining balance below and your credentials will deliver automatically.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">Cart Value</span>
+                    <span className="text-base font-black text-slate-900 dark:text-white">₹{order.expectedAmount || order.amount}</span>
+                    {order.expectedUsd !== undefined && (
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">${order.expectedUsd} USD</span>
+                    )}
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-emerald-200 dark:border-emerald-500/30">
+                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">Amount Received</span>
+                    <span className="text-base font-black text-emerald-700 dark:text-emerald-300">₹{order.paidAmount ?? 0}</span>
+                    {order.paidUsd !== undefined && (
+                      <span className="block text-[11px] text-emerald-600 dark:text-emerald-400">${order.paidUsd} USD</span>
+                    )}
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-rose-300 dark:border-rose-500/40">
+                    <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">Pay This More Amount</span>
+                    <span className="text-lg font-black text-rose-700 dark:text-rose-300">₹{order.remainingAmount ?? 0}</span>
+                    {order.remainingUsd !== undefined && (
+                      <span className="block text-[11px] text-rose-600 dark:text-rose-400 font-bold">${order.remainingUsd} USD</span>
+                    )}
+                  </div>
+                </div>
+
+                {topupSession ? (
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 text-center">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      Balance Order #{topupSession.order_id} • Pay{" "}
+                      {topupSession.method === "crypto"
+                        ? `$${topupSession.amount_usd} USD`
+                        : `₹${topupSession.amount_inr} INR`}
+                    </p>
+                    {topupSession.qr_url && (
+                      <div className="w-44 h-44 mx-auto rounded-2xl overflow-hidden bg-white p-2 border border-slate-200">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={topupSession.qr_url} alt="Remaining Balance UPI QR" className="w-full h-full object-contain" />
+                      </div>
+                    )}
+                    {topupSession.upi_intent && (
+                      <a
+                        href={topupSession.upi_intent}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                      >
+                        Open UPI App to Pay ₹{topupSession.amount_inr}
+                      </a>
+                    )}
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      Checking payment automatically every 6 seconds…
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setTopupMethod("upi")}
+                        className={`py-2.5 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                          topupMethod === "upi"
+                            ? "bg-blue-600 border-blue-600 text-white"
+                            : "bg-white dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                        }`}
+                      >
+                        Pay Remaining via UPI (₹{order.remainingAmount ?? order.amount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTopupMethod("crypto")}
+                        className={`py-2.5 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                          topupMethod === "crypto"
+                            ? "bg-emerald-600 border-emerald-600 text-white"
+                            : "bg-white dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                        }`}
+                      >
+                        Pay Remaining via Crypto ($
+                        {order.remainingUsd ??
+                          ((order.remainingAmount ?? order.amount) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)}
+                        )
+                      </button>
+                    </div>
+
+                    <TurnstileWidget
+                      onVerify={(token) => {
+                        setTopupTurnstileToken(token);
+                        if (token && topupError.includes("Cloudflare")) setTopupError("");
+                      }}
+                      onReadyChange={setTopupTurnstileReady}
+                      resetTrigger={topupTurnstileReset}
+                    />
+
+                    {topupError && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">{topupError}</p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handlePayRemainingBalance}
+                      disabled={topupLoading || (topupTurnstileReady && !topupTurnstileToken)}
+                      className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                    >
+                      {topupLoading ? "Creating Payment..." : `Pay Remaining ₹${order.remainingAmount ?? order.amount} Now`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(order.status === "pending" || order.status === "expired" || order.status === "failed") && (
               <div className="p-5 sm:p-6 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 space-y-4">
                 <div className="flex items-start gap-3">
                   <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <h3 className="text-base font-bold text-amber-900 dark:text-amber-200">
-                      Payment Verification in Progress
+                      {order.status === "pending" ? "Payment Verification in Progress" : "Session Timed Out? Sync Live Status"}
                     </h3>
                     <p className="text-xs text-amber-800 dark:text-amber-300">
-                      If you already sent payment, our reconciler usually confirms and delivers within 15–60 seconds.
+                      If you already completed payment (even after the checkout timer expired), click Refresh Status — we check the live gateway directly and auto-send your delivery email immediately.
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => performSearch(order.orderId)}
-                    disabled={loading}
+                    onClick={() => performSearch(order.orderId, true)}
+                    disabled={loading || refreshing}
                     className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                    <span>Refresh Status</span>
+                    <RefreshCw className={`w-3.5 h-3.5 ${loading || refreshing ? "animate-spin" : ""}`} />
+                    <span>{refreshing ? "Checking Gateway..." : "Refresh Status"}</span>
                   </button>
                   <Link
                     href="/support"

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  fulfillOrder,
+  settleOrderPayment,
   getOrder,
   isAlreadySent,
   checkFamGatewayOrderStatus,
@@ -94,44 +94,38 @@ export async function POST(req: NextRequest) {
     if (method === "crypto") {
       const cryptoCheck = await checkAtlosOrderStatus(orderId);
       if (cryptoCheck.status === "success" && email) {
-        console.log(`[WINDOW-CUT] 💰 Crypto order ${orderId} confirmed upon window cut! Fulfilling & sending email...`);
-        const result = await fulfillOrder({
+        console.log(`[WINDOW-CUT] 💰 Crypto order ${orderId} confirmed upon window cut! Settling...`);
+        const settlement = await settleOrderPayment({
           orderId,
           email,
+          method: "crypto",
+          paidUsd: cryptoCheck.amount,
           utr: cryptoCheck.txid ? `CRYPTO:${cryptoCheck.txid}` : undefined,
-          amount: cryptoCheck.amount || orderData?.amount || APP_CONFIG.price,
-          quantity: orderData?.quantity || 1,
-          productId: orderData?.productId,
-          productName: orderData?.productName,
-          cartItems: orderData?.cartItems,
         });
 
         return NextResponse.json({
-          status: "fulfilled",
-          delivered: result.success,
-          orderId,
+          status: settlement.outcome === "underpaid" ? "underpaid" : "fulfilled",
+          delivered: settlement.outcome === "confirmed",
+          orderId: settlement.orderId,
         });
       }
     } else {
       const fgCheck = await checkFamGatewayOrderStatus(orderId);
       if (fgCheck.status === "success" && email) {
-        console.log(`[WINDOW-CUT] 💰 UPI order ${orderId} confirmed upon window cut! Fulfilling & sending email...`);
-        const result = await fulfillOrder({
+        console.log(`[WINDOW-CUT] 💰 UPI order ${orderId} confirmed upon window cut! Settling...`);
+        const settlement = await settleOrderPayment({
           orderId,
           email,
+          method: "upi",
+          paidInr: fgCheck.amount,
           utr: fgCheck.utr,
           senderName: fgCheck.senderName,
-          amount: fgCheck.amount || orderData?.amount || APP_CONFIG.price,
-          quantity: orderData?.quantity || 1,
-          productId: orderData?.productId,
-          productName: orderData?.productName,
-          cartItems: orderData?.cartItems,
         });
 
         return NextResponse.json({
-          status: "fulfilled",
-          delivered: result.success,
-          orderId,
+          status: settlement.outcome === "underpaid" ? "underpaid" : "fulfilled",
+          delivered: settlement.outcome === "confirmed",
+          orderId: settlement.orderId,
         });
       }
     }

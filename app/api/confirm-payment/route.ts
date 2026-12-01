@@ -1,23 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   fulfillOrder,
-  getFulfilledCredential,
   getFulfilledCredentials,
   getOrder,
   isAlreadySent,
   checkFamGatewayOrderStatus,
   checkAtlosOrderStatus,
+  settleOrderPayment,
 } from "@/lib/fulfillment";
-import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { releaseStockLock, triggerBackgroundStockScan } from "@/lib/stock-locks";
 
 export const maxDuration = 45;
 
-/**
- * Shared order confirmation pipeline for both GET and POST requests.
- */
 async function handleOrderConfirmation(orderId: string, emailParam?: string, methodParam?: string) {
   try {
     if (await isStorefrontOffline()) {
@@ -39,10 +35,9 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
     const orderData = await getOrder(cleanOrderId);
     const orderEmail = orderData?.email ? orderData.email.trim().toLowerCase() : "";
 
-    // 1. Check if already fulfilled (e.g. processed via Webhook earlier)
+    // Check if already fulfilled (including auto-healing missing email if needed)
     const alreadySent = await isAlreadySent(cleanOrderId);
     if (alreadySent) {
-      // Security check: If order has an email on file, strictly verify providedEmail matches
       if (orderEmail && (!providedEmail || orderEmail !== providedEmail)) {
         return NextResponse.json({
           status: "confirmed",
@@ -51,52 +46,68 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
         });
       }
 
-      const credentialsList = await getFulfilledCredentials(cleanOrderId);
+      const fulfillRes = await fulfillOrder({
+        orderId: cleanOrderId,
+        email: orderEmail || providedEmail,
+        amount: orderData?.amount,
+        quantity: orderData?.quantity,
+        productId: orderData?.productId,
+        productName: orderData?.productName,
+        cartItems: orderData?.cartItems,
+      });
+
+      const credentialsList = fulfillRes.credentials || (await getFulfilledCredentials(cleanOrderId));
       if (credentialsList && credentialsList.length > 0) {
-        const credential = credentialsList[0] || null;
         return NextResponse.json({
           status: "confirmed",
           already_sent: true,
-          credential: credential || undefined,
+          credential: credentialsList[0] || undefined,
           credentials: credentialsList,
         });
       }
     }
 
-    let email = orderEmail || providedEmail;
-
+    const email = orderEmail || providedEmail;
     const isCrypto =
       methodParam === "crypto" ||
       cleanOrderId.startsWith("ORD-CR-") ||
       cleanOrderId.startsWith("crypto_");
 
-    // 2. Crypto Order Check with Atlos Gateway
     if (isCrypto) {
       const atlosStatus = await checkAtlosOrderStatus(cleanOrderId);
 
       if (atlosStatus.status === "success") {
-        if (!email) {
+        if (!email && !orderData?.parentOrderId) {
           return NextResponse.json(
             { error: "Crypto payment confirmed, but no delivery email is linked to this order." },
             { status: 400 }
           );
         }
 
-        const inrRate = APP_CONFIG.inrToUsdRate || 0.0118;
-        const convertedInr = atlosStatus.amount ? Number((atlosStatus.amount / inrRate).toFixed(0)) : APP_CONFIG.price;
-
-        const result = await fulfillOrder({
+        const settlement = await settleOrderPayment({
           orderId: cleanOrderId,
           email,
+          method: "crypto",
+          paidUsd: atlosStatus.amount,
           utr: atlosStatus.txid ? `CRYPTO:${atlosStatus.txid}` : undefined,
-          amount: orderData?.amount || convertedInr,
-          quantity: orderData?.quantity || 1,
-          productId: orderData?.productId,
-          productName: orderData?.productName,
-          cartItems: orderData?.cartItems,
         });
 
-        if (!result.success && result.error) {
+        if (settlement.outcome === "underpaid") {
+          return NextResponse.json({
+            status: "underpaid",
+            underpaid: true,
+            orderId: settlement.orderId,
+            expectedAmount: settlement.expectedAmount,
+            paidAmount: settlement.paidAmount,
+            remainingAmount: settlement.remainingAmount,
+            expectedUsd: settlement.expectedUsd,
+            paidUsd: settlement.paidUsd,
+            remainingUsd: settlement.remainingUsd,
+            message: settlement.error,
+          });
+        }
+
+        if (settlement.outcome === "error") {
           return NextResponse.json(
             { error: "Payment received, but credentials are currently out of stock. Support notified." },
             { status: 503 }
@@ -105,8 +116,9 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
 
         return NextResponse.json({
           status: "confirmed",
-          credential: result.credential || undefined,
-          credentials: result.credentials || (result.credential ? [result.credential] : []),
+          orderId: settlement.orderId,
+          credential: settlement.credential || undefined,
+          credentials: settlement.credentials || [],
           utr: atlosStatus.txid,
         });
       }
@@ -121,31 +133,42 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
       return NextResponse.json({ status: "pending" });
     }
 
-    // 3. UPI Order Check with FamGateway
+    // UPI Order Check with FamGateway
     const fgStatus = await checkFamGatewayOrderStatus(cleanOrderId);
 
     if (fgStatus.status === "success") {
-      if (!email) {
+      if (!email && !orderData?.parentOrderId) {
         return NextResponse.json(
           { error: "Payment confirmed on FamGateway, but no email is linked to this order." },
           { status: 400 }
         );
       }
 
-      // Fulfill order, claim credentials, send email
-      const result = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId: cleanOrderId,
         email,
+        method: "upi",
+        paidInr: fgStatus.amount,
         utr: fgStatus.utr,
         senderName: fgStatus.senderName,
-        amount: orderData?.amount || fgStatus.amount || APP_CONFIG.price,
-        quantity: orderData?.quantity || 1,
-        productId: orderData?.productId,
-        productName: orderData?.productName,
-        cartItems: orderData?.cartItems,
       });
 
-      if (!result.success && result.error) {
+      if (settlement.outcome === "underpaid") {
+        return NextResponse.json({
+          status: "underpaid",
+          underpaid: true,
+          orderId: settlement.orderId,
+          expectedAmount: settlement.expectedAmount,
+          paidAmount: settlement.paidAmount,
+          remainingAmount: settlement.remainingAmount,
+          expectedUsd: settlement.expectedUsd,
+          paidUsd: settlement.paidUsd,
+          remainingUsd: settlement.remainingUsd,
+          message: settlement.error,
+        });
+      }
+
+      if (settlement.outcome === "error") {
         return NextResponse.json(
           { error: "Payment received, but credentials are currently out of stock. Support notified." },
           { status: 503 }
@@ -154,8 +177,9 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
 
       return NextResponse.json({
         status: "confirmed",
-        credential: result.credential || undefined,
-        credentials: result.credentials || (result.credential ? [result.credential] : []),
+        orderId: settlement.orderId,
+        credential: settlement.credential || undefined,
+        credentials: settlement.credentials || [],
         utr: fgStatus.utr,
       });
     }
@@ -164,14 +188,11 @@ async function handleOrderConfirmation(orderId: string, emailParam?: string, met
       await releaseStockLock(cleanOrderId);
       return NextResponse.json({
         status: "failed",
-        reason: "UPI payment window expired (5 minutes). Please start a new payment.",
+        reason: "UPI payment window expired (5 minutes). If you already paid, check Track Order to sync your status.",
       });
     }
 
-    // Trigger non-blocking background scan to clear any stale locks across the store
     triggerBackgroundStockScan();
-
-    // Still pending
     return NextResponse.json({ status: "pending" });
   } catch (err: any) {
     console.error("handleOrderConfirmation error:", err);

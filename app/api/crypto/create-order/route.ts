@@ -4,6 +4,7 @@ import {
   mongoStore,
   sendOrderInitiatedEmail,
   calculateAuthoritativeAmount,
+  getOrderById,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
@@ -11,7 +12,7 @@ import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { getAtlosCredentials } from "@/lib/atlos";
-import { acquireStockLock, normalizeLockItems } from "@/lib/stock-locks";
+import { acquireStockLock, extendStockLock, normalizeLockItems } from "@/lib/stock-locks";
 
 export const maxDuration = 30;
 
@@ -75,33 +76,56 @@ export async function POST(req: NextRequest) {
     const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
     const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
     const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
+    const parentOrderId =
+      typeof body.parentOrderId === "string" ? sanitizeText(body.parentOrderId.trim(), 80) : undefined;
 
     const orderId = `ORD-CR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    // Lock stock atomically for this checkout session (prevents concurrent overselling)
-    const lockItems = normalizeLockItems({ productId, quantity, cartItems });
-    const lockRes = await acquireStockLock({
-      orderId,
-      email,
-      paymentMethod: "crypto",
-      items: lockItems,
-    });
-    if (!lockRes.ok) {
-      return NextResponse.json(
-        { error: lockRes.error || "Selected product stock is currently reserved in another checkout." },
-        { status: 409 }
-      );
-    }
+    let amountInr = 0;
+    let discountAmount = 0;
+    let appliedCoupon: string | undefined = couponCode;
+    let resolvedProductName = productName;
 
-    const priceCalc = await calculateAuthoritativeAmount({
-      productId,
-      quantity,
-      cartItems,
-      couponCode,
-      clientAmount: Number(body.amount),
-    });
-    const amountInr = priceCalc.finalAmount;
-    const discountAmount = priceCalc.discountAmount;
+    if (parentOrderId) {
+      const parentOrd = await getOrderById(parentOrderId);
+      if (!parentOrd || parentOrd.status !== "underpaid") {
+        return NextResponse.json(
+          { error: "Parent order is not awaiting a balance top-up payment." },
+          { status: 400 }
+        );
+      }
+      const expected = parentOrd.expectedAmount || parentOrd.amount;
+      const paid = parentOrd.paidAmount || 0;
+      amountInr = Math.max(1, parentOrd.remainingAmount || Math.round(expected - paid));
+      resolvedProductName = `Remaining Balance for Order #${parentOrderId}`;
+      await extendStockLock(parentOrderId, 600);
+    } else {
+      // Lock stock atomically for this checkout session (prevents concurrent overselling)
+      const lockItems = normalizeLockItems({ productId, quantity, cartItems });
+      const lockRes = await acquireStockLock({
+        orderId,
+        email,
+        paymentMethod: "crypto",
+        items: lockItems,
+      });
+      if (!lockRes.ok) {
+        return NextResponse.json(
+          { error: lockRes.error || "Selected product stock is currently reserved in another checkout." },
+          { status: 409 }
+        );
+      }
+
+      const priceCalc = await calculateAuthoritativeAmount({
+        productId,
+        quantity,
+        cartItems,
+        couponCode,
+        clientAmount: Number(body.amount),
+      });
+      amountInr = priceCalc.finalAmount;
+      discountAmount = priceCalc.discountAmount;
+      appliedCoupon = priceCalc.appliedCouponCode || couponCode;
+    }
 
     const rate = APP_CONFIG.inrToUsdRate || 0.0118;
     const rawUsd = amountInr * rate;
@@ -113,23 +137,25 @@ export async function POST(req: NextRequest) {
       amount: amountInr,
       quantity,
       productId,
-      productName,
+      productName: resolvedProductName,
       cartItems,
-      couponCode: priceCalc.appliedCouponCode || couponCode,
+      couponCode: appliedCoupon,
       discountAmount,
       paymentMethod: "crypto",
+      parentOrderId,
     });
 
     await Promise.allSettled([
       mongoStore.hset(`order_meta:${orderId}`, {
         paymentMethod: "crypto_atlos",
         productId: productId || "",
-        productName: productName || "Trinitymart Digital Asset",
+        productName: resolvedProductName || "Trinitymart Digital Asset",
         cartItems: JSON.stringify(cartItems || []),
         createdAt: new Date().toISOString(),
         quantity: String(quantity),
         amountInr: String(amountInr),
         amountUsd: String(amountUsd),
+        parentOrderId: parentOrderId || "",
         status: "pending",
       }),
       sendOrderInitiatedEmail({
@@ -137,7 +163,7 @@ export async function POST(req: NextRequest) {
         email,
         amount: amountInr,
         quantity,
-        productName: productName || APP_CONFIG.productName,
+        productName: resolvedProductName || APP_CONFIG.productName,
         cartItems,
         paymentMethod: "crypto",
       }).catch((e) => console.warn("[CRYPTO INITIATED EMAIL ERROR]:", e)),

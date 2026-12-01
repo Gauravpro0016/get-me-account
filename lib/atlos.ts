@@ -112,6 +112,7 @@ export function verifyAtlosSignature(rawBody: string, signature: string, apiSecr
 export interface AtlosVerificationResult {
   state: "confirmed" | "mempool" | "not_found" | "unavailable";
   txid?: string;
+  /** Aggregated USD amount paid across all settled transactions matching this orderId. */
   amount?: number;
   orderId?: string;
   rawStatus?: string | number;
@@ -138,8 +139,12 @@ function extractTxOrderId(tx: any): string | undefined {
   return o ? String(o).trim() : undefined;
 }
 
-function extractTxAmount(tx: any): number | undefined {
-  const n = Number(tx?.PaidAmount ?? tx?.OrderAmount ?? tx?.Amount ?? tx?.amount);
+/**
+ * Extracts USD paid amount strictly from fiat USD fields (`PaidAmount`, `OrderAmount`).
+ * Avoids confusing native crypto coin units (`Amount`, e.g. 0.00014 BTC) with USD total.
+ */
+function extractTxUsdAmount(tx: any): number | undefined {
+  const n = Number(tx?.PaidAmount ?? tx?.OrderAmount);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
@@ -167,8 +172,9 @@ async function fetchAtlosJson(url: string, apiSecret: string, body: Record<strin
  * (`https://atlos.io/api/...` with `https://api.atlos.io/gateway/rest/...` mirror).
  *
  * SECURITY RULE:
- * - When `orderId` is provided, the Atlos transaction MUST carry an `OrderId` that strictly equals `orderId`.
- * - When `txHash` is provided, `BlockchainHash` MUST match `txHash` on that Atlos transaction.
+ * - When `orderId` is provided, every matched Atlos transaction MUST carry `OrderId === orderId`.
+ * - When `txHash` is provided, at least one matched completed transaction MUST carry that exact `BlockchainHash`.
+ * - Sums USD `PaidAmount` across unique completed transactions for `orderId` to detect partial payments accurately.
  */
 export async function verifyWithAtlosGateway(params: {
   orderId?: string;
@@ -188,7 +194,6 @@ export async function verifyWithAtlosGateway(params: {
   const cleanHash = txHash ? txHash.replace(/^CRYPTO:/i, "").trim() : "";
   const cleanHashLower = cleanHash.toLowerCase();
 
-  // Run FindByHash (if txHash supplied) and Transaction/List in parallel for speed & accuracy
   const requests: Promise<any>[] = [
     fetchAtlosJson("https://atlos.io/api/Transaction/List", creds.apiSecret, {
       MerchantId: creds.merchantId,
@@ -211,8 +216,7 @@ export async function verifyWithAtlosGateway(params: {
 
   const settled = await Promise.allSettled(requests);
   let anySuccessHttp = false;
-
-  const candidates: any[] = [];
+  const rawCandidates: any[] = [];
 
   for (const r of settled) {
     if (r.status !== "fulfilled" || !r.value?.ok || !r.value.data) continue;
@@ -220,58 +224,86 @@ export async function verifyWithAtlosGateway(params: {
     const d = r.value.data;
 
     if (d.IsFound && d.Transaction) {
-      candidates.push(d.Transaction);
+      rawCandidates.push(d.Transaction);
     } else if (Array.isArray(d)) {
-      candidates.push(...d);
+      rawCandidates.push(...d);
     } else if (Array.isArray(d.Transactions)) {
-      candidates.push(...d.Transactions);
+      rawCandidates.push(...d.Transactions);
     } else if (Array.isArray(d.transactions)) {
-      candidates.push(...d.transactions);
+      rawCandidates.push(...d.transactions);
     } else if (Array.isArray(d.items)) {
-      candidates.push(...d.items);
+      rawCandidates.push(...d.items);
     }
   }
 
-  for (const tx of candidates) {
+  // Deduplicate transactions across mirrored responses by Id or BlockchainHash
+  const seenKeys = new Set<string>();
+  const matchedCompleted: any[] = [];
+  let matchedMempool: any | null = null;
+  let hashMatchedCompleted = !cleanHashLower;
+
+  for (const tx of rawCandidates) {
     if (!tx || typeof tx !== "object") continue;
     const tOrder = (extractTxOrderId(tx) || "").toLowerCase();
     const tHash = (extractTxHash(tx) || "").toLowerCase();
-    const txStatus = tx.Status ?? tx.status;
-
-    // Strict Merchant match if present
     const tMerchant = String(tx.MerchantId || tx.merchantId || "").trim();
+
     if (tMerchant && creds.merchantId && tMerchant.toLowerCase() !== creds.merchantId.toLowerCase()) {
       continue;
     }
 
-    // Strict OrderId binding: if orderId was supplied, transaction MUST explicitly belong to this orderId
     if (cleanOrderLower && tOrder !== cleanOrderLower) {
       continue;
     }
 
-    // Strict Hash binding: if txHash was supplied, transaction MUST carry that matching hash
-    if (cleanHashLower && tHash !== cleanHashLower) {
-      continue;
+    const dedupKey = String(tx.Id || tx.id || tHash || `${tOrder}:${tx.TimeSent || Math.random()}`);
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    const txStatus = tx.Status ?? tx.status;
+
+    if (cleanHashLower && tHash === cleanHashLower) {
+      if (isTxCompletedStatus(txStatus)) {
+        hashMatchedCompleted = true;
+      } else if (isTxMempoolStatus(txStatus) && !matchedMempool) {
+        matchedMempool = tx;
+      }
     }
 
     if (isTxCompletedStatus(txStatus)) {
-      return {
-        state: "confirmed",
-        txid: extractTxHash(tx) || cleanHash || undefined,
-        amount: extractTxAmount(tx),
-        orderId: extractTxOrderId(tx) || orderId,
-        rawStatus: txStatus,
-      };
+      matchedCompleted.push(tx);
+    } else if (isTxMempoolStatus(txStatus) && !matchedMempool && (!cleanHashLower || tHash === cleanHashLower)) {
+      matchedMempool = tx;
     }
+  }
 
-    if (isTxMempoolStatus(txStatus)) {
-      return {
-        state: "mempool",
-        txid: extractTxHash(tx) || cleanHash || undefined,
-        orderId: extractTxOrderId(tx) || orderId,
-        rawStatus: txStatus,
-      };
+  if (matchedCompleted.length > 0 && hashMatchedCompleted) {
+    let totalUsd = 0;
+    let hasUsd = false;
+    for (const tx of matchedCompleted) {
+      const usd = extractTxUsdAmount(tx);
+      if (usd !== undefined) {
+        totalUsd += usd;
+        hasUsd = true;
+      }
     }
+    const primaryTx = matchedCompleted[0];
+    return {
+      state: "confirmed",
+      txid: cleanHash || extractTxHash(primaryTx) || undefined,
+      amount: hasUsd ? Number(totalUsd.toFixed(2)) : undefined,
+      orderId: extractTxOrderId(primaryTx) || orderId,
+      rawStatus: primaryTx.Status ?? primaryTx.status,
+    };
+  }
+
+  if (matchedMempool) {
+    return {
+      state: "mempool",
+      txid: extractTxHash(matchedMempool) || cleanHash || undefined,
+      orderId: extractTxOrderId(matchedMempool) || orderId,
+      rawStatus: matchedMempool.Status ?? matchedMempool.status,
+    };
   }
 
   if (!anySuccessHttp) {

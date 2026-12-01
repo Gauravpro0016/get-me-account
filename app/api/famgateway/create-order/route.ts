@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recordNewOrder, sendOrderInitiatedEmail, calculateAuthoritativeAmount } from "@/lib/fulfillment";
+import { recordNewOrder, sendOrderInitiatedEmail, calculateAuthoritativeAmount, getOrderById } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
 import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
@@ -8,6 +8,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import {
   acquireStockLock,
   checkAvailableStock,
+  extendStockLock,
   normalizeLockItems,
 } from "@/lib/stock-locks";
 
@@ -82,15 +83,48 @@ export async function POST(req: NextRequest) {
     const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
     const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
     const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
+    const parentOrderId =
+      typeof body.parentOrderId === "string" ? sanitizeText(body.parentOrderId.trim(), 80) : undefined;
 
-    // Pre-check available unlocked stock before calling FamGateway
+    let amount = 0;
+    let discountAmount = 0;
+    let appliedCoupon: string | undefined = couponCode;
+    let resolvedProductName = productName;
     const lockItems = normalizeLockItems({ productId, quantity, cartItems });
-    const stockCheck = await checkAvailableStock(lockItems);
-    if (!stockCheck.ok) {
-      return NextResponse.json(
-        { error: stockCheck.error || "Selected item is currently reserved or out of stock." },
-        { status: 409 }
-      );
+
+    if (parentOrderId) {
+      const parentOrd = await getOrderById(parentOrderId);
+      if (!parentOrd || parentOrd.status !== "underpaid") {
+        return NextResponse.json(
+          { error: "Parent order is not awaiting a balance top-up payment." },
+          { status: 400 }
+        );
+      }
+      const expected = parentOrd.expectedAmount || parentOrd.amount;
+      const paid = parentOrd.paidAmount || 0;
+      amount = Math.max(1, parentOrd.remainingAmount || Math.round(expected - paid));
+      resolvedProductName = `Remaining Balance for Order #${parentOrderId}`;
+      await extendStockLock(parentOrderId, 600);
+    } else {
+      // Pre-check available unlocked stock before calling FamGateway
+      const stockCheck = await checkAvailableStock(lockItems);
+      if (!stockCheck.ok) {
+        return NextResponse.json(
+          { error: stockCheck.error || "Selected item is currently reserved or out of stock." },
+          { status: 409 }
+        );
+      }
+
+      const priceCalc = await calculateAuthoritativeAmount({
+        productId,
+        quantity,
+        cartItems,
+        couponCode,
+        clientAmount: Number(body.amount),
+      });
+      amount = priceCalc.finalAmount;
+      discountAmount = priceCalc.discountAmount;
+      appliedCoupon = priceCalc.appliedCouponCode || couponCode;
     }
 
     const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
@@ -105,16 +139,6 @@ export async function POST(req: NextRequest) {
     const webhookUrl = `${baseUrl}/api/webhook`;
     const redirectUrl = `${baseUrl}/orders/lookup?payment_success=1`;
     const cleanUsername = email.split("@")[0].slice(0, 30);
-
-    const priceCalc = await calculateAuthoritativeAmount({
-      productId,
-      quantity,
-      cartItems,
-      couponCode,
-      clientAmount: Number(body.amount),
-    });
-    const amount = priceCalc.finalAmount;
-    const discountAmount = priceCalc.discountAmount;
 
     const res = await fetch("https://famgateway.in/api/create-order", {
       method: "POST",
@@ -151,18 +175,20 @@ export async function POST(req: NextRequest) {
     const orderDetails = data.data;
     const orderId = orderDetails.order_id;
 
-    // Acquire stock lock for this order so another buyer cannot claim the same unit during checkout
-    const lockRes = await acquireStockLock({
-      orderId,
-      email,
-      paymentMethod: "upi",
-      items: lockItems,
-    });
-    if (!lockRes.ok) {
-      return NextResponse.json(
-        { error: lockRes.error || "Selected item was reserved by another buyer just now." },
-        { status: 409 }
-      );
+    if (!parentOrderId) {
+      // Acquire stock lock for this order so another buyer cannot claim the same unit during checkout
+      const lockRes = await acquireStockLock({
+        orderId,
+        email,
+        paymentMethod: "upi",
+        items: lockItems,
+      });
+      if (!lockRes.ok) {
+        return NextResponse.json(
+          { error: lockRes.error || "Selected item was reserved by another buyer just now." },
+          { status: 409 }
+        );
+      }
     }
 
     await Promise.allSettled([
@@ -172,18 +198,19 @@ export async function POST(req: NextRequest) {
         amount,
         quantity,
         productId,
-        productName,
+        productName: resolvedProductName,
         cartItems,
-        couponCode: priceCalc.appliedCouponCode || couponCode,
+        couponCode: appliedCoupon,
         discountAmount,
         paymentMethod: "upi",
+        parentOrderId,
       }),
       sendOrderInitiatedEmail({
         orderId,
         email,
         amount,
         quantity,
-        productName: productName || APP_CONFIG.productName,
+        productName: resolvedProductName || APP_CONFIG.productName,
         cartItems,
         paymentMethod: "upi",
       }).catch((e) => console.warn("[FAMGATEWAY INITIATED EMAIL ERROR]:", e)),

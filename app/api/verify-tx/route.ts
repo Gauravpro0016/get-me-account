@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  fulfillOrder,
-  getFulfilledCredential,
+  settleOrderPayment,
   getFulfilledCredentials,
   getOrder,
   isAlreadySent,
@@ -141,22 +140,34 @@ export async function POST(req: NextRequest) {
       const cryptoTxid = cryptoCheck.txid || cleanHash;
 
       if (isCryptoPaid) {
-        const orderData = await getOrder(targetOrderId);
         const finalUtr = cryptoTxid ? `CRYPTO:${cryptoTxid}` : matchedByUtr?.utr || `CRYPTO:${queryId}`;
 
-        const result = await fulfillOrder({
+        const settlement = await settleOrderPayment({
           orderId: targetOrderId,
           email,
+          method: "crypto",
+          paidUsd: cryptoCheck.amount,
           utr: finalUtr,
           senderName: "Crypto Customer",
-          amount: orderData?.amount || matchedByUtr?.amount || APP_CONFIG.price,
-          quantity: orderData?.quantity || matchedByUtr?.quantity || 1,
-          productId: orderData?.productId || matchedByUtr?.productId,
-          productName: orderData?.productName || matchedByUtr?.productName,
-          cartItems: orderData?.cartItems || matchedByUtr?.cartItems,
         });
 
-        const creds = result.credentials || (result.credential ? [result.credential] : []);
+        if (settlement.outcome === "underpaid") {
+          return NextResponse.json({
+            status: "underpaid",
+            underpaid: true,
+            gateway: "crypto",
+            orderId: settlement.orderId,
+            expectedAmount: settlement.expectedAmount,
+            paidAmount: settlement.paidAmount,
+            remainingAmount: settlement.remainingAmount,
+            expectedUsd: settlement.expectedUsd,
+            paidUsd: settlement.paidUsd,
+            remainingUsd: settlement.remainingUsd,
+            message: settlement.error,
+          });
+        }
+
+        const creds = settlement.credentials || (settlement.credential ? [settlement.credential] : []);
 
         return NextResponse.json({
           status: "confirmed",
@@ -179,22 +190,34 @@ export async function POST(req: NextRequest) {
     const fgStatus = await checkFamGatewayOrderStatus(targetOrderId);
 
     if (fgStatus.status === "success") {
-      const orderData = await getOrder(targetOrderId);
       const finalUtr = fgStatus.utr || (matchedByUtr?.utr) || (/^\d{12}$/.test(queryId) ? queryId : undefined);
 
-      const result = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId: targetOrderId,
         email,
+        method: "upi",
+        paidInr: fgStatus.amount,
         utr: finalUtr,
         senderName: fgStatus.senderName || matchedByUtr?.senderName,
-        amount: orderData?.amount || matchedByUtr?.amount || fgStatus.amount || APP_CONFIG.price,
-        quantity: orderData?.quantity || matchedByUtr?.quantity || 1,
-        productId: orderData?.productId || matchedByUtr?.productId,
-        productName: orderData?.productName || matchedByUtr?.productName,
-        cartItems: orderData?.cartItems || matchedByUtr?.cartItems,
       });
 
-      const creds = result.credentials || (result.credential ? [result.credential] : []);
+      if (settlement.outcome === "underpaid") {
+        return NextResponse.json({
+          status: "underpaid",
+          underpaid: true,
+          gateway: "upi",
+          orderId: settlement.orderId,
+          expectedAmount: settlement.expectedAmount,
+          paidAmount: settlement.paidAmount,
+          remainingAmount: settlement.remainingAmount,
+          expectedUsd: settlement.expectedUsd,
+          paidUsd: settlement.paidUsd,
+          remainingUsd: settlement.remainingUsd,
+          message: settlement.error,
+        });
+      }
+
+      const creds = settlement.credentials || (settlement.credential ? [settlement.credential] : []);
 
       return NextResponse.json({
         status: "confirmed",

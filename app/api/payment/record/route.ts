@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   recordNewOrder,
   fulfillOrder,
+  settleOrderPayment,
   markOrderConfirmedInHistory,
   getOrder,
   sendCredentialEmail,
@@ -204,40 +205,45 @@ export async function POST(req: NextRequest) {
         console.warn("Failed to store in used_bank_utrs:", e);
       }
 
-      const savedOrder = await getOrder(orderId);
-      const resolvedAmount = Number(body.amount) || savedOrder?.amount || amount;
-      const resolvedQuantity = Math.max(1, Number(body.quantity) || savedOrder?.quantity || quantity);
-      const resolvedProductId = productId || savedOrder?.productId;
-      const resolvedProductName = productName || savedOrder?.productName;
-      const resolvedCartItems = cartItems || savedOrder?.cartItems;
-
-      // Fulfill order: Claim REAL credentials directly from product database inventory in mongoStore,
-      // dispatch automated customer email, merchant notification, and Discord sale embed
-      const result = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId,
         email,
+        method: "upi",
+        paidInr: fgStatus.amount,
         utr: confirmedUtr,
         senderName: fgSender || senderName || "UPI Customer",
-        amount: resolvedAmount,
-        quantity: resolvedQuantity,
-        productId: resolvedProductId,
-        productName: resolvedProductName,
-        cartItems: resolvedCartItems,
       });
 
-      if (!result.success && result.error) {
+      if (settlement.outcome === "underpaid") {
+        return NextResponse.json({
+          success: false,
+          underpaid: true,
+          status: "underpaid",
+          orderId: settlement.orderId,
+          expectedAmount: settlement.expectedAmount,
+          paidAmount: settlement.paidAmount,
+          remainingAmount: settlement.remainingAmount,
+          expectedUsd: settlement.expectedUsd,
+          paidUsd: settlement.paidUsd,
+          remainingUsd: settlement.remainingUsd,
+          utr: confirmedUtr,
+          message: settlement.error,
+        });
+      }
+
+      if (settlement.outcome === "error") {
         return NextResponse.json(
-          { error: result.error || "Failed to claim credentials from database." },
+          { error: settlement.error || "Failed to claim credentials from database." },
           { status: 400 }
         );
       }
 
-      const deliveredCredentials = result.credentials || (result.credential ? [result.credential] : []);
+      const deliveredCredentials = settlement.credentials || (settlement.credential ? [settlement.credential] : []);
 
       return NextResponse.json({
         success: true,
         status: "confirmed",
-        orderId,
+        orderId: settlement.orderId,
         utr: confirmedUtr,
         credentials: deliveredCredentials,
         credential: deliveredCredentials[0],
