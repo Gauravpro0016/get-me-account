@@ -116,7 +116,29 @@ export interface AtlosVerificationResult {
   amount?: number;
   orderId?: string;
   rawStatus?: string | number;
+  timeSent?: string;
   reason?: string;
+}
+
+export interface AtlosTransactionRecord {
+  Id?: string;
+  id?: string;
+  MerchantId?: string;
+  merchantId?: string;
+  OrderId?: string;
+  orderId?: string;
+  order_id?: string;
+  BlockchainHash?: string;
+  Txid?: string;
+  txid?: string;
+  TransactionHash?: string;
+  hash?: string;
+  OrderAmount?: number | string;
+  PaidAmount?: number | string;
+  Amount?: number | string;
+  Status?: number | string;
+  status?: number | string;
+  TimeSent?: string;
 }
 
 function isTxCompletedStatus(status: unknown): boolean {
@@ -154,7 +176,7 @@ async function fetchAtlosJson(url: string, apiSecret: string, body: Record<strin
     headers: { "Content-Type": "application/json", ApiSecret: apiSecret },
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(5000),
   });
   const text = await res.text();
   if (!res.ok) {
@@ -167,46 +189,58 @@ async function fetchAtlosJson(url: string, apiSecret: string, body: Record<strin
   }
 }
 
-/**
- * Authoritatively verifies a crypto order/transaction with Atlos REST endpoints
- * (`https://atlos.io/api/...` with `https://api.atlos.io/gateway/rest/...` mirror).
- *
- * SECURITY RULE:
- * - When `orderId` is provided, every matched Atlos transaction MUST carry `OrderId === orderId`.
- * - When `txHash` is provided, at least one matched completed transaction MUST carry that exact `BlockchainHash`.
- * - Sums USD `PaidAmount` across unique completed transactions for `orderId` to detect partial payments accurately.
- */
-export async function verifyWithAtlosGateway(params: {
-  orderId?: string;
-  txHash?: string;
-}): Promise<AtlosVerificationResult> {
-  const { orderId, txHash } = params;
-  const creds = await getAtlosCredentials();
+function extractTransactionsArray(d: any): AtlosTransactionRecord[] {
+  if (!d) return [];
+  if (d.IsFound && d.Transaction) return [d.Transaction];
+  if (Array.isArray(d)) return d;
+  if (Array.isArray(d.Transactions)) return d.Transactions;
+  if (Array.isArray(d.transactions)) return d.transactions;
+  if (Array.isArray(d.items)) return d.items;
+  return [];
+}
 
+/**
+ * Fetches paginated transactions from Atlos (`Transaction/List`) so both old orders
+ * and recent orders past the 100-item threshold are always included.
+ */
+export async function fetchAllAtlosTransactions(params?: {
+  txHash?: string;
+  maxPages?: number;
+}): Promise<{
+  ok: boolean;
+  merchantId: string;
+  transactions: AtlosTransactionRecord[];
+  reason?: string;
+}> {
+  const creds = await getAtlosCredentials();
   if (!creds.apiSecret) {
     return {
-      state: "unavailable",
+      ok: false,
+      merchantId: creds.merchantId,
+      transactions: [],
       reason: "ATLOS_API_SECRET is not configured. Save it in Admin Settings -> Atlos Crypto Verification API or environment variables.",
     };
   }
 
-  const cleanOrderLower = orderId ? orderId.trim().toLowerCase() : "";
-  const cleanHash = txHash ? txHash.replace(/^CRYPTO:/i, "").trim() : "";
-  const cleanHashLower = cleanHash.toLowerCase();
+  const pageSize = 100;
+  const maxPages = Math.max(1, Math.min(10, params?.maxPages ?? 10));
+  const cleanHash = params?.txHash ? params.txHash.replace(/^CRYPTO:/i, "").trim() : "";
 
-  const requests: Promise<any>[] = [
+  const baseRequests: Promise<any>[] = [
     fetchAtlosJson("https://atlos.io/api/Transaction/List", creds.apiSecret, {
       MerchantId: creds.merchantId,
-      Take: 100,
+      Skip: 0,
+      Take: pageSize,
     }),
     fetchAtlosJson("https://api.atlos.io/gateway/rest/Transaction/List", creds.apiSecret, {
       MerchantId: creds.merchantId,
-      Take: 100,
+      Skip: 0,
+      Take: pageSize,
     }),
   ];
 
   if (cleanHash) {
-    requests.push(
+    baseRequests.push(
       fetchAtlosJson("https://atlos.io/api/Transaction/FindByHash", creds.apiSecret, {
         MerchantId: creds.merchantId,
         BlockchainHash: cleanHash,
@@ -214,51 +248,105 @@ export async function verifyWithAtlosGateway(params: {
     );
   }
 
-  const settled = await Promise.allSettled(requests);
+  const settled = await Promise.allSettled(baseRequests);
   let anySuccessHttp = false;
-  const rawCandidates: any[] = [];
+  let totalCount = 0;
+  let workingEndpoint = "https://atlos.io/api/Transaction/List";
+  const rawCandidates: AtlosTransactionRecord[] = [];
 
-  for (const r of settled) {
+  for (let i = 0; i < settled.length; i++) {
+    const r = settled[i];
     if (r.status !== "fulfilled" || !r.value?.ok || !r.value.data) continue;
     anySuccessHttp = true;
+    if (i === 1 && rawCandidates.length === 0) {
+      workingEndpoint = "https://api.atlos.io/gateway/rest/Transaction/List";
+    }
     const d = r.value.data;
+    const count = Number(d?.TotalCount ?? d?.totalCount ?? 0);
+    if (Number.isFinite(count) && count > totalCount) {
+      totalCount = count;
+    }
+    rawCandidates.push(...extractTransactionsArray(d));
+  }
 
-    if (d.IsFound && d.Transaction) {
-      rawCandidates.push(d.Transaction);
-    } else if (Array.isArray(d)) {
-      rawCandidates.push(...d);
-    } else if (Array.isArray(d.Transactions)) {
-      rawCandidates.push(...d.Transactions);
-    } else if (Array.isArray(d.transactions)) {
-      rawCandidates.push(...d.transactions);
-    } else if (Array.isArray(d.items)) {
-      rawCandidates.push(...d.items);
+  // Atlos returns transactions oldest-first (`TimeSent` ascending). When TotalCount > 100,
+  // paginate remaining slices (newest pages first) so both old and newest orders are present.
+  if (totalCount > pageSize) {
+    const totalPages = Math.ceil(totalCount / pageSize);
+    const skips: number[] = [];
+    for (let p = totalPages - 1; p >= 1 && skips.length < maxPages - 1; p--) {
+      skips.push(p * pageSize);
+    }
+
+    if (skips.length > 0) {
+      const extraPages = await Promise.allSettled(
+        skips.map((skip) =>
+          fetchAtlosJson(workingEndpoint, creds.apiSecret, {
+            MerchantId: creds.merchantId,
+            Skip: skip,
+            Take: pageSize,
+          })
+        )
+      );
+      for (const r of extraPages) {
+        if (r.status === "fulfilled" && r.value?.ok && r.value.data) {
+          rawCandidates.push(...extractTransactionsArray(r.value.data));
+        }
+      }
     }
   }
 
-  // Deduplicate transactions across mirrored responses by Id or BlockchainHash
+  const deduped: AtlosTransactionRecord[] = [];
   const seenKeys = new Set<string>();
-  const matchedCompleted: any[] = [];
-  let matchedMempool: any | null = null;
-  let hashMatchedCompleted = !cleanHashLower;
-
   for (const tx of rawCandidates) {
     if (!tx || typeof tx !== "object") continue;
-    const tOrder = (extractTxOrderId(tx) || "").toLowerCase();
-    const tHash = (extractTxHash(tx) || "").toLowerCase();
     const tMerchant = String(tx.MerchantId || tx.merchantId || "").trim();
-
     if (tMerchant && creds.merchantId && tMerchant.toLowerCase() !== creds.merchantId.toLowerCase()) {
       continue;
     }
+    const tOrder = (extractTxOrderId(tx) || "").toLowerCase();
+    const tHash = (extractTxHash(tx) || "").toLowerCase();
+    const dedupKey = String(tx.Id || tx.id || tHash || `${tOrder}:${tx.TimeSent || ""}`);
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+    deduped.push(tx);
+  }
+
+  return {
+    ok: anySuccessHttp,
+    merchantId: creds.merchantId,
+    transactions: deduped,
+    reason: anySuccessHttp
+      ? undefined
+      : "Atlos REST verification API is temporarily unreachable. Try again in a moment.",
+  };
+}
+
+/**
+ * Evaluates a list of Atlos transactions for an `orderId` and/or `txHash`.
+ */
+export function matchAtlosTransactions(
+  transactions: AtlosTransactionRecord[],
+  params: { orderId?: string; txHash?: string; anySuccessHttp?: boolean; unavailableReason?: string }
+): AtlosVerificationResult {
+  const cleanOrderLower = params.orderId ? params.orderId.trim().toLowerCase() : "";
+  const cleanHash = params.txHash ? params.txHash.replace(/^CRYPTO:/i, "").trim() : "";
+  const cleanHashLower = cleanHash.toLowerCase();
+
+  const matchedCompleted: AtlosTransactionRecord[] = [];
+  let matchedMempool: AtlosTransactionRecord | null = null;
+  let hashMatchedCompleted = !cleanHashLower;
+
+  for (const tx of transactions) {
+    const tOrder = (extractTxOrderId(tx) || "").toLowerCase();
+    const tHash = (extractTxHash(tx) || "").toLowerCase();
 
     if (cleanOrderLower && tOrder !== cleanOrderLower) {
       continue;
     }
-
-    const dedupKey = String(tx.Id || tx.id || tHash || `${tOrder}:${tx.TimeSent || Math.random()}`);
-    if (seenKeys.has(dedupKey)) continue;
-    seenKeys.add(dedupKey);
+    if (!cleanOrderLower && cleanHashLower && tHash !== cleanHashLower) {
+      continue;
+    }
 
     const txStatus = tx.Status ?? tx.status;
 
@@ -292,8 +380,9 @@ export async function verifyWithAtlosGateway(params: {
       state: "confirmed",
       txid: cleanHash || extractTxHash(primaryTx) || undefined,
       amount: hasUsd ? Number(totalUsd.toFixed(2)) : undefined,
-      orderId: extractTxOrderId(primaryTx) || orderId,
+      orderId: extractTxOrderId(primaryTx) || params.orderId,
       rawStatus: primaryTx.Status ?? primaryTx.status,
+      timeSent: primaryTx.TimeSent,
     };
   }
 
@@ -301,17 +390,74 @@ export async function verifyWithAtlosGateway(params: {
     return {
       state: "mempool",
       txid: extractTxHash(matchedMempool) || cleanHash || undefined,
-      orderId: extractTxOrderId(matchedMempool) || orderId,
+      orderId: extractTxOrderId(matchedMempool) || params.orderId,
       rawStatus: matchedMempool.Status ?? matchedMempool.status,
+      timeSent: matchedMempool.TimeSent,
     };
   }
 
-  if (!anySuccessHttp) {
+  if (params.anySuccessHttp === false) {
     return {
       state: "unavailable",
-      reason: "Atlos REST verification API is temporarily unreachable. Try again in a moment.",
+      reason:
+        params.unavailableReason ||
+        "Atlos REST verification API is temporarily unreachable. Try again in a moment.",
     };
   }
 
   return { state: "not_found" };
+}
+
+/**
+ * Fetches all Atlos transactions once and builds a case-insensitive OrderId -> Verification map
+ * so batch reconciliation can check every old & pending crypto order in a single sweep.
+ */
+export async function fetchAtlosOrderMatchMap(): Promise<Map<string, AtlosVerificationResult>> {
+  const result = new Map<string, AtlosVerificationResult>();
+  const batch = await fetchAllAtlosTransactions();
+  if (!batch.ok || batch.transactions.length === 0) return result;
+
+  const byOrder = new Map<string, AtlosTransactionRecord[]>();
+  for (const tx of batch.transactions) {
+    const oid = extractTxOrderId(tx);
+    if (!oid) continue;
+    const key = oid.toLowerCase();
+    const list = byOrder.get(key) || [];
+    list.push(tx);
+    byOrder.set(key, list);
+  }
+
+  for (const [key, txs] of byOrder.entries()) {
+    const matched = matchAtlosTransactions(txs, { orderId: key, anySuccessHttp: true });
+    if (matched.state === "confirmed" || matched.state === "mempool") {
+      result.set(key, matched);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Authoritatively verifies a crypto order/transaction with Atlos REST endpoints
+ * (`https://atlos.io/api/...` with `https://api.atlos.io/gateway/rest/...` mirror).
+ *
+ * SECURITY RULE:
+ * - When `orderId` is provided, every matched Atlos transaction MUST carry `OrderId === orderId`.
+ * - When `txHash` is provided, at least one matched completed transaction MUST carry that exact `BlockchainHash`.
+ * - Sums USD `PaidAmount` across unique completed transactions for `orderId` to detect partial payments accurately.
+ */
+export async function verifyWithAtlosGateway(params: {
+  orderId?: string;
+  txHash?: string;
+}): Promise<AtlosVerificationResult> {
+  const batch = await fetchAllAtlosTransactions({ txHash: params.txHash });
+  if (!batch.ok && batch.reason) {
+    return { state: "unavailable", reason: batch.reason };
+  }
+  return matchAtlosTransactions(batch.transactions, {
+    orderId: params.orderId,
+    txHash: params.txHash,
+    anySuccessHttp: batch.ok,
+    unavailableReason: batch.reason,
+  });
 }

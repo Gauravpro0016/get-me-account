@@ -3,12 +3,11 @@ import {
   manualFulfillOrder,
   checkFamGatewayOrderStatus,
   checkAtlosOrderStatus,
-  fulfillOrder,
-  getOrder,
+  settleOrderPayment,
   getAllOrders,
 } from "@/lib/fulfillment";
-import { APP_CONFIG } from "@/lib/config";
 import { verifyAdminAuth } from "@/lib/admin-auth";
+import { verifyWithAtlosGateway } from "@/lib/atlos";
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAdminAuth(req);
@@ -60,33 +59,21 @@ export async function POST(req: NextRequest) {
         if (cryptoCheck.status === "success") {
           isPaid = true;
           finalUtr = cryptoCheck.txid ? `CRYPTO:${cryptoCheck.txid}` : undefined;
+          amount = cryptoCheck.amount;
         }
 
-        // 2. If not found by orderId, but a txHash was provided or present in order.utr
-        const passedHash = body.txHash || (order?.utr?.startsWith("CRYPTO:") ? order.utr.replace(/^CRYPTO:/i, "") : order?.utr);
+        // 2. If not found by orderId, check Atlos by txHash (supports UI, env, and DB secrets)
+        const passedHash =
+          body.txHash || (order?.utr?.startsWith("CRYPTO:") ? order.utr.replace(/^CRYPTO:/i, "") : order?.utr);
         if (!isPaid && passedHash && typeof passedHash === "string" && passedHash.length >= 20) {
-          try {
-            const atlosSecret = (process.env.ATLOS_API_SECRET || "").trim();
-            const merchantId = (process.env.ATLOS_MERCHANT_ID || "").trim();
-            if (!atlosSecret) {
-              return;
-            }
-            const atlosRes = await fetch("https://api.atlos.io/gateway/rest/Transaction/FindByHash", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ApiSecret: atlosSecret },
-              body: JSON.stringify({ MerchantId: merchantId, BlockchainHash: passedHash.trim() }),
-              cache: "no-store",
-              signal: AbortSignal.timeout(6000),
-            });
-            if (atlosRes.ok) {
-              const atlosData = await atlosRes.json();
-              if (atlosData && (atlosData.IsFound || atlosData.Transaction || atlosData.Txid)) {
-                isPaid = true;
-                finalUtr = `CRYPTO:${passedHash.trim()}`;
-              }
-            }
-          } catch (e) {
-            console.warn("Atlos FindByHash check error:", e);
+          const hashCheck = await verifyWithAtlosGateway({
+            orderId: undefined,
+            txHash: passedHash.trim(),
+          });
+          if (hashCheck.state === "confirmed") {
+            isPaid = true;
+            finalUtr = `CRYPTO:${hashCheck.txid || passedHash.trim()}`;
+            amount = hashCheck.amount;
           }
         }
       } else {
@@ -120,30 +107,42 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const fulfillRes = await fulfillOrder({
+      const settlement = await settleOrderPayment({
         orderId,
         email: targetEmail,
+        method: isCrypto ? "crypto" : "upi",
+        paidInr: !isCrypto ? amount : undefined,
+        paidUsd: isCrypto ? amount : undefined,
         utr: finalUtr || utr || order?.utr,
         senderName: senderName || order?.senderName,
-        amount: amount || order?.amount || APP_CONFIG.price,
-        quantity: order?.quantity || 1,
-        productId: order?.productId,
-        productName: order?.productName,
-        cartItems: order?.cartItems,
       });
+
+      if (settlement.outcome === "underpaid") {
+        return NextResponse.json({
+          success: false,
+          verifiedOnGateway: true,
+          underpaid: true,
+          gateway: isCrypto ? "crypto" : "upi",
+          message: settlement.error,
+        });
+      }
 
       const successMessage = isCrypto
         ? "✅ Payment verified on Crypto Gateway (Atlos / Blockchain)! Order fulfilled & credentials emailed."
         : "✅ Payment verified on UPI Gateway (FamGateway)! Order fulfilled & credentials emailed.";
 
+      const deliveredCreds =
+        settlement.credentials || (settlement.credential ? [settlement.credential] : undefined);
+
       return NextResponse.json({
-        success: fulfillRes.success,
+        success: settlement.outcome === "confirmed",
         verifiedOnGateway: true,
         gateway: isCrypto ? "crypto" : "upi",
-        message: fulfillRes.success
-          ? successMessage
-          : fulfillRes.error || "Payment verified, but stock assignment failed.",
-        credentials: fulfillRes.credentials || (fulfillRes.credential ? [fulfillRes.credential] : undefined),
+        message:
+          settlement.outcome === "confirmed"
+            ? successMessage
+            : settlement.error || "Payment verified, but stock assignment failed.",
+        credentials: deliveredCreds,
       });
     }
 

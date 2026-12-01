@@ -42,6 +42,8 @@ type OrderItem = {
   confirmedAt?: string;
   utr?: string;
   paymentMethod?: string;
+  isEmailLookup?: boolean;
+  gatewayVerifiedOnly?: boolean;
   deliveredCredentials?: Array<{
     email: string;
     emailPassword?: string;
@@ -647,21 +649,43 @@ function OrderLookupContent() {
                   {(order.deliveredCredentials || []).length === 0 ? (
                     <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-3">
                       <ShieldCheck className="w-8 h-8 text-blue-600 dark:text-blue-400 mx-auto" />
-                      <div className="space-y-1">
-                        <p className="text-sm font-bold text-slate-900 dark:text-white">Credentials Privacy Protected</p>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                          For your security, email-only searches hide raw passwords. Search using your exact Order ID or resend the encrypted copy to your inbox.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleResendCredentials(order)}
-                        disabled={resendingEmail}
-                        className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <Mail className="w-4 h-4" />
-                        <span>{resendingEmail ? "Sending..." : `Send Copy to ${order.email}`}</span>
-                      </button>
+                      {order.gatewayVerifiedOnly ? (
+                        <>
+                          <div className="space-y-1">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
+                              Verified Directly on Atlos Gateway
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                              Your historical crypto payment is confirmed on Atlos (${order.paidUsd ?? order.expectedUsd} USD). Because this older order was created prior to the current order history archive, please contact support with your Order ID or TxID to retrieve credentials.
+                            </p>
+                          </div>
+                          <Link
+                            href="/support"
+                            className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-2"
+                          >
+                            <LifeBuoy className="w-4 h-4" />
+                            <span>Contact Support</span>
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          <div className="space-y-1">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">Credentials Privacy Protected</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                              For your security, email-only searches hide raw passwords. Search using your exact Order ID or resend the encrypted copy to your inbox.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleResendCredentials(order)}
+                            disabled={resendingEmail}
+                            className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            <Mail className="w-4 h-4" />
+                            <span>{resendingEmail ? "Sending..." : `Send Copy to ${order.email}`}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   ) : (
                     (order.deliveredCredentials || []).map((cred, cIdx) => {

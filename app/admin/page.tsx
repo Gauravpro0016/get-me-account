@@ -46,11 +46,17 @@ type StoredOrder = {
   orderId: string;
   email: string;
   amount: number;
+  expectedAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  expectedUsd?: number;
+  paidUsd?: number;
+  remainingUsd?: number;
   quantity?: number;
   productId?: string;
   productName?: string;
   cartItems?: Array<{ productId: string; productName?: string; quantity: number; price?: number }>;
-  status: "pending" | "confirmed" | "failed" | "expired";
+  status: "pending" | "underpaid" | "confirmed" | "failed" | "expired";
   createdAt: string;
   confirmedAt?: string;
   utr?: string;
@@ -467,13 +473,14 @@ export default function AdminPage() {
     }
   }, [authenticated, password, handleLogout]);
 
-  const fetchOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async (forceSync: boolean = false) => {
     if (!authenticated && !password) return;
     setOrdersLoading(true);
     try {
-      const res = await fetch("/api/admin/orders", {
+      const res = await fetch(forceSync ? "/api/admin/orders?sync=1" : "/api/admin/orders", {
         headers: password ? { "x-admin-password": password } : {},
         credentials: "include",
+        cache: "no-store",
       });
       if (res.status === 401) {
         handleLogout();
@@ -1260,6 +1267,13 @@ export default function AdminPage() {
             Pending
           </span>
         );
+      case "underpaid":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30 shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
+            Underpaid
+          </span>
+        );
       case "failed":
       case "expired":
         return (
@@ -1647,12 +1661,18 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {/* Pending Order Quick Actions Bar */}
-      {ord.status === "pending" && (
+      {/* Pending / Unresolved Order Quick Actions Bar */}
+      {(ord.status === "pending" || ord.status === "underpaid" || ord.status === "expired" || ord.status === "failed") && (
         <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <div className="flex items-center gap-1.5 text-amber-300 font-bold text-[11px]">
             <span>⏳</span>
-            <span>Pending Payment Settlement</span>
+            <span>
+              {ord.status === "underpaid"
+                ? `Underpaid (₹${ord.paidAmount ?? 0} / ₹${ord.expectedAmount ?? ord.amount})`
+                : ord.status === "pending"
+                  ? "Pending Payment Settlement"
+                  : `${ord.status.toUpperCase()} — Check Gateway or Fulfill`}
+            </span>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
@@ -1937,7 +1957,7 @@ export default function AdminPage() {
       {/* Actions */}
       <td className="py-3.5 px-4 whitespace-nowrap">
         <div className="flex items-center gap-1.5">
-          {ord.status === "pending" && (
+          {(ord.status === "pending" || ord.status === "underpaid" || ord.status === "expired" || ord.status === "failed") && (
             <>
               <button
                 type="button"
@@ -2156,7 +2176,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => {
-                  fetchOrders();
+                  fetchOrders(true);
                   fetchCredentials();
                 }}
                 disabled={ordersLoading || fetchStatus === "loading"}

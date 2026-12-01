@@ -23,7 +23,11 @@ import {
   registerBackgroundSweepHandler,
   ensureBackgroundStockScanner,
 } from "@/lib/stock-locks";
-import { verifyWithAtlosGateway } from "@/lib/atlos";
+import {
+  verifyWithAtlosGateway,
+  fetchAtlosOrderMatchMap,
+  type AtlosVerificationResult,
+} from "@/lib/atlos";
 
 export type Credential = {
   id: string;
@@ -1620,30 +1624,71 @@ export async function fulfillOrder({
     void releaseStockLock(orderId);
     const existingList = await waitForFulfilled(4);
     if (existingList.length > 0) {
-      // Auto-heal: if credentials were claimed earlier (e.g. webhook/expired timer race) but delivery email wasn't sent yet, dispatch it now
+      // Repair orders_history & order_meta if a prior status update lost a race or was skipped,
+      // and auto-heal missing/failed delivery email.
       try {
-        const hist = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
-        const ord = hist.find((o) => o.orderId === orderId);
+        const [histRaw, emailTrackRaw] = await Promise.all([
+          mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY),
+          mongoStore.hgetall<Record<string, string>>(EMAIL_TRACK_KEY(orderId)).catch(() => null),
+        ]);
+        const hist = Array.isArray(histRaw) ? histRaw : [];
+        const ord = hist.find((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+        const resolvedOrderId = ord?.orderId || orderId;
         const targetEmail = (email || ord?.email || "").trim().toLowerCase();
-        if (targetEmail && ord && (!ord.emailSentAt || ord.emailStatus === "failed" || ord.emailStatus === "pending")) {
-          const sentInfo = await sendCredentialEmail({
-            email: targetEmail,
-            orderId,
+
+        const needsHistoryRepair =
+          !ord ||
+          ord.status !== "confirmed" ||
+          !(ord.deliveredCredentials && ord.deliveredCredentials.length > 0) ||
+          Boolean(utr && (!ord.utr || ord.utr === "MANUAL_ADMIN_FULFILLMENT" || ord.utr === "ADMIN_MANUAL_FULFILLMENT"));
+
+        if (needsHistoryRepair) {
+          await markOrderConfirmedInHistory({
+            orderId: resolvedOrderId,
+            utr: utr || ord?.utr,
+            senderName: senderName || ord?.senderName,
             credential: existingList[0],
             credentials: existingList,
-            utr: utr || ord.utr,
-            senderName: senderName || ord.senderName,
-            amount: ord.amount || amount,
-            productName: ord.productName || productName,
+            quantity: existingList.length || ord?.quantity || quantity,
           });
-          await recordEmailSent(orderId, {
+        }
+
+        const trackSentAt = emailTrackRaw?.sentAt;
+        const trackStatus = emailTrackRaw?.status;
+        if (
+          ord &&
+          !ord.emailSentAt &&
+          trackSentAt &&
+          (trackStatus === "sent" || trackStatus === "opened")
+        ) {
+          await recordEmailSent(resolvedOrderId, {
+            messageId: emailTrackRaw?.messageId,
+            recipient: emailTrackRaw?.recipient || targetEmail,
+            response: emailTrackRaw?.response,
+          });
+        } else if (
+          targetEmail &&
+          !trackSentAt &&
+          (!ord || !ord.emailSentAt || ord.emailStatus === "failed" || ord.emailStatus === "pending")
+        ) {
+          const sentInfo = await sendCredentialEmail({
+            email: targetEmail,
+            orderId: resolvedOrderId,
+            credential: existingList[0],
+            credentials: existingList,
+            utr: utr || ord?.utr,
+            senderName: senderName || ord?.senderName,
+            amount: ord?.amount || amount,
+            productName: ord?.productName || productName,
+          });
+          await recordEmailSent(resolvedOrderId, {
             messageId: sentInfo?.messageId,
             recipient: targetEmail,
             response: sentInfo?.response,
           });
         }
       } catch (retryErr) {
-        console.warn(`[FULFILL] Failed auto-healing email retry for ${orderId}:`, retryErr);
+        console.warn(`[FULFILL] Failed state/email repair for ${orderId}:`, retryErr);
       }
 
       return {
@@ -2035,6 +2080,175 @@ export type StoredOrder = {
 export const ORDERS_HISTORY_KEY = "orders_history";
 export const EMAIL_TRACK_KEY = (orderId: string) => `email_track:${orderId}`;
 
+declare global {
+  var _ordersHistoryLock: Promise<any> | undefined;
+}
+
+/**
+ * Serializes read-modify-write mutations on the shared `orders_history` array so concurrent
+ * confirmation, email tracking, and new-order writes never overwrite each other.
+ */
+async function withOrdersHistoryLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = global._ordersHistoryLock ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((res) => {
+    release = res;
+  });
+  global._ordersHistoryLock = prev.then(() => current, () => current);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+function isPlaceholderUtr(utr?: string): boolean {
+  return !utr || utr === "MANUAL_ADMIN_FULFILLMENT" || utr === "ADMIN_MANUAL_FULFILLMENT";
+}
+
+function isCryptoOrderLike(o: {
+  orderId: string;
+  paymentMethod?: string;
+  productId?: string;
+  utr?: string;
+}): boolean {
+  return (
+    o.paymentMethod === "crypto" ||
+    o.paymentMethod === "crypto_atlos" ||
+    o.orderId.startsWith("ORD-CR-") ||
+    o.orderId.startsWith("crypto_") ||
+    o.productId === "crypto" ||
+    Boolean(o.utr && (o.utr.startsWith("CRYPTO:") || o.utr.startsWith("0x")))
+  );
+}
+
+/**
+ * Repairs any `orders_history` entries whose `sent:` / `fulfilled:` / `email_track:` keys show
+ * fulfillment was already completed even though the history row remained `pending`/`expired`.
+ */
+export async function syncFulfilledOrdersInHistory(): Promise<number> {
+  try {
+    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+    const candidates = history.filter(
+      (o) =>
+        o.status !== "confirmed" ||
+        !(o.deliveredCredentials && o.deliveredCredentials.length > 0) ||
+        !o.emailSentAt
+    );
+    if (candidates.length === 0) return 0;
+
+    // Limit bulk check to unresolved or missing-creds orders (typically small)
+    const keys: string[] = [];
+    for (const o of candidates) {
+      keys.push(SENT_KEY(o.orderId), FULFILLED_KEY(o.orderId), EMAIL_TRACK_KEY(o.orderId));
+    }
+    const vals = await mongoStore.mget<any>(...keys);
+
+    const patches = new Map<
+      string,
+      { confirmed: boolean; creds?: Credential[]; emailTrack?: Record<string, string> }
+    >();
+
+    for (let i = 0; i < candidates.length; i++) {
+      const ord = candidates[i];
+      const sentVal = vals[i * 3];
+      const fulfilledVal = vals[i * 3 + 1];
+      const emailTrackVal = vals[i * 3 + 2] as Record<string, string> | null;
+
+      const creds: Credential[] = !fulfilledVal
+        ? []
+        : Array.isArray(fulfilledVal)
+          ? fulfilledVal
+          : [fulfilledVal];
+      const isFulfilled = Boolean(sentVal) || creds.length > 0;
+      const trackSent =
+        emailTrackVal && (emailTrackVal.status === "sent" || emailTrackVal.status === "opened");
+
+      const needsStatusFix = isFulfilled && ord.status !== "confirmed";
+      const needsCredsFix =
+        creds.length > 0 && !(ord.deliveredCredentials && ord.deliveredCredentials.length > 0);
+      const needsEmailFix = Boolean(trackSent && (!ord.emailSentAt || ord.emailStatus === "pending"));
+
+      if (needsStatusFix || needsCredsFix || needsEmailFix) {
+        patches.set(ord.orderId.toLowerCase(), {
+          confirmed: isFulfilled,
+          creds: creds.length > 0 ? creds : undefined,
+          emailTrack: trackSent && emailTrackVal ? emailTrackVal : undefined,
+        });
+      }
+    }
+
+    if (patches.size === 0) return 0;
+
+    let repairedCount = 0;
+    await withOrdersHistoryLock(async () => {
+      const fresh = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const now = new Date().toISOString();
+      let dirty = false;
+
+      for (const ord of fresh) {
+        const patch = patches.get(ord.orderId.toLowerCase());
+        if (!patch) continue;
+
+        if (patch.confirmed && ord.status !== "confirmed") {
+          ord.status = "confirmed";
+          ord.confirmedAt = ord.confirmedAt || now;
+          ord.paidAmount = ord.expectedAmount || ord.amount;
+          ord.remainingAmount = 0;
+          ord.remainingUsd = 0;
+          repairedCount++;
+          dirty = true;
+        }
+        if (patch.creds && patch.creds.length > 0 && !(ord.deliveredCredentials && ord.deliveredCredentials.length > 0)) {
+          ord.deliveredCredentials = patch.creds;
+          ord.deliveredCredential = patch.creds[0];
+          dirty = true;
+        }
+        if (patch.emailTrack) {
+          if (patch.emailTrack.status === "opened") {
+            ord.emailStatus = "opened";
+            ord.emailOpened = true;
+          } else if (ord.emailStatus !== "opened") {
+            ord.emailStatus = "sent";
+          }
+          if (!ord.emailSentAt && patch.emailTrack.sentAt) {
+            ord.emailSentAt = patch.emailTrack.sentAt;
+          }
+          if (!ord.emailMessageId && patch.emailTrack.messageId) {
+            ord.emailMessageId = patch.emailTrack.messageId;
+          }
+          if (!ord.emailRecipient && patch.emailTrack.recipient) {
+            ord.emailRecipient = patch.emailTrack.recipient;
+          }
+          dirty = true;
+        }
+      }
+
+      if (dirty) {
+        await mongoStore.set(ORDERS_HISTORY_KEY, fresh);
+      }
+    });
+
+    // Also sync order_meta for repaired orders in the background
+    for (const [lowerId, patch] of patches.entries()) {
+      if (patch.confirmed) {
+        const original = candidates.find((c) => c.orderId.toLowerCase() === lowerId);
+        if (original) {
+          void mongoStore
+            .hset(`order_meta:${original.orderId}`, { status: "confirmed" })
+            .catch(() => {});
+        }
+      }
+    }
+
+    return repairedCount;
+  } catch (err) {
+    console.warn("[SYNC] Failed syncing fulfilled orders in history:", err);
+    return 0;
+  }
+}
+
 /**
  * Check FamGateway status for a given orderId with timeout safety.
  */
@@ -2271,48 +2485,60 @@ export function startBackgroundOrderWatcher(
 }
 
 /**
- * Reconcile pending orders:
- * Sweeps all pending orders from the last 2 hours and checks if any were paid while the user's window was closed.
+ * Reconcile unresolved orders:
+ * 1. Repairs any orders already fulfilled in `sent:` / `fulfilled:` whose history row lagged behind.
+ * 2. Performs a single batched Atlos lookup across ALL unresolved crypto orders (including old orders).
+ * 3. Checks unresolved recent UPI orders with FamGateway.
  */
-export async function reconcilePendingOrders(): Promise<{ checked: number; fulfilled: number }> {
+export async function reconcilePendingOrders(options?: {
+  maxAgeMs?: number;
+  includeExpiredAndFailed?: boolean;
+}): Promise<{ checked: number; fulfilled: number; repaired: number }> {
   try {
-    // 0. Prune expired stock reservations first so locked units return immediately to available stock
     await pruneExpiredLocksOnly().catch(() => {});
+    const repaired = await syncFulfilledOrdersInHistory().catch(() => 0);
 
     const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
     const now = Date.now();
-    const twoHoursAgo = now - 2 * 60 * 60 * 1000;
+    const cryptoWindowMs = options?.maxAgeMs ?? 365 * 24 * 60 * 60 * 1000;
+    const upiWindowMs = Math.min(cryptoWindowMs, 48 * 60 * 60 * 1000);
+    const includeClosed = options?.includeExpiredAndFailed ?? true;
 
-    const pendingOrders = history.filter((o) => {
-      if (o.status !== "pending" && o.status !== "underpaid") return false;
-      const createdTime = new Date(o.createdAt).getTime();
-      return createdTime >= twoHoursAgo;
+    const unresolved = history.filter((o) => {
+      const statusOk =
+        o.status === "pending" ||
+        o.status === "underpaid" ||
+        (includeClosed && (o.status === "expired" || o.status === "failed")) ||
+        (o.status === "confirmed" && (!o.emailSentAt || o.emailStatus === "failed"));
+      if (!statusOk) return false;
+      const ageMs = now - new Date(o.createdAt).getTime();
+      if (!Number.isFinite(ageMs)) return true;
+      return isCryptoOrderLike(o) ? ageMs <= cryptoWindowMs : ageMs <= upiWindowMs;
     });
+
+    const hasCryptoUnresolved = unresolved.some((o) => isCryptoOrderLike(o));
+    const atlosMap = hasCryptoUnresolved
+      ? await fetchAtlosOrderMatchMap().catch(() => new Map<string, AtlosVerificationResult>())
+      : new Map<string, AtlosVerificationResult>();
 
     let fulfilledCount = 0;
 
-    for (const ord of pendingOrders) {
-      const updated = await reconcileSingleOrderLive(ord.orderId);
+    for (const ord of unresolved) {
+      const updated = await reconcileSingleOrderLive(ord.orderId, atlosMap);
       if (updated?.status === "confirmed") {
         fulfilledCount++;
-      } else if (ord.status === "pending") {
-        const isCryptoOrder =
-          ord.paymentMethod === "crypto" ||
-          ord.orderId.startsWith("ORD-CR-") ||
-          ord.orderId.startsWith("crypto_");
-        if (!isCryptoOrder) {
-          const upiStatus = await checkFamGatewayOrderStatus(ord.orderId);
-          if (upiStatus.status === "expired") {
-            await releaseStockLock(ord.orderId);
-          }
+      } else if (ord.status === "pending" && !isCryptoOrderLike(ord)) {
+        const upiStatus = await checkFamGatewayOrderStatus(ord.orderId);
+        if (upiStatus.status === "expired") {
+          await releaseStockLock(ord.orderId);
         }
       }
     }
 
-    return { checked: pendingOrders.length, fulfilled: fulfilledCount };
+    return { checked: unresolved.length, fulfilled: fulfilledCount, repaired };
   } catch (err) {
     console.error("[RECONCILE] Error during reconciliation:", err);
-    return { checked: 0, fulfilled: 0 };
+    return { checked: 0, fulfilled: 0, repaired: 0 };
   }
 }
 
@@ -2396,22 +2622,24 @@ export async function recordNewOrder(data: {
   }
 
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const filtered = history.filter((o) => o.orderId !== data.orderId);
-    filtered.unshift(newOrder);
-    if (data.parentOrderId) {
-      const parentIdx = filtered.findIndex((o) => o.orderId === data.parentOrderId);
-      if (parentIdx !== -1) {
-        const existingTopups = Array.isArray(filtered[parentIdx].topupOrderIds)
-          ? filtered[parentIdx].topupOrderIds!
-          : [];
-        if (!existingTopups.includes(data.orderId)) {
-          filtered[parentIdx].topupOrderIds = [...existingTopups, data.orderId];
+    await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const filtered = history.filter((o) => o.orderId !== data.orderId);
+      filtered.unshift(newOrder);
+      if (data.parentOrderId) {
+        const parentIdx = filtered.findIndex((o) => o.orderId === data.parentOrderId);
+        if (parentIdx !== -1) {
+          const existingTopups = Array.isArray(filtered[parentIdx].topupOrderIds)
+            ? filtered[parentIdx].topupOrderIds!
+            : [];
+          if (!existingTopups.includes(data.orderId)) {
+            filtered[parentIdx].topupOrderIds = [...existingTopups, data.orderId];
+          }
         }
       }
-    }
-    if (filtered.length > 500) filtered.length = 500;
-    await mongoStore.set(ORDERS_HISTORY_KEY, filtered);
+      if (filtered.length > 500) filtered.length = 500;
+      await mongoStore.set(ORDERS_HISTORY_KEY, filtered);
+    });
   } catch (err) {
     console.warn("Could not save to orders_history:", err);
   }
@@ -2461,35 +2689,78 @@ export async function markOrderConfirmedInHistory({
   quantity?: number;
   paymentMethod?: "upi" | "crypto" | string;
 }): Promise<void> {
+  const now = new Date().toISOString();
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    const now = new Date().toISOString();
-    if (idx !== -1) {
-      history[idx].status = "confirmed";
-      history[idx].confirmedAt = now;
-      if (utr) history[idx].utr = utr;
-      if (senderName) history[idx].senderName = senderName;
-      if (quantity) history[idx].quantity = quantity;
-      if (paymentMethod) {
-        history[idx].paymentMethod = paymentMethod;
-      } else if (!history[idx].paymentMethod) {
-        history[idx].paymentMethod =
-          (utr && (utr.startsWith("CRYPTO:") || utr.startsWith("0x"))) ||
-          orderId.startsWith("ORD-CR-") ||
-          orderId.startsWith("crypto_")
+    await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      let idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+
+      if (idx === -1) {
+        const [fallback, meta] = await Promise.all([
+          getOrder(orderId),
+          mongoStore.hgetall<Record<string, string>>(`order_meta:${orderId}`).catch(() => null),
+        ]);
+        const fallbackEmail = (fallback?.email || meta?.email || "").trim().toLowerCase();
+        if (fallbackEmail) {
+          history.unshift({
+            orderId: fallback?.orderId || meta?.orderId || orderId,
+            email: fallbackEmail,
+            amount: fallback?.amount || Number(meta?.amountInr || meta?.amount) || APP_CONFIG.price,
+            expectedAmount: fallback?.amount || Number(meta?.amountInr || meta?.amount) || APP_CONFIG.price,
+            quantity: quantity || fallback?.quantity || Number(meta?.quantity) || 1,
+            productId: fallback?.productId || meta?.productId,
+            productName: fallback?.productName || meta?.productName,
+            cartItems: fallback?.cartItems,
+            parentOrderId: fallback?.parentOrderId || meta?.parentOrderId || undefined,
+            status: "confirmed",
+            paymentMethod: paymentMethod || (isCryptoOrderLike({ orderId, utr }) ? "crypto" : "upi"),
+            createdAt: fallback?.createdAt ? new Date(fallback.createdAt).toISOString() : now,
+            emailStatus: "pending",
+          });
+          idx = 0;
+        }
+      }
+
+      if (idx !== -1) {
+        const entry = history[idx];
+        entry.status = "confirmed";
+        entry.confirmedAt = entry.confirmedAt || now;
+        entry.paidAmount = entry.expectedAmount || entry.amount;
+        entry.remainingAmount = 0;
+        entry.remainingUsd = 0;
+        if (utr && (!isPlaceholderUtr(utr) || isPlaceholderUtr(entry.utr))) {
+          entry.utr = utr;
+        }
+        if (senderName) entry.senderName = senderName;
+        if (quantity) entry.quantity = quantity;
+        if (paymentMethod) {
+          entry.paymentMethod = paymentMethod;
+        } else if (!entry.paymentMethod || entry.paymentMethod === "crypto_atlos") {
+          entry.paymentMethod = isCryptoOrderLike({ orderId, utr: entry.utr || utr, productId: entry.productId })
             ? "crypto"
             : "upi";
+        }
+        if (credentials && credentials.length > 0) {
+          entry.deliveredCredentials = credentials;
+          entry.deliveredCredential = credentials[0];
+        } else if (credential) {
+          entry.deliveredCredential = credential;
+          entry.deliveredCredentials = [credential];
+        }
+        if (history.length > 500) history.length = 500;
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
       }
-      if (credentials && credentials.length > 0) {
-        history[idx].deliveredCredentials = credentials;
-        history[idx].deliveredCredential = credentials[0];
-      } else if (credential) {
-        history[idx].deliveredCredential = credential;
-        history[idx].deliveredCredentials = [credential];
-      }
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-    }
+    });
+
+    await mongoStore
+      .hset(`order_meta:${orderId}`, {
+        status: "confirmed",
+        confirmedAt: now,
+        remainingAmount: "0",
+        remainingUsd: "0",
+        ...(utr ? { utr } : {}),
+      })
+      .catch(() => {});
   } catch (err) {
     console.warn("Could not update orders_history:", err);
   }
@@ -2517,21 +2788,23 @@ export async function recordEmailSent(
     console.warn("Could not update quick email_track key:", e);
   }
 
-  // 2. Global orders history update
+  // 2. Global orders history update (serialized)
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    if (idx !== -1) {
-      if (history[idx].emailStatus !== "opened") {
-        history[idx].emailStatus = "sent";
+    await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1) {
+        if (history[idx].emailStatus !== "opened") {
+          history[idx].emailStatus = "sent";
+        }
+        history[idx].emailSentAt = now;
+        if (info.messageId) history[idx].emailMessageId = info.messageId;
+        if (info.recipient) history[idx].emailRecipient = info.recipient;
+        if (info.response) history[idx].emailDeliveryResponse = info.response;
+        history[idx].emailError = undefined;
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
       }
-      history[idx].emailSentAt = now;
-      if (info.messageId) history[idx].emailMessageId = info.messageId;
-      if (info.recipient) history[idx].emailRecipient = info.recipient;
-      if (info.response) history[idx].emailDeliveryResponse = info.response;
-      history[idx].emailError = undefined;
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-    }
+    });
   } catch (err) {
     console.warn("Could not update email sent in orders_history:", err);
   }
@@ -2542,15 +2815,17 @@ export async function recordEmailSent(
  */
 export async function recordEmailFailed(orderId: string, error: string): Promise<void> {
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
     let targetEmail = "";
-    if (idx !== -1) {
-      history[idx].emailStatus = "failed";
-      history[idx].emailError = error;
-      targetEmail = history[idx].email;
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-    }
+    await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1) {
+        history[idx].emailStatus = "failed";
+        history[idx].emailError = error;
+        targetEmail = history[idx].email;
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
+      }
+    });
     // Dispatch instant failure alerts to Discord & Telegram
     Promise.allSettled([
       sendDiscordEmailFailureAlert({
@@ -2593,25 +2868,28 @@ export async function markEmailOpened(
     console.warn("Could not update quick email_track key:", e);
   }
 
-  // Update orders history
+  // Update orders history (serialized)
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    if (idx !== -1) {
-      const order = history[idx];
-      order.emailStatus = "opened";
-      order.emailOpened = true;
-      if (!order.emailOpenedAt) {
-        order.emailOpenedAt = now;
+    return await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1) {
+        const order = history[idx];
+        order.emailStatus = "opened";
+        order.emailOpened = true;
+        if (!order.emailOpenedAt) {
+          order.emailOpenedAt = now;
+        }
+        order.emailLastOpenedAt = now;
+        order.emailOpenCount = (order.emailOpenCount || 0) + 1;
+        if (meta?.userAgent) order.emailClientUserAgent = meta.userAgent;
+        if (meta?.ip) order.emailClientIp = meta.ip;
+        if (meta?.manual) order.emailConfirmedManually = true;
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
+        return order;
       }
-      order.emailLastOpenedAt = now;
-      order.emailOpenCount = (order.emailOpenCount || 0) + 1;
-      if (meta?.userAgent) order.emailClientUserAgent = meta.userAgent;
-      if (meta?.ip) order.emailClientIp = meta.ip;
-      if (meta?.manual) order.emailConfirmedManually = true;
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-      return order;
-    }
+      return null;
+    });
   } catch (err) {
     console.warn("Could not update email opened in orders_history:", err);
   }
@@ -2626,25 +2904,28 @@ export async function manuallySetEmailStatus(
   received: boolean
 ): Promise<StoredOrder | null> {
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    if (idx !== -1) {
-      const order = history[idx];
-      const now = new Date().toISOString();
-      if (received) {
-        order.emailStatus = "opened";
-        order.emailOpened = true;
-        if (!order.emailOpenedAt) order.emailOpenedAt = now;
-        order.emailLastOpenedAt = now;
-        order.emailConfirmedManually = true;
-      } else {
-        order.emailStatus = "sent";
-        order.emailOpened = false;
-        order.emailConfirmedManually = false;
+    return await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1) {
+        const order = history[idx];
+        const now = new Date().toISOString();
+        if (received) {
+          order.emailStatus = "opened";
+          order.emailOpened = true;
+          if (!order.emailOpenedAt) order.emailOpenedAt = now;
+          order.emailLastOpenedAt = now;
+          order.emailConfirmedManually = true;
+        } else {
+          order.emailStatus = "sent";
+          order.emailOpened = false;
+          order.emailConfirmedManually = false;
+        }
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
+        return order;
       }
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-      return order;
-    }
+      return null;
+    });
   } catch (err) {
     console.warn("Could not manually set email status:", err);
   }
@@ -2736,17 +3017,20 @@ export async function resendOrderEmail(
     });
 
     const now = new Date().toISOString();
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    if (idx !== -1) {
-      history[idx].email = targetEmail;
-      history[idx].emailRecipient = targetEmail;
-      history[idx].emailSentAt = now;
-      history[idx].emailMessageId = sentInfo?.messageId;
-      history[idx].emailResentCount = (history[idx].emailResentCount || 0) + 1;
-      history[idx].emailLastResentAt = now;
-      history[idx].emailError = undefined;
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-    }
+    await withOrdersHistoryLock(async () => {
+      const fresh = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = fresh.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1) {
+        fresh[idx].email = targetEmail;
+        fresh[idx].emailRecipient = targetEmail;
+        fresh[idx].emailSentAt = now;
+        fresh[idx].emailMessageId = sentInfo?.messageId;
+        fresh[idx].emailResentCount = (fresh[idx].emailResentCount || 0) + 1;
+        fresh[idx].emailLastResentAt = now;
+        fresh[idx].emailError = undefined;
+        await mongoStore.set(ORDERS_HISTORY_KEY, fresh);
+      }
+    });
 
     return { success: true, messageId: sentInfo?.messageId };
   } catch (err) {
@@ -2919,46 +3203,111 @@ export async function manualFulfillOrder({
 
 
 export async function getAllOrders(): Promise<StoredOrder[]> {
+  await syncFulfilledOrdersInHistory().catch(() => {});
   const history = await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY);
   return history ?? [];
 }
 
 /**
  * Fast lookup of a single order by its unique Order ID.
+ * Always reconciles any lag between `orders_history` and `sent:` / `fulfilled:` / `email_track:`.
  */
 export async function getOrderById(orderId: string): Promise<StoredOrder | null> {
   const cleanId = orderId.trim();
-  const [historyRaw, fallbackRaw, deliveredRaw, fulfilledRaw] = await mongoStore.mget<any>(
-    ORDERS_HISTORY_KEY,
-    ORDER_KEY(cleanId),
-    SENT_KEY(cleanId),
-    FULFILLED_KEY(cleanId)
-  );
-
-  const history: StoredOrder[] = Array.isArray(historyRaw) ? historyRaw : [];
-  const match = history.find((o) => o.orderId.toLowerCase() === cleanId.toLowerCase());
-  if (match) return match;
-
-  const fallback = fallbackRaw as OrderData | null;
-  if (!fallback) return null;
+  const [historyRaw, fallbackRaw, deliveredRaw, fulfilledRaw, emailTrackRaw] =
+    await mongoStore.mget<any>(
+      ORDERS_HISTORY_KEY,
+      ORDER_KEY(cleanId),
+      SENT_KEY(cleanId),
+      FULFILLED_KEY(cleanId),
+      EMAIL_TRACK_KEY(cleanId)
+    );
 
   const deliveredCreds: Credential[] = !fulfilledRaw
     ? []
     : Array.isArray(fulfilledRaw)
       ? fulfilledRaw
       : [fulfilledRaw];
+  const isFulfilled = Boolean(deliveredRaw) || deliveredCreds.length > 0;
+  const emailTrack =
+    emailTrackRaw && typeof emailTrackRaw === "object"
+      ? (emailTrackRaw as Record<string, string>)
+      : null;
+
+  const history: StoredOrder[] = Array.isArray(historyRaw) ? historyRaw : [];
+  const match = history.find((o) => o.orderId.toLowerCase() === cleanId.toLowerCase());
+  if (match) {
+    // Also check canonical-cased keys if input casing differed
+    let finalFulfilled = isFulfilled;
+    let finalCreds = deliveredCreds;
+    let finalEmailTrack = emailTrack;
+    if (match.orderId !== cleanId) {
+      const [mSent, mFul, mEm] = await mongoStore.mget<any>(
+        SENT_KEY(match.orderId),
+        FULFILLED_KEY(match.orderId),
+        EMAIL_TRACK_KEY(match.orderId)
+      );
+      const mCreds: Credential[] = !mFul ? [] : Array.isArray(mFul) ? mFul : [mFul];
+      finalFulfilled = finalFulfilled || Boolean(mSent) || mCreds.length > 0;
+      if (finalCreds.length === 0) finalCreds = mCreds;
+      if (!finalEmailTrack && mEm) finalEmailTrack = mEm;
+    }
+
+    const existingCreds =
+      match.deliveredCredentials && match.deliveredCredentials.length > 0
+        ? match.deliveredCredentials
+        : finalCreds;
+    const effectiveStatus = finalFulfilled ? "confirmed" : match.status;
+    const effectiveEmailStatus =
+      finalEmailTrack?.status === "opened"
+        ? "opened"
+        : match.emailStatus === "opened"
+          ? "opened"
+          : finalEmailTrack?.status === "sent"
+            ? "sent"
+            : match.emailStatus;
+
+    return {
+      ...match,
+      status: effectiveStatus,
+      paidAmount:
+        effectiveStatus === "confirmed"
+          ? match.expectedAmount || match.amount
+          : match.paidAmount,
+      remainingAmount: effectiveStatus === "confirmed" ? 0 : match.remainingAmount,
+      remainingUsd: effectiveStatus === "confirmed" ? 0 : match.remainingUsd,
+      deliveredCredentials: existingCreds.length > 0 ? existingCreds : undefined,
+      deliveredCredential: existingCreds[0] || match.deliveredCredential,
+      emailStatus: effectiveEmailStatus,
+      emailSentAt: match.emailSentAt || finalEmailTrack?.sentAt,
+      emailOpened: match.emailOpened || effectiveEmailStatus === "opened",
+    };
+  }
+
+  const fallback = fallbackRaw as OrderData | null;
+  if (!fallback) return null;
 
   return {
     orderId: fallback.orderId,
     email: fallback.email,
     amount: fallback.amount,
+    expectedAmount: fallback.amount,
     quantity: fallback.quantity || 1,
     productId: fallback.productId,
     productName: fallback.productName,
     cartItems: fallback.cartItems,
     parentOrderId: fallback.parentOrderId,
-    status: deliveredRaw ? "confirmed" : "pending",
+    status: isFulfilled ? "confirmed" : "pending",
     deliveredCredentials: deliveredCreds.length > 0 ? deliveredCreds : undefined,
+    deliveredCredential: deliveredCreds[0],
+    emailStatus:
+      emailTrack?.status === "opened"
+        ? "opened"
+        : emailTrack?.status === "sent"
+          ? "sent"
+          : undefined,
+    emailSentAt: emailTrack?.sentAt,
+    emailOpened: emailTrack?.status === "opened",
     createdAt: new Date(fallback.createdAt || Date.now()).toISOString(),
   };
 }
@@ -2991,19 +3340,21 @@ export async function markOrderUnderpaid(params: {
   } catch {}
 
   try {
-    const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
-    const idx = history.findIndex((o) => o.orderId === orderId);
-    if (idx !== -1 && history[idx].status !== "confirmed") {
-      history[idx].status = "underpaid";
-      history[idx].expectedAmount = expectedAmount;
-      history[idx].paidAmount = paidAmount;
-      history[idx].remainingAmount = remainingAmount;
-      history[idx].expectedUsd = expectedUsd;
-      history[idx].paidUsd = paidUsd;
-      history[idx].remainingUsd = remainingUsd;
-      if (utr) history[idx].utr = utr;
-      await mongoStore.set(ORDERS_HISTORY_KEY, history);
-    }
+    await withOrdersHistoryLock(async () => {
+      const history = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+      const idx = history.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (idx !== -1 && history[idx].status !== "confirmed") {
+        history[idx].status = "underpaid";
+        history[idx].expectedAmount = expectedAmount;
+        history[idx].paidAmount = paidAmount;
+        history[idx].remainingAmount = remainingAmount;
+        history[idx].expectedUsd = expectedUsd;
+        history[idx].paidUsd = paidUsd;
+        history[idx].remainingUsd = remainingUsd;
+        if (utr) history[idx].utr = utr;
+        await mongoStore.set(ORDERS_HISTORY_KEY, history);
+      }
+    });
   } catch (err) {
     console.warn("Could not mark order underpaid in orders_history:", err);
   }
@@ -3062,13 +3413,17 @@ export async function settleOrderPayment(params: {
     // Mark top-up order confirmed cleanly without claiming new inventory
     if (!alreadyCredited) {
       await mongoStore.set(settledTopupLock, "1", { ex: 60 * 60 * 24 * 7 });
-      const topupIdx = history.findIndex((o) => o.orderId === orderId);
-      if (topupIdx !== -1) {
-        history[topupIdx].status = "confirmed";
-        history[topupIdx].confirmedAt = new Date().toISOString();
-        if (utr) history[topupIdx].utr = utr;
-        history[topupIdx].emailStatus = "sent";
-      }
+      await withOrdersHistoryLock(async () => {
+        const fresh = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) ?? [];
+        const topupIdx = fresh.findIndex((o) => o.orderId.toLowerCase() === orderId.toLowerCase());
+        if (topupIdx !== -1) {
+          fresh[topupIdx].status = "confirmed";
+          fresh[topupIdx].confirmedAt = new Date().toISOString();
+          if (utr) fresh[topupIdx].utr = utr;
+          fresh[topupIdx].emailStatus = "sent";
+          await mongoStore.set(ORDERS_HISTORY_KEY, fresh);
+        }
+      });
 
       const [parentOrd, parentMetaRaw] = await Promise.all([
         getOrder(parentOrderId),
@@ -3108,10 +3463,6 @@ export async function settleOrderPayment(params: {
 
       const combinedInr = Number((prevPaidInr + addedInr).toFixed(0));
       const combinedUsd = Number((prevPaidUsd + addedUsd).toFixed(2));
-
-      if (historyRaw) {
-        await mongoStore.set(ORDERS_HISTORY_KEY, history).catch(() => {});
-      }
 
       return settleOrderPayment({
         orderId: parentOrderId,
@@ -3229,35 +3580,121 @@ export async function settleOrderPayment(params: {
 }
 
 /**
- * Checks a pending/underpaid/expired order (and any linked top-up orders) live with
- * FamGateway / Atlos, auto-fulfills and sends email if settled, or updates shortfall status.
+ * Checks an unresolved or laggy order (and any linked top-up orders) live with
+ * FamGateway / Atlos, auto-fulfills and sends email if settled, repairs laggy history rows,
+ * or updates shortfall status.
  */
-export async function reconcileSingleOrderLive(orderId: string): Promise<StoredOrder | null> {
-  const cleanId = orderId.trim();
+export async function reconcileSingleOrderLive(
+  orderId: string,
+  prefetchedAtlosMap?: Map<string, AtlosVerificationResult>
+): Promise<StoredOrder | null> {
+  let cleanId = orderId.trim();
   let order = await getOrderById(cleanId);
-  if (!order) return null;
 
-  // 1. If already fulfilled, ensure email delivery receipt didn't stay unsent/failed
-  if (order.status === "confirmed" || (await isAlreadySent(cleanId))) {
-    if (order.email && (!order.emailSentAt || order.emailStatus === "failed" || order.emailStatus === "pending")) {
+  // Also allow matching by UTR / BlockchainHash stored on an existing order
+  if (!order) {
+    const cleanRef = cleanId.replace(/^CRYPTO:/i, "").toLowerCase();
+    const allOrders = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
+    const byUtr = allOrders.find(
+      (o) =>
+        o.utr &&
+        (o.utr.toLowerCase() === cleanId.toLowerCase() ||
+          o.utr.replace(/^CRYPTO:/i, "").toLowerCase() === cleanRef)
+    );
+    if (byUtr) {
+      cleanId = byUtr.orderId;
+      order = (await getOrderById(cleanId)) || byUtr;
+    }
+  }
+
+  if (!order) return null;
+  cleanId = order.orderId;
+
+  const isCrypto = isCryptoOrderLike({
+    orderId: cleanId,
+    paymentMethod: order.paymentMethod,
+    productId: order.productId,
+    utr: order.utr,
+  });
+
+  const checkCryptoLive = async (
+    targetId: string,
+    knownUtr?: string
+  ): Promise<AtlosVerificationResult> => {
+    const prefetched = prefetchedAtlosMap?.get(targetId.toLowerCase());
+    if (prefetched) return prefetched;
+    if (prefetchedAtlosMap && prefetchedAtlosMap.size > 0 && !knownUtr) {
+      return { state: "not_found" };
+    }
+    const cleanHash =
+      knownUtr && !isPlaceholderUtr(knownUtr)
+        ? knownUtr.replace(/^CRYPTO:/i, "").trim()
+        : undefined;
+    const validHash =
+      cleanHash && cleanHash.length >= 32 ? cleanHash : undefined;
+    // Try orderId match first; if stored hash exists and orderId wasn't found, also try FindByHash
+    const byOrder = await verifyWithAtlosGateway({ orderId: targetId });
+    if (byOrder.state === "confirmed" || !validHash) return byOrder;
+    return await verifyWithAtlosGateway({ orderId: targetId, txHash: validHash });
+  };
+
+  // 1. If already fulfilled (`confirmed` or `sent:` key present), repair history row/utr/credentials and email if needed
+  const alreadyFulfilled = order.status === "confirmed" || (await isAlreadySent(cleanId));
+  if (alreadyFulfilled) {
+    let resolvedUtr = order.utr;
+    if (isCrypto && isPlaceholderUtr(resolvedUtr)) {
+      const atlosMatch = await checkCryptoLive(cleanId, resolvedUtr);
+      if (atlosMatch.state === "confirmed" && atlosMatch.txid) {
+        resolvedUtr = `CRYPTO:${atlosMatch.txid}`;
+      }
+    }
+
+    const histRaw = (await mongoStore.get<StoredOrder[]>(ORDERS_HISTORY_KEY)) || [];
+    const histEntry = histRaw.find((o) => o.orderId.toLowerCase() === cleanId.toLowerCase());
+    const creds = await getFulfilledCredentials(cleanId);
+
+    const needsRepair =
+      !histEntry ||
+      histEntry.status !== "confirmed" ||
+      (creds.length > 0 && !(histEntry.deliveredCredentials && histEntry.deliveredCredentials.length > 0)) ||
+      Boolean(resolvedUtr && isPlaceholderUtr(histEntry.utr));
+
+    if (needsRepair) {
+      await markOrderConfirmedInHistory({
+        orderId: cleanId,
+        utr: resolvedUtr,
+        senderName: order.senderName,
+        credential: creds[0],
+        credentials: creds.length > 0 ? creds : undefined,
+        quantity: creds.length || order.quantity || 1,
+        paymentMethod: isCrypto ? "crypto" : order.paymentMethod,
+      });
+    }
+
+    if (
+      order.email &&
+      (!order.emailSentAt || order.emailStatus === "failed" || order.emailStatus === "pending")
+    ) {
       await fulfillOrder({
         orderId: order.orderId,
         email: order.email,
-        utr: order.utr,
+        utr: resolvedUtr,
         amount: order.amount,
         quantity: order.quantity || 1,
         productId: order.productId,
         productName: order.productName,
         cartItems: order.cartItems,
       });
-      order = (await getOrderById(cleanId)) || order;
     }
-    return order;
+
+    await syncFulfilledOrdersInHistory().catch(() => {});
+    return (await getOrderById(cleanId)) || order;
   }
 
   // 2. Check linked pending top-up order(s) first if present
-  const meta = (await mongoStore.hgetall<Record<string, string>>(`order_meta:${cleanId}`).catch(() => null)) || {};
-  let topups: string[] = Array.isArray(order.topupOrderIds) ? [...order.topupOrderIds] : [];
+  const meta =
+    (await mongoStore.hgetall<Record<string, string>>(`order_meta:${cleanId}`).catch(() => null)) || {};
+  const topups: string[] = Array.isArray(order.topupOrderIds) ? [...order.topupOrderIds] : [];
   if (meta.topupOrderIds) {
     try {
       const parsed = JSON.parse(meta.topupOrderIds);
@@ -3270,7 +3707,7 @@ export async function reconcileSingleOrderLive(orderId: string): Promise<StoredO
   for (const tid of topups) {
     const isTopupCrypto = tid.startsWith("ORD-CR-") || tid.startsWith("crypto_");
     if (isTopupCrypto) {
-      const res = await verifyWithAtlosGateway({ orderId: tid });
+      const res = await checkCryptoLive(tid);
       if (res.state === "confirmed") {
         await settleOrderPayment({
           orderId: tid,
@@ -3299,14 +3736,9 @@ export async function reconcileSingleOrderLive(orderId: string): Promise<StoredO
   order = (await getOrderById(cleanId)) || order;
   if (order.status === "confirmed") return order;
 
-  // 3. Check primary order live with its gateway
-  const isCrypto =
-    order.paymentMethod === "crypto" ||
-    cleanId.startsWith("ORD-CR-") ||
-    cleanId.startsWith("crypto_");
-
+  // 3. Check primary order live with its gateway (no age limit for crypto)
   if (isCrypto) {
-    const res = await verifyWithAtlosGateway({ orderId: cleanId });
+    const res = await checkCryptoLive(cleanId, order.utr);
     if (res.state === "confirmed") {
       await settleOrderPayment({
         orderId: cleanId,

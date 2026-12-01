@@ -3,12 +3,26 @@ import {
   getOrderById,
   getOrdersByEmail,
   reconcileSingleOrderLive,
+  getAllOrders,
 } from "@/lib/fulfillment";
+import { fetchAtlosOrderMatchMap, verifyWithAtlosGateway } from "@/lib/atlos";
+import { APP_CONFIG } from "@/lib/config";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isSuspiciousPayload } from "@/lib/sanitize";
 import { describeMongoError } from "@/lib/mongodb-client";
 
 export const dynamic = "force-dynamic";
+
+function isCryptoCandidateOrder(o: any): boolean {
+  return (
+    o.paymentMethod === "crypto" ||
+    o.paymentMethod === "crypto_atlos" ||
+    o.orderId?.startsWith("ORD-CR-") ||
+    o.orderId?.startsWith("crypto_") ||
+    o.productId === "crypto" ||
+    Boolean(o.utr && (o.utr.startsWith("CRYPTO:") || o.utr.startsWith("0x")))
+  );
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -49,21 +63,28 @@ export async function GET(req: NextRequest) {
     if (isEmailQuery) {
       let orders = Array.isArray(lookupResult) ? lookupResult : [];
 
-      // Live-sync recent unresolved orders (last 48h) so email refresh reflects late gateway payments & emails immediately
-      const cutoff = Date.now() - 48 * 60 * 60 * 1000;
-      const toReconcile = orders
-        .filter((o) => {
-          const isUnresolved =
-            o.status === "pending" ||
-            o.status === "underpaid" ||
-            o.status === "expired" ||
-            (o.status === "confirmed" && (!o.emailSentAt || o.emailStatus === "failed"));
-          return isUnresolved && new Date(o.createdAt).getTime() >= cutoff;
-        })
-        .slice(0, 3);
+      // Live-sync unresolved orders (including older pending/expired/failed crypto & UPI orders)
+      const unresolved = orders.filter(
+        (o) =>
+          o.status === "pending" ||
+          o.status === "underpaid" ||
+          o.status === "expired" ||
+          o.status === "failed" ||
+          (o.status === "confirmed" && (!o.emailSentAt || o.emailStatus === "failed"))
+      );
 
-      if (toReconcile.length > 0) {
-        await Promise.allSettled(toReconcile.map((o) => reconcileSingleOrderLive(o.orderId)));
+      if (unresolved.length > 0) {
+        const hasCrypto = unresolved.some(isCryptoCandidateOrder);
+        const atlosMap = hasCrypto
+          ? await fetchAtlosOrderMatchMap().catch(() => undefined)
+          : undefined;
+        // Reconcile all crypto orders (shares 1 Atlos call) + up to 5 most recent non-crypto orders
+        const toReconcile = unresolved
+          .filter((o, idx) => isCryptoCandidateOrder(o) || idx < 5)
+          .slice(0, 15);
+        await Promise.allSettled(
+          toReconcile.map((o) => reconcileSingleOrderLive(o.orderId, atlosMap))
+        );
         orders = await getOrdersByEmail(query);
       }
 
@@ -78,7 +99,81 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const order = !Array.isArray(lookupResult) ? lookupResult : null;
+    let order = !Array.isArray(lookupResult) ? lookupResult : null;
+
+    // Fallback 1: check Atlos directly if an old Order ID or Blockchain TxHash isn't in local DB
+    if (!order) {
+      const cleanRef = query.replace(/^CRYPTO:/i, "").trim();
+      const looksLikeHash =
+        /^0x[a-fA-F0-9]{64}$/.test(cleanRef) ||
+        /^[a-fA-F0-9]{64}$/.test(cleanRef) ||
+        /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(cleanRef);
+
+      if (looksLikeHash || query.toUpperCase().startsWith("ORD-CR-") || query.toLowerCase().startsWith("crypto_")) {
+        const atlosDirect = await verifyWithAtlosGateway({
+          orderId: looksLikeHash ? undefined : query,
+          txHash: looksLikeHash ? cleanRef : undefined,
+        }).catch(() => null);
+
+        if (atlosDirect && (atlosDirect.state === "confirmed" || atlosDirect.state === "mempool")) {
+          // If Atlos returned an OrderId that exists in our history/DB, reconcile that order cleanly
+          if (atlosDirect.orderId) {
+            const matchedLocal = await reconcileSingleOrderLive(atlosDirect.orderId).catch(() => null);
+            if (matchedLocal) {
+              order = matchedLocal;
+            }
+          }
+
+          if (!order) {
+            const inrRate = APP_CONFIG.inrToUsdRate || 0.0118;
+            const usd = atlosDirect.amount || 0;
+            const approxInr = usd > 0 ? Math.max(1, Math.round(usd / inrRate)) : 0;
+            const gatewayOrder = {
+              orderId: atlosDirect.orderId || query,
+              email: "Verified on Atlos Gateway",
+              amount: approxInr,
+              expectedAmount: approxInr,
+              paidAmount: atlosDirect.state === "confirmed" ? approxInr : 0,
+              remainingAmount: 0,
+              expectedUsd: usd,
+              paidUsd: atlosDirect.state === "confirmed" ? usd : 0,
+              remainingUsd: 0,
+              quantity: 1,
+              productName: "Crypto Order (Atlos Matched)",
+              status: atlosDirect.state === "confirmed" ? "confirmed" : "pending",
+              createdAt: atlosDirect.timeSent || new Date().toISOString(),
+              confirmedAt: atlosDirect.state === "confirmed" ? atlosDirect.timeSent : undefined,
+              utr: atlosDirect.txid ? `CRYPTO:${atlosDirect.txid}` : undefined,
+              paymentMethod: "crypto",
+              emailStatus: "pending",
+              gatewayVerifiedOnly: true,
+            };
+
+            return NextResponse.json(
+              {
+                type: "order",
+                query,
+                order: sanitizeOrderForCustomer(gatewayOrder, false),
+              },
+              { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+            );
+          }
+        }
+      } else {
+        // Also search history by UTR substring / exact match
+        const all = await getAllOrders();
+        const byRef = all.find(
+          (o) =>
+            o.utr &&
+            (o.utr.toLowerCase() === query.toLowerCase() ||
+              o.utr.replace(/^CRYPTO:/i, "").toLowerCase() === cleanRef.toLowerCase())
+        );
+        if (byRef) {
+          order = (await reconcileSingleOrderLive(byRef.orderId)) || byRef;
+        }
+      }
+    }
+
     if (!order) {
       return NextResponse.json(
         {
@@ -137,6 +232,7 @@ function sanitizeOrderForCustomer(order: any, isEmailLookup: boolean = false) {
     utr: order.utr,
     paymentMethod: order.paymentMethod,
     isEmailLookup,
+    gatewayVerifiedOnly: Boolean(order.gatewayVerifiedOnly),
     deliveredCredentials:
       !isEmailLookup && order.status === "confirmed"
         ? order.deliveredCredentials || (order.deliveredCredential ? [order.deliveredCredential] : [])
