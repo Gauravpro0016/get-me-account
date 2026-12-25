@@ -198,7 +198,7 @@ export function CheckoutModal() {
   const currentTotal = Math.max(1, Math.round(rawSubtotal - discountAmount));
 
   // Calculated USD amount for Atlos crypto gateway
-  const inrRate = inrToUsdRate || APP_CONFIG.inrToUsdRate || 0.0118;
+  const inrRate = inrToUsdRate || APP_CONFIG.inrToUsdRate || 0.01;
   const equivalentUsd = Math.max(
     0.01,
     Number((currentTotal * inrRate).toFixed(2)),

@@ -125,7 +125,7 @@ export async function GET(req: NextRequest) {
           }
 
           if (!order) {
-            const inrRate = APP_CONFIG.inrToUsdRate || 0.0118;
+            const inrRate = APP_CONFIG.inrToUsdRate || 0.01;
             const usd = atlosDirect.amount || 0;
             const approxInr = usd > 0 ? Math.max(1, Math.round(usd / inrRate)) : 0;
             const gatewayOrder = {

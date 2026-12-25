@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
       appliedCoupon = priceCalc.appliedCouponCode || couponCode;
     }
 
-    const rate = APP_CONFIG.inrToUsdRate || 0.0118;
+    const rate = APP_CONFIG.inrToUsdRate || 0.01;
     const rawUsd = amountInr * rate;
     const amountUsd = Math.max(0.01, Number(rawUsd.toFixed(2)));
 

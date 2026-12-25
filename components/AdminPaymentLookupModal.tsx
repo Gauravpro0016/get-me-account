@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { APP_CONFIG } from "@/lib/config";
 import {
   Search,
   CheckCircle,
@@ -366,7 +367,7 @@ export function AdminPaymentLookupModal({
                   <div className="text-slate-900 dark:text-slate-100 font-bold text-sm">
                     {result.detectedAmount !== undefined
                       ? result.gateway === "crypto"
-                        ? `$${result.detectedAmount} USD (~₹${Math.round(result.detectedAmount / 0.011)})`
+                        ? `$${result.detectedAmount} USD (~₹${Math.round(result.detectedAmount / (APP_CONFIG.inrToUsdRate || 0.01))})`
                         : `₹${result.detectedAmount}`
                       : result.matchedOrder?.amount
                       ? `₹${result.matchedOrder.amount}`

@@ -55,7 +55,7 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
       : 0;
 
   const usdPrice = (
-    product.price * (APP_CONFIG.inrToUsdRate || 0.0118)
+    product.price * (APP_CONFIG.inrToUsdRate || 0.01)
   ).toFixed(2);
 
   return (

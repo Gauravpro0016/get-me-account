@@ -793,7 +793,7 @@ export default function AdminPage() {
   };
 
   // Metrics
-  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.0118;
+  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.01;
   const confirmedOrders = useMemo(() => orders.filter((o) => o.status === "confirmed"), [orders]);
   const totalRevenue = useMemo(
     () => confirmedOrders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0),

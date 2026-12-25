@@ -30,9 +30,9 @@ export const APP_CONFIG = {
     process.env.ATLOS_MERCHANT_ID ||
     "ADK7QABYR0",
   inrToUsdRate: Number(
-    process.env.INR_TO_USD_RATE ||
     process.env.NEXT_PUBLIC_INR_TO_USD_RATE ||
-    0.0118
+    process.env.INR_TO_USD_RATE ||
+    0.01
   ),
 };
 

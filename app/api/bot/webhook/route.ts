@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
       const confirmed = todayOrders.filter((o) => o.status === "confirmed");
       const pending = todayOrders.filter((o) => o.status === "pending");
       const todayRev = confirmed.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
-      const inrToUsd = APP_CONFIG.inrToUsdRate || 0.011;
+      const inrToUsd = APP_CONFIG.inrToUsdRate || 0.01;
 
       const lines = [
         `📊 <b>TODAY'S SALES OVERVIEW</b>`,
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       const orders = await getAllOrders();
       const confirmed = orders.filter((o) => o.status === "confirmed");
       const totalRev = confirmed.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
-      const inrToUsd = APP_CONFIG.inrToUsdRate || 0.011;
+      const inrToUsd = APP_CONFIG.inrToUsdRate || 0.01;
 
       const upiOrders = confirmed.filter((o) => o.paymentMethod !== "crypto");
       const cryptoOrders = confirmed.filter((o) => o.paymentMethod === "crypto");

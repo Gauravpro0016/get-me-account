@@ -176,7 +176,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
     return `${days}d ago`;
   };
 
-  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.011;
+  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.01;
   const unsentEligibleCount = orders.filter((o) => !o.recoveryEmailSentAt).length;
 
   return (

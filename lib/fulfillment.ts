@@ -1900,7 +1900,7 @@ export async function fulfillOrder({
       orderData?.productId === "crypto" ||
       orderMeta?.paymentMethod === "crypto_atlos";
     const paymentType = isCryptoOrder ? "Crypto" : "UPI";
-    const inrRate = APP_CONFIG.inrToUsdRate || 0.011;
+    const inrRate = APP_CONFIG.inrToUsdRate || 0.01;
     const usdAmount = (Number(resolvedAmount) * inrRate).toFixed(2);
 
     await sendDiscordPurchaseNotification({
@@ -1923,7 +1923,7 @@ export async function fulfillOrder({
 
   // Also dispatch automated Telegram notification to admin chat
   try {
-    const inrRate = APP_CONFIG.inrToUsdRate || 0.011;
+    const inrRate = APP_CONFIG.inrToUsdRate || 0.01;
     const isCryptoOrder =
       Boolean(utr && (utr.startsWith("CRYPTO:") || utr.startsWith("0x"))) ||
       orderId.startsWith("ORD-CR-") ||
@@ -3146,7 +3146,7 @@ export async function manualFulfillOrder({
           orderId.startsWith("crypto_") ||
           order?.productId === "crypto" ||
           order?.paymentMethod === "crypto";
-        const inrRate = APP_CONFIG.inrToUsdRate || 0.011;
+        const inrRate = APP_CONFIG.inrToUsdRate || 0.01;
         const ordAmount = order?.amount || APP_CONFIG.price;
         await sendDiscordPurchaseNotification({
           orderId,
@@ -3390,7 +3390,7 @@ export async function settleOrderPayment(params: {
   senderName?: string;
 }): Promise<SettlementResult> {
   const { orderId, method, paidInr, paidUsd, utr, senderName } = params;
-  const inrRate = APP_CONFIG.inrToUsdRate || 0.0118;
+  const inrRate = APP_CONFIG.inrToUsdRate || 0.01;
 
   const [orderData, metaRaw, historyRaw] = await Promise.all([
     getOrder(orderId),

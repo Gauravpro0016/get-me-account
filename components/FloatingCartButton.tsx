@@ -20,7 +20,7 @@ export function FloatingCartButton() {
   if (!mounted || pathname?.startsWith("/admin") || isCartOpen || isCheckoutOpen) return null;
   if (totalItems === 0) return null;
 
-  const usdValue = (subtotal * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2);
+  const usdValue = (subtotal * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2);
   const formattedPrimary = currency === "USD" ? `$${usdValue}` : `₹${subtotal}`;
 
   return (

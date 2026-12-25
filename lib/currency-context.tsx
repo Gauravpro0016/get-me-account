@@ -20,7 +20,7 @@ const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<CurrencyType>("INR");
 
-  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.0118;
+  const inrToUsdRate = APP_CONFIG.inrToUsdRate || 0.01;
 
   // Load from localStorage on mount
   useEffect(() => {

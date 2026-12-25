@@ -579,7 +579,7 @@ function OrderLookupContent() {
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Amount Paid</span>
                   <span className="font-bold text-emerald-700 dark:text-emerald-400 text-base block">₹{order.amount}</span>
                   <span className="text-slate-500 dark:text-slate-400">
-                    ~${((Number(order.amount) || 0) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                    ~${((Number(order.amount) || 0) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
@@ -886,7 +886,7 @@ function OrderLookupContent() {
                       >
                         Pay Remaining via Crypto ($
                         {order.remainingUsd ??
-                          ((order.remainingAmount ?? order.amount) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)}
+                          ((order.remainingAmount ?? order.amount) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)}
                         )
                       </button>
                     </div>

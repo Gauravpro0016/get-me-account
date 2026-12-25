@@ -1432,7 +1432,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         ₹{prod.price}
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        (~${(prod.price * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD)
+                        (~${(prod.price * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD)
                       </span>
                       <span className="text-[9px] uppercase font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/10 px-1.5 py-0.5 rounded">
                         {prod.category}
@@ -1626,7 +1626,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Sale Price (₹ INR)</label>
                     {Number(price) > 0 && (
                       <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-                        ~${(Number(price) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                        ~${(Number(price) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                       </span>
                     )}
                   </div>
@@ -1647,7 +1647,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Original Price (₹ INR)</label>
                     {Number(originalPrice) > 0 && (
                       <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        ~${(Number(originalPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                        ~${(Number(originalPrice) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                       </span>
                     )}
                   </div>
@@ -1938,7 +1938,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           ₹{price || "199"}
                         </span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                          ~${(Number(price || 199) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                          ~${(Number(price || 199) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                         </span>
                         {originalPrice && (
                           <span className="text-[10px] text-slate-500 dark:text-slate-400 line-through font-mono">
@@ -3207,7 +3207,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Sale Price (₹ INR)</label>
                     {Number(editPrice) > 0 && (
                       <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-                        ~${(Number(editPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                        ~${(Number(editPrice) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                       </span>
                     )}
                   </div>
@@ -3227,7 +3227,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300">Original Price (₹ INR)</label>
                     {Number(editOriginalPrice) > 0 && (
                       <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        ~${(Number(editOriginalPrice) * (APP_CONFIG.inrToUsdRate || 0.0118)).toFixed(2)} USD
+                        ~${(Number(editOriginalPrice) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                       </span>
                     )}
                   </div>
