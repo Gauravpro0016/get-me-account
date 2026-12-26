@@ -84,7 +84,7 @@ export function SearchBar({
 
   return (
     <div ref={containerRef} className={`relative w-full max-w-2xl ${className}`}>
-      <div className="relative flex items-center rounded-2xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 shadow-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all overflow-hidden p-1.5">
+      <div className="relative flex items-center rounded-2xl bg-white dark:bg-[#08100c] border border-slate-200 dark:border-white/10 shadow-sm focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all overflow-hidden p-1.5">
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
@@ -92,7 +92,7 @@ export function SearchBar({
           className="bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-semibold px-3 py-2 rounded-xl border-none outline-none cursor-pointer hover:bg-slate-200/80 dark:hover:bg-white/20 transition-colors"
         >
           {CATEGORIES.map((cat) => (
-            <option key={cat} value={cat} className="bg-white dark:bg-[#131624] text-slate-900 dark:text-white">
+            <option key={cat} value={cat} className="bg-white dark:bg-[#0c1410] text-slate-900 dark:text-white">
               {cat}
             </option>
           ))}
@@ -124,7 +124,7 @@ export function SearchBar({
       </div>
 
       {showDropdown && isOpen && results.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl overflow-hidden max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xl overflow-hidden max-h-[380px] overflow-y-auto animate-in fade-in slide-in-from-top-2">
           <div className="px-4 py-2.5 bg-slate-50 dark:bg-white/[0.03] border-b border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Found {results.length} matching products</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">Instant Delivery</span>
@@ -149,11 +149,11 @@ export function SearchBar({
                     size={20}
                   />
                   <div className="truncate">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate transition-colors">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-blue-400 truncate transition-colors">
                       {product.name}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                         {formatPrice(product.price)}
                       </span>
                       <span className="text-[10px] text-slate-400 uppercase tracking-wider">
@@ -167,7 +167,7 @@ export function SearchBar({
                   <button
                     type="button"
                     onClick={() => addToCart(product, 1)}
-                    className="p-2 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all cursor-pointer"
+                    className="p-2 rounded-lg bg-emerald-50 dark:bg-blue-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white transition-all cursor-pointer"
                     title="Add to cart"
                   >
                     <ShoppingCart className="w-3.5 h-3.5" />
@@ -188,7 +188,7 @@ export function SearchBar({
             <Link
               href={`/products?search=${encodeURIComponent(query)}`}
               onClick={() => setIsOpen(false)}
-              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+              className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
             >
               View all results in products catalog &rarr;
             </Link>

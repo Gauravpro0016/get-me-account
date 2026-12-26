@@ -1,22 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCoupon } from "@/lib/coupons";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { guardPublicMutationRequest } from "@/lib/rate-limit";
+import { safeString } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const rate = await checkRateLimit(req, { prefix: "coupon-validate", limit: 20, windowSeconds: 60 });
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { valid: false, error: "Too many coupon attempts. Please slow down." },
-      { status: 429 }
-    );
-  }
-
   try {
-    const body = await req.json().catch(() => ({}));
-    const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-    const amount = Number(body.amount);
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
+      prefix: "coupon-validate",
+      limit: 20,
+      windowSeconds: 60,
+    });
+    if (!guard.ok) {
+      return NextResponse.json({ valid: false, error: guard.error }, { status: guard.status });
+    }
+
+    const code = safeString(guard.body.code, 40).toUpperCase();
+    const amount = Number(guard.body.amount);
 
     if (!code) {
       return NextResponse.json(

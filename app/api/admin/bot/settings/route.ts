@@ -126,10 +126,15 @@ export async function POST(req: NextRequest) {
       lowStockThreshold: Number(body.lowStockThreshold) || 3,
     });
 
-    if (body.salesWebhookUrl !== undefined || body.restockWebhookUrl !== undefined) {
+    if (
+      body.salesWebhookUrl !== undefined ||
+      body.restockWebhookUrl !== undefined ||
+      body.inviteUrl !== undefined
+    ) {
       await setDiscordConfig({
         salesWebhookUrl: body.salesWebhookUrl,
         restockWebhookUrl: body.restockWebhookUrl,
+        inviteUrl: body.inviteUrl,
       });
     }
 

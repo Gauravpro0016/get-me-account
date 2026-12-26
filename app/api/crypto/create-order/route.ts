@@ -5,11 +5,12 @@ import {
   sendOrderInitiatedEmail,
   calculateAuthoritativeAmount,
   getOrderById,
+  sanitizeAndResolveCartItems,
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
-import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { safeString } from "@/lib/sanitize";
+import { guardPublicMutationRequest } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { getAtlosCredentials } from "@/lib/atlos";
 import { acquireStockLock, extendStockLock, normalizeLockItems } from "@/lib/stock-locks";
@@ -25,43 +26,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rateCheck = await checkRateLimit(req, {
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
       prefix: "create-order-crypto",
       limit: 12,
       windowSeconds: 60,
     });
-    if (!rateCheck.allowed) {
-      return NextResponse.json(
-        { error: "Too many orders initiated. Please wait a minute before creating a new order." },
-        { status: 429 }
-      );
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
+    const body = guard.body;
 
-    const body = await req.json().catch(() => ({}));
-
-    const captchaCheck = await verifyTurnstileToken(body.turnstileToken, getClientIp(req));
+    const captchaCheck = await verifyTurnstileToken(safeString(body.turnstileToken, 4096), guard.ip);
     if (!captchaCheck.success) {
       return NextResponse.json(
-        { error: captchaCheck.error || "Please complete the Cloudflare security check." },
+        { error: captchaCheck.error || "Please complete the security check." },
         { status: 400 }
       );
     }
 
-    if (
-      isSuspiciousPayload(body.email) ||
-      isSuspiciousPayload(body.couponCode) ||
-      isSuspiciousPayload(body.productId) ||
-      isSuspiciousPayload(body.productName)
-    ) {
-      console.warn("[SECURITY] Blocked suspicious XSS payload in crypto create-order:", body);
-      return NextResponse.json(
-        { error: "Invalid input. Script tags and HTML characters are prohibited." },
-        { status: 400 }
-      );
-    }
-
-    const email = typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
-
+    const email = safeString(body.email, 120).toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { error: "A valid email address is required to receive your crypto order receipt & keys." },
@@ -70,21 +54,21 @@ export async function POST(req: NextRequest) {
     }
 
     const rawQty = Number(body.quantity);
-    const quantity = Math.max(1, Math.min(100, Number.isInteger(rawQty) && rawQty > 0 ? rawQty : 1));
-
-    const productId = typeof body.productId === "string" ? sanitizeText(body.productId.trim(), 80) : undefined;
-    const productName = typeof body.productName === "string" ? sanitizeText(body.productName.trim(), 120) : undefined;
-    const cartItems = Array.isArray(body.cartItems) ? body.cartItems : undefined;
-    const couponCode = typeof body.couponCode === "string" ? sanitizeText(body.couponCode.trim().toUpperCase(), 30) : undefined;
-    const parentOrderId =
-      typeof body.parentOrderId === "string" ? sanitizeText(body.parentOrderId.trim(), 80) : undefined;
+    const inputQty = Math.max(1, Math.min(100, Number.isInteger(rawQty) && rawQty > 0 ? rawQty : 1));
+    const inputProductId = safeString(body.productId, 80) || undefined;
+    const inputProductName = safeString(body.productName, 120) || undefined;
+    const couponCode = safeString(body.couponCode, 30).toUpperCase() || undefined;
+    const parentOrderId = safeString(body.parentOrderId, 80) || undefined;
 
     const orderId = `ORD-CR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
     let amountInr = 0;
     let discountAmount = 0;
     let appliedCoupon: string | undefined = couponCode;
-    let resolvedProductName = productName;
+    let resolvedProductId = inputProductId;
+    let resolvedProductName = inputProductName || APP_CONFIG.productName;
+    let quantity = inputQty;
+    let cartItems = undefined;
 
     if (parentOrderId) {
       const parentOrd = await getOrderById(parentOrderId);
@@ -98,10 +82,29 @@ export async function POST(req: NextRequest) {
       const paid = parentOrd.paidAmount || 0;
       amountInr = Math.max(1, parentOrd.remainingAmount || Math.round(expected - paid));
       resolvedProductName = `Remaining Balance for Order #${parentOrderId}`;
+      quantity = 1;
       await extendStockLock(parentOrderId, 600);
     } else {
-      // Lock stock atomically for this checkout session (prevents concurrent overselling)
-      const lockItems = normalizeLockItems({ productId, quantity, cartItems });
+      const cartResolution = await sanitizeAndResolveCartItems({
+        rawCartItems: body.cartItems,
+        productId: inputProductId,
+        productName: inputProductName,
+        quantity: inputQty,
+      });
+      if (!cartResolution.ok) {
+        return NextResponse.json(
+          { error: cartResolution.error || "Invalid items in checkout request." },
+          { status: 400 }
+        );
+      }
+
+      cartItems = cartResolution.cartItems;
+      quantity = cartResolution.totalQuantity;
+      resolvedProductId = cartResolution.resolvedProductId;
+      resolvedProductName = cartResolution.resolvedProductName;
+
+      // Lock stock atomically across all items in the order
+      const lockItems = normalizeLockItems({ productId: resolvedProductId, quantity, cartItems });
       const lockRes = await acquireStockLock({
         orderId,
         email,
@@ -116,7 +119,7 @@ export async function POST(req: NextRequest) {
       }
 
       const priceCalc = await calculateAuthoritativeAmount({
-        productId,
+        productId: resolvedProductId,
         quantity,
         cartItems,
         couponCode,
@@ -136,7 +139,7 @@ export async function POST(req: NextRequest) {
       email,
       amount: amountInr,
       quantity,
-      productId,
+      productId: resolvedProductId,
       productName: resolvedProductName,
       cartItems,
       couponCode: appliedCoupon,
@@ -148,7 +151,7 @@ export async function POST(req: NextRequest) {
     await Promise.allSettled([
       mongoStore.hset(`order_meta:${orderId}`, {
         paymentMethod: "crypto_atlos",
-        productId: productId || "",
+        productId: resolvedProductId || "",
         productName: resolvedProductName || "Trinitymart Digital Asset",
         cartItems: JSON.stringify(cartItems || []),
         createdAt: new Date().toISOString(),
@@ -178,9 +181,10 @@ export async function POST(req: NextRequest) {
         amount_inr: amountInr,
         amount_usd: amountUsd,
         quantity,
+        itemsCount: cartItems ? cartItems.length : 1,
         merchant_id: atlosCreds.merchantId,
         email,
-        productName: productName || APP_CONFIG.productName,
+        productName: resolvedProductName || APP_CONFIG.productName,
       },
     });
   } catch (err) {

@@ -1,6 +1,6 @@
 import React from "react";
-import { GtaHomeShowcase } from "@/components/GtaHomeShowcase";
+import { NewYearHomeShowcase } from "@/components/NewYearHomeShowcase";
 
 export default function HomePage() {
-  return <GtaHomeShowcase />;
+  return <NewYearHomeShowcase />;
 }

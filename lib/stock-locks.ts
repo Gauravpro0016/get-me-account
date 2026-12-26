@@ -30,6 +30,22 @@ declare global {
   var _stockScannerTimer: ReturnType<typeof setInterval> | undefined;
   var _lastBgSweepAt: number | undefined;
   var _bgSweepHandler: (() => Promise<void>) | undefined;
+  var _stockLockMutexQueue: Promise<unknown> | undefined;
+}
+
+async function withStockLockMutex<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = global._stockLockMutexQueue || Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  global._stockLockMutexQueue = prev.catch(() => {}).then(() => current);
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 export function buildBlacklistSet(deletedRaw: unknown, claimedRaw: unknown): Set<string> {
@@ -49,20 +65,32 @@ export function buildBlacklistSet(deletedRaw: unknown, claimedRaw: unknown): Set
 
 /**
  * Normalizes order product/cart inputs into per-product lock quantities.
+ * Supports multiple items with deduplicated per-product totals and safe bounds.
  */
 export function normalizeLockItems(params: {
   productId?: string;
   quantity?: number;
-  cartItems?: Array<{ productId?: string; quantity?: number }>;
+  cartItems?: Array<{ productId?: string; product?: { id?: string }; quantity?: number }>;
 }): LockedOrderItem[] {
   const counts = new Map<string, number>();
 
   if (Array.isArray(params.cartItems) && params.cartItems.length > 0) {
-    for (const item of params.cartItems) {
-      const pid = String(item?.productId || "").trim();
+    let totalUnits = 0;
+    for (const item of params.cartItems.slice(0, 50)) {
+      const rawPid =
+        typeof item?.productId === "string"
+          ? item.productId
+          : typeof item?.product?.id === "string"
+          ? item.product.id
+          : "";
+      const pid = rawPid.trim();
       if (!pid || pid === "cart") continue;
-      const q = Math.max(1, Number(item?.quantity) || 1);
-      counts.set(pid, (counts.get(pid) || 0) + q);
+      const rawQ = Number(item?.quantity);
+      const q = Math.max(1, Math.min(100, Number.isFinite(rawQ) && rawQ > 0 ? Math.floor(rawQ) : 1));
+      const allowedQ = Math.min(q, Math.max(0, 250 - totalUnits));
+      if (allowedQ <= 0) break;
+      counts.set(pid, Math.min(100, (counts.get(pid) || 0) + allowedQ));
+      totalUnits += allowedQ;
     }
   }
 
@@ -71,7 +99,9 @@ export function normalizeLockItems(params: {
       params.productId && params.productId !== "cart"
         ? params.productId.trim()
         : "discord-nitro-booster";
-    counts.set(pid, Math.max(1, Number(params.quantity) || 1));
+    const rawQ = Number(params.quantity);
+    const q = Math.max(1, Math.min(100, Number.isFinite(rawQ) && rawQ > 0 ? Math.floor(rawQ) : 1));
+    counts.set(pid, q);
   }
 
   return Array.from(counts.entries()).map(([productId, quantity]) => ({ productId, quantity }));
@@ -302,82 +332,84 @@ export async function acquireStockLock(params: {
   const { orderId, email, paymentMethod = "upi", items, ttlSeconds = DEFAULT_LOCK_TTL_SECONDS } =
     params;
 
-  if (!orderId || !items || items.length === 0) {
-    return { ok: true };
-  }
+  return await withStockLockMutex(async () => {
+    if (!orderId || !items || items.length === 0) {
+      return { ok: true };
+    }
 
-  const uniqueProductIds = Array.from(new Set(items.map((i) => i.productId)));
-  const invKeys = uniqueProductIds.map((pid) => `trinitymart_inventory_${pid}`);
-  const includePool = uniqueProductIds.includes("discord-nitro-booster");
-  if (includePool) invKeys.push("credentials_pool");
+    const uniqueProductIds = Array.from(new Set(items.map((i) => i.productId)));
+    const invKeys = uniqueProductIds.map((pid) => `trinitymart_inventory_${pid}`);
+    const includePool = uniqueProductIds.includes("discord-nitro-booster");
+    if (includePool) invKeys.push("credentials_pool");
 
-  const baseKeys = [
-    STOCK_LOCKS_KEY,
-    CUSTOM_PRODUCTS_KEY,
-    PRODUCT_OVERRIDES_KEY,
-    DELETED_CREDENTIALS_KEY,
-    CLAIMED_CREDENTIALS_KEY,
-  ];
-  const docs = await mongoStore.mget<any>([...baseKeys, ...invKeys]);
-  const [locksRaw, customRaw, overridesRaw, deletedRaw, claimedRaw] = docs;
+    const baseKeys = [
+      STOCK_LOCKS_KEY,
+      CUSTOM_PRODUCTS_KEY,
+      PRODUCT_OVERRIDES_KEY,
+      DELETED_CREDENTIALS_KEY,
+      CLAIMED_CREDENTIALS_KEY,
+    ];
+    const docs = await mongoStore.mget<any>([...baseKeys, ...invKeys]);
+    const [locksRaw, customRaw, overridesRaw, deletedRaw, claimedRaw] = docs;
 
-  const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
-  const overrides: Record<string, any> =
-    overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
-  const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
+    const customProducts: Product[] = Array.isArray(customRaw) ? customRaw : [];
+    const overrides: Record<string, any> =
+      overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+    const blacklist = buildBlacklistSet(deletedRaw, claimedRaw);
 
-  const now = Date.now();
-  const { activeLocks, lockedByProduct, expiredOrderIds } = pruneAndCountLocks(
-    locksRaw,
-    now,
-    orderId
-  );
-
-  const poolRaw = includePool ? docs[baseKeys.length + uniqueProductIds.length] : null;
-
-  for (const reqItem of items) {
-    const idx = uniqueProductIds.indexOf(reqItem.productId);
-    const invRaw = docs[baseKeys.length + idx];
-    const { rawStock, productName } = countActiveInventoryForProduct(
-      reqItem.productId,
-      invRaw,
-      poolRaw,
-      customProducts,
-      overrides,
-      blacklist
+    const now = Date.now();
+    const { activeLocks, lockedByProduct, expiredOrderIds } = pruneAndCountLocks(
+      locksRaw,
+      now,
+      orderId
     );
 
-    const lockedCount = lockedByProduct[reqItem.productId] || 0;
-    const available = Math.max(0, rawStock - lockedCount);
+    const poolRaw = includePool ? docs[baseKeys.length + uniqueProductIds.length] : null;
 
-    if (available < reqItem.quantity) {
-      if (expiredOrderIds.length > 0) {
-        mongoStore.set(STOCK_LOCKS_KEY, activeLocks).catch(() => {});
+    for (const reqItem of items) {
+      const idx = uniqueProductIds.indexOf(reqItem.productId);
+      const invRaw = docs[baseKeys.length + idx];
+      const { rawStock, productName } = countActiveInventoryForProduct(
+        reqItem.productId,
+        invRaw,
+        poolRaw,
+        customProducts,
+        overrides,
+        blacklist
+      );
+
+      const lockedCount = lockedByProduct[reqItem.productId] || 0;
+      const available = Math.max(0, rawStock - lockedCount);
+
+      if (available < reqItem.quantity) {
+        if (expiredOrderIds.length > 0) {
+          mongoStore.set(STOCK_LOCKS_KEY, activeLocks).catch(() => {});
+        }
+        return {
+          ok: false,
+          error:
+            lockedCount > 0 && rawStock > 0
+              ? `"${productName}" only has ${available} unit(s) left (${lockedCount} currently locked by another buyer in checkout). Please wait a few minutes.`
+              : `"${productName}" is currently out of stock.`,
+        };
       }
-      return {
-        ok: false,
-        error:
-          lockedCount > 0 && rawStock > 0
-            ? `"${productName}" only has ${available} unit(s) left (${lockedCount} currently locked by another buyer in checkout). Please wait a few minutes.`
-            : `"${productName}" is currently out of stock.`,
-      };
     }
-  }
 
-  const newLock: StockLock = {
-    orderId,
-    email,
-    paymentMethod,
-    items,
-    createdAt: now,
-    expiresAt: now + ttlSeconds * 1000,
-  };
+    const newLock: StockLock = {
+      orderId,
+      email,
+      paymentMethod,
+      items,
+      createdAt: now,
+      expiresAt: now + ttlSeconds * 1000,
+    };
 
-  activeLocks[orderId] = newLock;
-  await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
-  ensureBackgroundStockScanner();
+    activeLocks[orderId] = newLock;
+    await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
+    ensureBackgroundStockScanner();
 
-  return { ok: true, lock: newLock };
+    return { ok: true, lock: newLock };
+  });
 }
 
 /**
@@ -385,20 +417,22 @@ export async function acquireStockLock(params: {
  */
 export async function releaseStockLock(orderId: string): Promise<void> {
   if (!orderId) return;
-  try {
-    const locksRaw = await mongoStore.get<StockLockMap>(STOCK_LOCKS_KEY);
-    if (!locksRaw || typeof locksRaw !== "object") return;
-    const { activeLocks, expiredOrderIds } = pruneAndCountLocks(locksRaw, Date.now());
-    const hadTarget = Boolean(activeLocks[orderId]);
-    if (hadTarget) {
-      delete activeLocks[orderId];
+  await withStockLockMutex(async () => {
+    try {
+      const locksRaw = await mongoStore.get<StockLockMap>(STOCK_LOCKS_KEY);
+      if (!locksRaw || typeof locksRaw !== "object") return;
+      const { activeLocks, expiredOrderIds } = pruneAndCountLocks(locksRaw, Date.now());
+      const hadTarget = Boolean(activeLocks[orderId]);
+      if (hadTarget) {
+        delete activeLocks[orderId];
+      }
+      if (hadTarget || expiredOrderIds.length > 0) {
+        await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
+      }
+    } catch (err) {
+      console.warn(`[STOCK LOCK] Failed to release lock for ${orderId}:`, err);
     }
-    if (hadTarget || expiredOrderIds.length > 0) {
-      await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
-    }
-  } catch (err) {
-    console.warn(`[STOCK LOCK] Failed to release lock for ${orderId}:`, err);
-  }
+  });
 }
 
 /**
@@ -409,19 +443,21 @@ export async function extendStockLock(
   ttlSeconds: number = DEFAULT_LOCK_TTL_SECONDS
 ): Promise<void> {
   if (!orderId) return;
-  try {
-    const locksRaw = await mongoStore.get<StockLockMap>(STOCK_LOCKS_KEY);
-    if (!locksRaw || typeof locksRaw !== "object" || !locksRaw[orderId]) return;
-    const now = Date.now();
-    const { activeLocks } = pruneAndCountLocks(locksRaw, now);
-    if (activeLocks[orderId]) {
-      activeLocks[orderId].expiresAt = Math.max(
-        activeLocks[orderId].expiresAt,
-        now + ttlSeconds * 1000
-      );
-      await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
-    }
-  } catch {}
+  await withStockLockMutex(async () => {
+    try {
+      const locksRaw = await mongoStore.get<StockLockMap>(STOCK_LOCKS_KEY);
+      if (!locksRaw || typeof locksRaw !== "object" || !locksRaw[orderId]) return;
+      const now = Date.now();
+      const { activeLocks } = pruneAndCountLocks(locksRaw, now);
+      if (activeLocks[orderId]) {
+        activeLocks[orderId].expiresAt = Math.max(
+          activeLocks[orderId].expiresAt,
+          now + ttlSeconds * 1000
+        );
+        await mongoStore.set(STOCK_LOCKS_KEY, activeLocks);
+      }
+    } catch {}
+  });
 }
 
 /**

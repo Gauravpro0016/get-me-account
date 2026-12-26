@@ -155,17 +155,17 @@ export function AdminPaymentLookupModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="relative w-full max-w-2xl rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#090910]/80">
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#060b09]/80">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-8 h-8 rounded-lg bg-emerald-600/15 border border-emerald-500/30 dark:border-emerald-400/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <Coins className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>Check Payment Status</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-600/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 dark:border-blue-400/30">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 dark:border-emerald-400/30">
                   Live Gateway
                 </span>
               </h2>
@@ -177,7 +177,7 @@ export function AdminPaymentLookupModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -189,13 +189,13 @@ export function AdminPaymentLookupModal({
             {/* Gateway selection tabs */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400 mr-1">Gateway:</span>
-              <div className="inline-flex p-1 bg-white dark:bg-[#131624] rounded-xl border border-slate-200 dark:border-white/10 gap-1">
+              <div className="inline-flex p-1 bg-white dark:bg-[#0c1410] rounded-xl border border-slate-200 dark:border-white/10 gap-1">
                 <button
                   type="button"
                   onClick={() => setGateway("auto")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
                     gateway === "auto"
-                      ? "bg-blue-600 text-white font-bold shadow-xs"
+                      ? "bg-emerald-600 text-white font-bold shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100"
                   }`}
                 >
@@ -206,7 +206,7 @@ export function AdminPaymentLookupModal({
                   onClick={() => setGateway("crypto")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer ${
                     gateway === "crypto"
-                      ? "bg-blue-600 text-white font-bold shadow-xs"
+                      ? "bg-emerald-600 text-white font-bold shadow-xs"
                       : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100"
                   }`}
                 >
@@ -240,7 +240,7 @@ export function AdminPaymentLookupModal({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="e.g. ORD-CR-... or 0x71c... or 423456789012"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono text-xs sm:text-sm outline-none focus:border-blue-500 dark:border-blue-400 transition-colors"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono text-xs sm:text-sm outline-none focus:border-emerald-500 dark:border-emerald-400 transition-colors"
                   />
                   {query && (
                     <button
@@ -255,7 +255,7 @@ export function AdminPaymentLookupModal({
                 <button
                   type="submit"
                   disabled={loading || !query.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-md shadow-[#8083ff]/20 shrink-0"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white font-mono font-bold text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-md shadow-[#8083ff]/20 shrink-0"
                 >
                   {loading ? (
                     <>
@@ -301,7 +301,7 @@ export function AdminPaymentLookupModal({
 
           {/* Result Card */}
           {result && (
-            <div className="p-4 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4">
+            <div className="p-4 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-4">
               {/* Status Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-200/60 dark:border-white/10 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
@@ -322,7 +322,7 @@ export function AdminPaymentLookupModal({
                     </span>
                   )}
 
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-50 dark:bg-[#0d0f1a] text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/10">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-50 dark:bg-[#08100c] text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/10">
                     {result.gateway === "crypto" ? "🪙 Atlos Crypto" : "💳 FamGateway UPI"}
                   </span>
                 </div>
@@ -343,7 +343,7 @@ export function AdminPaymentLookupModal({
               {/* Grid Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
                 {/* Query / Order ID */}
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                     Query Reference
                   </span>
@@ -360,7 +360,7 @@ export function AdminPaymentLookupModal({
                 </div>
 
                 {/* Amount */}
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                     Detected Settlement Amount
                   </span>
@@ -376,7 +376,7 @@ export function AdminPaymentLookupModal({
                 </div>
 
                 {/* Transaction Hash or UTR */}
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1 sm:col-span-2">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1 sm:col-span-2">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                     {result.gateway === "crypto" ? "Blockchain TxID / Hash" : "Bank UTR Reference"}
                   </span>
@@ -395,7 +395,7 @@ export function AdminPaymentLookupModal({
                 </div>
 
                 {/* Matched Customer Email */}
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1 sm:col-span-2">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1 sm:col-span-2">
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                     Customer Delivery Email
                   </span>
@@ -419,7 +419,7 @@ export function AdminPaymentLookupModal({
                       value={customerEmail}
                       onChange={(e) => setCustomerEmail(e.target.value)}
                       placeholder="Enter customer email for delivery"
-                      className="flex-1 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-emerald-500/30 text-slate-900 dark:text-slate-100 text-xs font-mono outline-none focus:border-emerald-400"
+                      className="flex-1 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-emerald-500/30 text-slate-900 dark:text-slate-100 text-xs font-mono outline-none focus:border-emerald-400"
                     />
                     <button
                       type="button"
@@ -447,12 +447,12 @@ export function AdminPaymentLookupModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#090910]/60 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400">
+        <div className="p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#060b09]/60 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400">
           <span>Atlos REST API + FamGateway Live Integration</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg bg-white dark:bg-[#0c1410] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
           >
             Close
           </button>

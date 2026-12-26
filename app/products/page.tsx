@@ -6,7 +6,6 @@ import {
   Sparkles,
   ArrowUpDown,
   CheckCircle2,
-  ShieldCheck,
 } from "lucide-react";
 import {
   getClientInitialProducts,
@@ -99,24 +98,20 @@ function ProductsContent() {
   }, [filtered, sortBy]);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 py-8 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Header Banner — paints immediately on initial load for optimal LCP */}
-        <div className="text-center max-w-2xl mx-auto space-y-3 pt-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold shadow-xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>VERIFIED DIGITAL LICENSES &amp; ACCOUNTS</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-            All Verified Products
+    <div className="min-h-screen bg-[#f8fbf9] dark:bg-[#060b09] text-zinc-900 dark:text-zinc-100 py-8 transition-colors">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+        {/* Clean Store Catalog Header */}
+        <div className="space-y-1.5 pt-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
+            All Products
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
-            Browse our complete catalog of streaming keys, gaming accounts, and software licenses with instant automated delivery and replacement warranty.
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+            Digital keys, gaming accounts, and software licenses with instant automated delivery.
           </p>
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#0c1410] border border-zinc-200 dark:border-emerald-500/15">
           <SearchBar
             className="flex-1 max-w-xl"
             products={allProducts}
@@ -132,18 +127,18 @@ function ProductsContent() {
                 type="checkbox"
                 checked={inStockOnly}
                 onChange={(e) => setInStockOnly(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 accent-blue-600"
+                className="w-4 h-4 rounded text-emerald-600 focus:ring-blue-500 accent-emerald-600"
               />
               <span>In Stock Only</span>
             </label>
 
             <div className="flex items-center gap-1.5 text-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-blue-600 dark:text-pink-400" aria-hidden="true" />
+              <ArrowUpDown className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort products"
-                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
                 <option value="featured">Popular &amp; Best Selling</option>
                 <option value="price-low">Price: Low to High</option>
@@ -155,15 +150,15 @@ function ProductsContent() {
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "bg-white dark:bg-[#131624] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10"
+                  ? "bg-emerald-600 text-white"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
               }`}
             >
               {cat}
@@ -193,7 +188,7 @@ function ProductsContent() {
         {loading && allProducts.length === 0 ? (
           <ProductsCatalogSkeleton />
         ) : sorted.length === 0 ? (
-          <div className="text-center py-20 p-8 rounded-3xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
+          <div className="text-center py-20 p-8 rounded-3xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
             <Sparkles className="w-10 h-10 text-slate-500 dark:text-slate-400 mx-auto" aria-hidden="true" />
             <p className="text-base font-bold text-slate-900 dark:text-white">
               {catalogError
@@ -209,7 +204,7 @@ function ProductsContent() {
                   setSelectedCategory("All");
                   setInStockOnly(false);
                 }}
-                className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
               >
                 Clear All Filters
               </button>

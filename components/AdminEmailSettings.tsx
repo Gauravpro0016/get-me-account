@@ -406,7 +406,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
     <div className="space-y-8 animate-in fade-in duration-300">
       
       {/* ── CLEAN BRANDING & SETTINGS HEADER ── */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -433,7 +433,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
               type="button"
               onClick={handleSendTestEmail}
               disabled={sendingTest}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>{sendingTest ? "Sending…" : "Test Email"}</span>
@@ -507,10 +507,10 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
       </div>
 
       {/* ── GMAIL SMTP AUTHENTICATION & DIAGNOSTICS CARD ── */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-6">
+      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xl space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-600/15 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400">
               <Mail className="w-5 h-5" />
             </div>
             <div>
@@ -523,7 +523,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#0d0f1a] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10">
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#08100c] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10">
               Host: smtp.gmail.com:465
             </span>
             <span
@@ -548,7 +548,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
               value={smtpUser}
               onChange={(e) => setSmtpUser(e.target.value)}
               placeholder="e.g. yourname@gmail.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 transition-all"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 transition-all"
             />
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               The Google account that will send order emails and credentials.
@@ -565,7 +565,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                 href="https://myaccount.google.com/apppasswords"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
+                className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
               >
                 <span>Generate App Password</span>
                 <ExternalLink className="w-3 h-3" />
@@ -576,7 +576,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
               value={smtpPass}
               onChange={(e) => setSmtpPass(e.target.value)}
               placeholder={hasStoredPassword ? "•••••••••••••••• (Leave blank to keep current)" : "e.g. qimh ftzp fpid ybta"}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-amber-300 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 transition-all"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-mono text-amber-300 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 transition-all"
             />
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               Not your normal Google login password! Must be created at Google App Passwords.
@@ -664,10 +664,10 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
         
         {/* Left Column: Admin Profile Picture Manager (5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-5">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xl space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ImageIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider font-mono">
                   Admin Profile Picture
                 </h3>
@@ -678,14 +678,14 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
             </div>
 
             {/* Profile Picture Avatar Preview with Glowing Ring */}
-            <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-3">
+            <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-3">
               <div className="relative group">
                 <div className="w-24 h-24 rounded-full bg-linear-to-tr from-[#06b6d4] via-[#8b5cf6] to-[#ec4899] p-1 shadow-[0_0_25px_rgba(6,182,212,0.4)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={profilePic || "/admin-profile.jpg"}
                     alt="Admin Avatar Preview"
-                    className="w-full h-full rounded-full object-cover bg-white dark:bg-[#131624]"
+                    className="w-full h-full rounded-full object-cover bg-white dark:bg-[#0c1410]"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "/admin-profile.jpg";
                     }}
@@ -701,7 +701,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                 <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">Store Administrator &bull; Verified ID</p>
               </div>
 
-              <div className="text-[11px] text-blue-600 dark:text-blue-400 bg-blue-600/10 border border-blue-500/20 dark:border-blue-400/20 px-3 py-1 rounded-full font-mono">
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-600/10 border border-emerald-500/20 dark:border-emerald-400/20 px-3 py-1 rounded-full font-mono">
                 Embedded directly into customer delivery emails
               </div>
             </div>
@@ -718,7 +718,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                     value={inputUrl}
                     onChange={(e) => setInputUrl(e.target.value)}
                     placeholder="Paste image URL (https://...)"
-                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 transition-all"
+                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 transition-all"
                   />
                   <button
                     type="button"
@@ -729,7 +729,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                       }
                     }}
                     disabled={saving || !inputUrl.trim()}
-                    className="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold font-mono hover:bg-blue-600/90 cursor-pointer disabled:opacity-50 transition-all shrink-0"
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold font-mono hover:bg-emerald-600/90 cursor-pointer disabled:opacity-50 transition-all shrink-0"
                   >
                     Apply
                   </button>
@@ -739,7 +739,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
               <div className="flex items-center gap-2">
                 {/* File Upload Button */}
                 <label className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 text-xs font-bold font-mono flex items-center justify-center gap-2 cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>Upload Image File</span>
                   <input
                     type="file"
@@ -789,21 +789,21 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
           </div>
 
           {/* Website Favicon Manager Card */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs space-y-4">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Website Favicon
                 </h3>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-blue-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                 BROWSER TAB ICON
               </span>
             </div>
 
-            <div className="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
-              <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-center overflow-hidden shrink-0">
+            <div className="flex items-center gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
+              <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-center overflow-hidden shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={faviconUrl || `/api/favicon?v=${faviconCacheBust}`}
@@ -828,13 +828,13 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                   value={faviconInputUrl}
                   onChange={(e) => setFaviconInputUrl(e.target.value)}
                   placeholder="Paste Favicon URL (https://...)"
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
                   onClick={() => handleSaveFavicon(faviconInputUrl)}
                   disabled={faviconSaving || !faviconInputUrl.trim()}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   Apply
                 </button>
@@ -842,7 +842,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
 
               <div className="flex items-center gap-2">
                 <label className="flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>{faviconSaving ? "Saving…" : "Upload Favicon"}</span>
                   <input
                     type="file"
@@ -887,7 +887,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
             </div>
 
             {/* Atlos Crypto API Gateway Credentials */}
-            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
@@ -923,7 +923,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                     value={atlosMerchantId}
                     onChange={(e) => setAtlosMerchantId(e.target.value)}
                     placeholder="ADK7QABYR0"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                   />
                 </div>
                 <div>
@@ -935,7 +935,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                     value={atlosSecretInput}
                     onChange={(e) => setAtlosSecretInput(e.target.value)}
                     placeholder="Paste new ATLOS_API_SECRET to save or update..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                   />
                 </div>
                 <button
@@ -964,23 +964,23 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
 
         {/* Right Column: Interactive Live Email Preview (7 cols) */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xl space-y-4">
             
             {/* Header with Device Preview Toggle */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider font-mono">
                   Live Customer Email Preview
                 </h3>
               </div>
-              <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#0d0f1a] p-1 rounded-xl border border-slate-200 dark:border-white/10">
+              <div className="flex items-center gap-1 bg-slate-50 dark:bg-[#08100c] p-1 rounded-xl border border-slate-200 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setPreviewDevice("desktop")}
                   className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
                     previewDevice === "desktop"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-emerald-600 text-white"
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100"
                   }`}
                 >
@@ -991,7 +991,7 @@ export function AdminEmailSettings({ adminPassword }: AdminEmailSettingsProps) {
                   onClick={() => setPreviewDevice("mobile")}
                   className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
                     previewDevice === "mobile"
-                      ? "bg-blue-600 text-white"
+                      ? "bg-emerald-600 text-white"
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100"
                   }`}
                 >

@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  checkAtlosOrderStatus,
   checkFamGatewayOrderStatus,
-  fulfillOrder,
+  EMAIL_TRACK_KEY,
+  FULFILLED_KEY,
   getAllOrders,
+  getFulfilledCredentials,
   getOrder,
   isAlreadySent,
-  getFulfilledCredentials,
-  ORDERS_HISTORY_KEY,
-  StoredOrder,
+  mongoStore,
+  ORDER_KEY,
+  reconcileSingleOrderLive,
+  SENT_KEY,
+  settleOrderPayment,
 } from "@/lib/fulfillment";
-import { APP_CONFIG } from "@/lib/config";
 import { verifyAdminAuth } from "@/lib/admin-auth";
 import { verifyWithAtlosGateway } from "@/lib/atlos";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAdminAuth(req);
@@ -36,45 +40,62 @@ export async function POST(req: NextRequest) {
 
     const cleanQuery = query.replace(/^CRYPTO:/i, "").trim();
 
-    // 1. Check orders history in Redis
+    // 1. Search MongoDB database across orders_history + individual order/meta/email/fulfilled keys
     const history = await getAllOrders();
     let matchedOrder = history.find(
       (o) =>
         o.orderId.toLowerCase() === cleanQuery.toLowerCase() ||
-        (o.utr && o.utr.toLowerCase() === cleanQuery.toLowerCase()) ||
+        (o.utr && o.utr.toLowerCase() === query.toLowerCase()) ||
         (o.utr && o.utr.replace(/^CRYPTO:/i, "").toLowerCase() === cleanQuery.toLowerCase())
     );
 
-    const orderId = matchedOrder?.orderId || cleanQuery;
-    const orderData = await getOrder(orderId);
+    const lookupId = matchedOrder?.orderId || cleanQuery;
+    const [orderData, orderMeta, emailTrack, sentFlag, fulfilledRaw] = await Promise.all([
+      getOrder(lookupId),
+      mongoStore.hgetall<Record<string, string>>(`order_meta:${lookupId}`).catch(() => null),
+      mongoStore.hgetall<Record<string, string>>(EMAIL_TRACK_KEY(lookupId)).catch(() => null),
+      mongoStore.get(SENT_KEY(lookupId)).catch(() => null),
+      mongoStore.get(FULFILLED_KEY(lookupId)).catch(() => null),
+    ]);
 
-    // Auto-detect gateway if not explicitly requested
+    const looksLikeHash =
+      /^0x[a-fA-F0-9]{64}$/.test(cleanQuery) ||
+      /^[a-fA-F0-9]{64}$/.test(cleanQuery) ||
+      /^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(cleanQuery);
+
     const isCrypto =
       requestedGateway === "crypto" ||
       (requestedGateway !== "upi" &&
-        (cleanQuery.startsWith("0x") ||
-          cleanQuery.length >= 64 ||
-          orderId.startsWith("ORD-CR-") ||
-          orderId.startsWith("crypto_") ||
+        (looksLikeHash ||
+          lookupId.startsWith("ORD-CR-") ||
+          lookupId.startsWith("crypto_") ||
           matchedOrder?.paymentMethod === "crypto" ||
           matchedOrder?.productId === "crypto" ||
-          (matchedOrder?.utr && matchedOrder.utr.startsWith("CRYPTO:"))));
+          Boolean(matchedOrder?.utr && matchedOrder.utr.startsWith("CRYPTO:"))));
 
     let isPaid = false;
-    let paymentStatus: "confirmed" | "pending" | "mempool_detected" | "not_found" = "pending";
-    let detectedTxid: string | undefined = undefined;
-    let detectedUtr: string | undefined = undefined;
-    let detectedAmount: number | undefined = undefined;
+    let paymentStatus: "confirmed" | "pending" | "mempool_detected" | "underpaid" | "not_found" =
+      matchedOrder?.status === "confirmed"
+        ? "confirmed"
+        : matchedOrder?.status === "underpaid"
+          ? "underpaid"
+          : "pending";
+    let detectedTxid: string | undefined = matchedOrder?.utr?.startsWith("CRYPTO:")
+      ? matchedOrder.utr.replace(/^CRYPTO:/i, "")
+      : undefined;
+    let detectedUtr: string | undefined =
+      matchedOrder?.utr && !matchedOrder.utr.startsWith("CRYPTO:") ? matchedOrder.utr : undefined;
+    let detectedAmount: number | undefined = matchedOrder?.paidAmount ?? matchedOrder?.amount;
     let gatewayDetails: any = null;
 
+    // 2. Check live gateway (Atlos or FamGateway)
     if (isCrypto) {
-      const potentialHash =
-        cleanQuery.startsWith("0x") || cleanQuery.length >= 64
-          ? cleanQuery
-          : matchedOrder?.utr?.replace(/^CRYPTO:/i, "");
+      const potentialHash = looksLikeHash
+        ? cleanQuery
+        : matchedOrder?.utr?.replace(/^CRYPTO:/i, "");
 
       const atlosCheck = await verifyWithAtlosGateway({
-        orderId: matchedOrder ? matchedOrder.orderId : potentialHash ? undefined : orderId,
+        orderId: matchedOrder ? matchedOrder.orderId : potentialHash ? undefined : lookupId,
         txHash: potentialHash || undefined,
       });
 
@@ -84,13 +105,29 @@ export async function POST(req: NextRequest) {
         detectedTxid = atlosCheck.txid || potentialHash;
         detectedAmount = atlosCheck.amount;
         gatewayDetails = { checkType: "atlos_verified", ...atlosCheck };
+
+        // If matched via TxID on Atlos and not matched locally yet, resolve local order by Atlos OrderId
+        if (!matchedOrder && atlosCheck.orderId) {
+          const byAtlosId = history.find(
+            (o) => o.orderId.toLowerCase() === atlosCheck.orderId!.toLowerCase()
+          );
+          if (byAtlosId) {
+            matchedOrder = byAtlosId;
+          } else {
+            const ordFromKey = await mongoStore.get(ORDER_KEY(atlosCheck.orderId)).catch(() => null);
+            if (ordFromKey) {
+              await reconcileSingleOrderLive(atlosCheck.orderId).catch(() => null);
+            }
+          }
+        }
       } else if (atlosCheck.state === "mempool") {
         paymentStatus = "mempool_detected";
         gatewayDetails = { checkType: "atlos_mempool", ...atlosCheck };
+      } else {
+        gatewayDetails = { checkType: "atlos_not_found", ...atlosCheck };
       }
     } else {
-      // Check FamGateway UPI
-      const fgCheck = await checkFamGatewayOrderStatus(orderId);
+      const fgCheck = await checkFamGatewayOrderStatus(lookupId);
       if (fgCheck.status === "success") {
         isPaid = true;
         paymentStatus = "confirmed";
@@ -98,53 +135,71 @@ export async function POST(req: NextRequest) {
         detectedAmount = fgCheck.amount;
         gatewayDetails = { checkType: "famgateway", ...fgCheck };
       } else {
-        paymentStatus = fgCheck.status === "expired" ? "not_found" : "pending";
+        if (!matchedOrder && !orderData) {
+          paymentStatus = "not_found";
+        } else if (fgCheck.status === "expired" && matchedOrder?.status !== "confirmed") {
+          paymentStatus = "not_found";
+        }
         gatewayDetails = { checkType: "famgateway", ...fgCheck };
       }
     }
 
-    // Check if already fulfilled
-    const alreadyFulfilled = await isAlreadySent(orderId);
-    let existingCredentials = null;
-    if (alreadyFulfilled) {
-      existingCredentials = await getFulfilledCredentials(orderId);
+    const effectiveOrderId = matchedOrder?.orderId || gatewayDetails?.orderId || lookupId;
+    const alreadyFulfilled =
+      matchedOrder?.status === "confirmed" ||
+      Boolean(sentFlag) ||
+      Boolean(fulfilledRaw) ||
+      (await isAlreadySent(effectiveOrderId));
+
+    const existingCredentials = alreadyFulfilled
+      ? await getFulfilledCredentials(effectiveOrderId)
+      : matchedOrder?.deliveredCredentials || null;
+
+    if (alreadyFulfilled && matchedOrder?.status !== "confirmed") {
+      await reconcileSingleOrderLive(effectiveOrderId).catch(() => null);
     }
 
-    // Optional 1-click fulfillment
+    // Optional 1-click fulfillment or settlement
     let fulfillmentResult = null;
     if (autoFulfill && isPaid && !alreadyFulfilled) {
       const targetEmail =
         emailOverride ||
         matchedOrder?.email ||
         orderData?.email ||
-        "customer@trinitymart.com";
+        orderMeta?.email ||
+        "";
 
-      fulfillmentResult = await fulfillOrder({
-        orderId,
-        email: targetEmail,
-        utr: detectedTxid ? `CRYPTO:${detectedTxid}` : detectedUtr || matchedOrder?.utr,
-        amount: detectedAmount || matchedOrder?.amount || orderData?.amount || APP_CONFIG.price,
-        quantity: matchedOrder?.quantity || orderData?.quantity || 1,
-        productId: matchedOrder?.productId || orderData?.productId,
-        productName: matchedOrder?.productName || orderData?.productName,
-        cartItems: matchedOrder?.cartItems || orderData?.cartItems,
-      });
+      if (targetEmail) {
+        fulfillmentResult = await settleOrderPayment({
+          orderId: effectiveOrderId,
+          email: targetEmail,
+          method: isCrypto ? "crypto" : "upi",
+          paidInr: !isCrypto ? detectedAmount : undefined,
+          paidUsd: isCrypto ? detectedAmount : undefined,
+          utr: detectedTxid ? `CRYPTO:${detectedTxid}` : detectedUtr || matchedOrder?.utr,
+          senderName: matchedOrder?.senderName,
+        });
+      }
     }
 
     return NextResponse.json({
       success: true,
       query,
+      resolvedOrderId: effectiveOrderId,
       gateway: isCrypto ? "crypto" : "upi",
       status: paymentStatus,
-      isPaid,
+      isPaid: isPaid || matchedOrder?.status === "confirmed" || alreadyFulfilled,
       alreadyFulfilled,
       existingCredentials,
       fulfillmentResult,
       detectedTxid,
       detectedUtr,
       detectedAmount,
+      databaseFound: Boolean(matchedOrder || orderData || orderMeta || fulfilledRaw),
       matchedOrder: matchedOrder || null,
       orderData: orderData || null,
+      orderMeta: orderMeta || null,
+      emailTrack: emailTrack || null,
       gatewayDetails,
     });
   } catch (err: any) {

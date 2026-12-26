@@ -52,7 +52,25 @@ export function getTurnstileSiteKey(): string | undefined {
   return fromDisk || fromEnv || undefined;
 }
 
+export function isTurnstileFlagDisabled(): boolean {
+  const fromDisk = readEnvLocalKey([
+    "TURNSTILE_ENABLED",
+    "NEXT_PUBLIC_TURNSTILE_ENABLED",
+  ]);
+  const raw = (
+    fromDisk ||
+    process.env.TURNSTILE_ENABLED ||
+    process.env.NEXT_PUBLIC_TURNSTILE_ENABLED ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+
+  return raw === "false" || raw === "0" || raw === "off" || raw === "no";
+}
+
 export function isTurnstileServerEnabled(): boolean {
+  if (isTurnstileFlagDisabled()) return false;
   return Boolean(getTurnstileSecretKey() && getTurnstileSiteKey());
 }
 
@@ -63,13 +81,14 @@ export async function verifyTurnstileToken(
   token: string | undefined | null,
   remoteIp?: string
 ): Promise<{ success: boolean; error?: string }> {
+  if (!isTurnstileServerEnabled()) {
+    return { success: true };
+  }
+
   const secret = getTurnstileSecretKey();
   const siteKey = getTurnstileSiteKey();
 
   if (!secret || !siteKey) {
-    if (process.env.NODE_ENV === "production" && secret && !siteKey) {
-      return { success: false, error: "Turnstile site key is not configured." };
-    }
     return { success: true };
   }
 

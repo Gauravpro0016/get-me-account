@@ -163,7 +163,7 @@ export function ProductReviews({
 
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm shadow-blue-600/20 transition-all cursor-pointer self-start md:self-auto"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm shadow-emerald-600/20 transition-all cursor-pointer self-start md:self-auto"
           >
             <MessageSquarePlus className="w-4 h-4" />
             <span>Write a Review</span>
@@ -171,7 +171,7 @@ export function ProductReviews({
         </div>
 
         {/* Rating Breakdown Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-sm">
           <div className="flex flex-col items-center justify-center text-center p-4 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10">
             <span className="text-5xl font-black text-slate-900 dark:text-white">{avgRating}</span>
             <div className="flex items-center gap-1 text-amber-500 my-2">
@@ -207,7 +207,7 @@ export function ProductReviews({
 
         {/* Reviews Grid or Empty State */}
         {reviews.length === 0 ? (
-          <div className="text-center py-12 p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
+          <div className="text-center py-12 p-8 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
             <div className="flex justify-center text-amber-400 mb-1">
               {[1, 2, 3, 4, 5].map((s) => (
                 <Star key={s} className="w-6 h-6 fill-amber-400 text-amber-400" />
@@ -221,7 +221,7 @@ export function ProductReviews({
             </p>
             <button
               onClick={() => setShowModal(true)}
-              className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
             >
               <MessageSquarePlus className="w-4 h-4" />
               <span>Leave the First Review</span>
@@ -232,7 +232,7 @@ export function ProductReviews({
             {reviews.map((rev) => (
               <div
                 key={rev.id}
-                className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs hover:border-blue-200 dark:hover:border-blue-500/40 hover:shadow-md transition-all space-y-3"
+                className="p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xs hover:border-emerald-200 dark:hover:border-emerald-500/40 hover:shadow-md transition-all space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -275,7 +275,7 @@ export function ProductReviews({
 
                 <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-white/10">
                   <span>Instant automated delivery</span>
-                  <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-medium">
+                  <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                     <ThumbsUp className="w-3 h-3" /> Verified Feedback
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export function ProductReviews({
             className="fixed inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm"
           />
 
-          <div className="relative w-full max-w-md bg-white dark:bg-[#131624] rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 animate-in fade-in zoom-in-95 text-slate-900 dark:text-slate-100">
+          <div className="relative w-full max-w-md bg-white dark:bg-[#0c1410] rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 animate-in fade-in zoom-in-95 text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -365,7 +365,7 @@ export function ProductReviews({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Rahul, Alex"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
@@ -379,7 +379,7 @@ export function ProductReviews({
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="How was the delivery speed and product quality?"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 resize-none"
                   />
                 </div>
 
@@ -395,7 +395,7 @@ export function ProductReviews({
                 <button
                   type="submit"
                   disabled={submitting || (turnstileReady && !turnstileToken)}
-                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-blue-600/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   {submitting ? (
                     <span>Saving Review…</span>

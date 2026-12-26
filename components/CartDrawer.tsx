@@ -74,9 +74,9 @@ export function CartDrawer() {
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
         <div className="w-screen max-w-md bg-white dark:bg-[#111422] shadow-2xl flex flex-col border-l border-slate-200 dark:border-white/10 transition-transform duration-300 animate-in slide-in-from-right text-slate-900 dark:text-slate-100">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0d0f1a]">
+          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08100c]">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-blue-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
                 <ShoppingCart className="w-5 h-5" />
               </div>
               <div>
@@ -97,7 +97,7 @@ export function CartDrawer() {
           </div>
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5 bg-slate-50/40 dark:bg-[#090910]/60">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5 bg-slate-50/40 dark:bg-[#060b09]/60">
             {validItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center py-16 space-y-4">
                 <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400">
@@ -114,7 +114,7 @@ export function CartDrawer() {
                 <Link
                   href="/products"
                   onClick={() => setIsCartOpen(false)}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-semibold text-xs hover:bg-blue-700 transition-all shadow-sm"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-all shadow-sm"
                 >
                   Browse Products
                 </Link>
@@ -123,7 +123,7 @@ export function CartDrawer() {
               validItems.map(({ product, quantity }) => (
                 <div
                   key={product.id}
-                  className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all shadow-xs group"
+                  className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 hover:border-blue-300 dark:hover:border-emerald-500/40 transition-all shadow-xs group"
                 >
                   <ProductIcon
                     type={product.iconType}
@@ -136,7 +136,7 @@ export function CartDrawer() {
                     <Link
                       href={`/product/${product.id}`}
                       onClick={() => setIsCartOpen(false)}
-                      className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 truncate block transition-colors"
+                      className="text-sm font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-blue-400 truncate block transition-colors"
                     >
                       {product.name}
                     </Link>
@@ -162,7 +162,7 @@ export function CartDrawer() {
 
                     {/* Quantity controls */}
                     <div className="flex items-center gap-3 mt-2.5">
-                      <div className="flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0d0f1a] overflow-hidden">
+                      <div className="flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08100c] overflow-hidden">
                         <button
                           onClick={() => updateQuantity(product.id, quantity - 1)}
                           className="px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
@@ -210,13 +210,13 @@ export function CartDrawer() {
                     placeholder="Promo / Coupon code"
                     value={inputCode}
                     onChange={(e) => setInputCode(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 uppercase font-mono font-semibold"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 uppercase font-mono font-semibold"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isApplyingPromo || !inputCode.trim()}
-                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-blue-700 dark:text-blue-400 text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold transition-all cursor-pointer border border-slate-200 dark:border-white/10 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isApplyingPromo ? "Checking..." : "Apply"}
                 </button>
@@ -258,7 +258,7 @@ export function CartDrawer() {
                 </div>
                 <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-white/10">
                   <span>Total Payable</span>
-                  <span className="text-blue-700 dark:text-blue-400 text-base">
+                  <span className="text-emerald-700 dark:text-emerald-400 text-base">
                     {formatPrice(subtotal)}
                   </span>
                 </div>
@@ -272,7 +272,7 @@ export function CartDrawer() {
                   className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm transition-all cursor-pointer ${
                     hasOutOfStockItems
                       ? "bg-slate-100 dark:bg-white/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 cursor-not-allowed"
-                      : "bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20"
                   }`}
                 >
                   {hasOutOfStockItems ? (
@@ -293,7 +293,7 @@ export function CartDrawer() {
                   <Link
                     href="/support"
                     onClick={() => setIsCartOpen(false)}
-                    className="flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                    className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
                   >
                     <LifeBuoy className="w-3.5 h-3.5" />
                     <span>Need Help?</span>

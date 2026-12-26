@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from "next/server";
 import { getMongoDb } from "@/lib/mongodb-client";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
+import { checkRateLimit, guardPublicMutationRequest } from "@/lib/rate-limit";
+import { isSuspiciousPayload, safeString, sanitizeText } from "@/lib/sanitize";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
@@ -76,8 +76,12 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const email = (searchParams.get("email") || "").trim().toLowerCase();
-  const ticketId = (searchParams.get("ticketId") || "").trim().toUpperCase();
+  const email = safeString(searchParams.get("email"), 120).toLowerCase();
+  const ticketId = safeString(searchParams.get("ticketId"), 60).toUpperCase();
+
+  if (isSuspiciousPayload(searchParams.get("email")) || isSuspiciousPayload(searchParams.get("ticketId"))) {
+    return NextResponse.json({ error: "Invalid search parameters." }, { status: 400 });
+  }
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json(
@@ -113,47 +117,32 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const rate = await checkRateLimit(req, {
-    prefix: "support-create",
-    limit: 6,
-    windowSeconds: 120,
-  });
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { error: "Too many support submissions. Please wait a couple of minutes." },
-      { status: 429 }
-    );
-  }
-
   try {
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
+      prefix: "support-create",
+      limit: 6,
+      windowSeconds: 120,
+    });
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
+    }
+    const body = guard.body;
 
-    const captchaCheck = await verifyTurnstileToken(body.turnstileToken, getClientIp(req));
+    const captchaCheck = await verifyTurnstileToken(safeString(body.turnstileToken, 4096), guard.ip);
     if (!captchaCheck.success) {
       return NextResponse.json(
-        { error: captchaCheck.error || "Please complete the Cloudflare security check." },
+        { error: captchaCheck.error || "Please complete the security check." },
         { status: 400 }
       );
     }
 
-    if (
-      isSuspiciousPayload(body.name) ||
-      isSuspiciousPayload(body.subject) ||
-      isSuspiciousPayload(body.message) ||
-      isSuspiciousPayload(body.orderId)
-    ) {
-      return NextResponse.json(
-        { error: "Invalid characters detected in your message." },
-        { status: 400 }
-      );
-    }
-
-    const name = sanitizeText(body.name, 60);
-    const email = sanitizeText(body.email, 120).toLowerCase();
-    const orderId = sanitizeText(body.orderId, 60);
-    const category = sanitizeText(body.category, 50) || "General Support";
-    const subject = sanitizeText(body.subject, 120);
-    const message = sanitizeText(body.message, 1500);
+    const name = safeString(body.name, 60);
+    const email = safeString(body.email, 120).toLowerCase();
+    const orderId = safeString(body.orderId, 60);
+    const category = safeString(body.category, 50) || "General Support";
+    const subject = safeString(body.subject, 120);
+    const message = safeString(body.message, 1500);
 
     if (!name || !subject || !message) {
       return NextResponse.json(
@@ -207,27 +196,21 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const rate = await checkRateLimit(req, {
-    prefix: "support-reply",
-    limit: 12,
-    windowSeconds: 60,
-  });
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { error: "Too many messages. Please wait a moment." },
-      { status: 429 }
-    );
-  }
-
   try {
-    const body = await req.json().catch(() => ({}));
-    if (isSuspiciousPayload(body.message)) {
-      return NextResponse.json({ error: "Invalid message content." }, { status: 400 });
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
+      prefix: "support-reply",
+      limit: 12,
+      windowSeconds: 60,
+    });
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
+    const body = guard.body;
 
-    const ticketId = sanitizeText(body.ticketId, 60).toUpperCase();
-    const email = sanitizeText(body.email, 120).toLowerCase();
-    const message = sanitizeText(body.message, 1200);
+    const ticketId = safeString(body.ticketId, 60).toUpperCase();
+    const email = safeString(body.email, 120).toLowerCase();
+    const message = safeString(body.message, 1200);
 
     if (!ticketId || !email || !message) {
       return NextResponse.json(

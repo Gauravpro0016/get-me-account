@@ -7,7 +7,9 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { FloatingCartButton } from "@/components/FloatingCartButton";
 import { CheckoutModal } from "@/components/CheckoutModal";
 import { Footer } from "@/components/Footer";
+import { HolidayVillageFooterScene } from "@/components/HolidayVillageFooterScene";
 import { StoreMaintenanceScreen } from "@/components/StoreMaintenanceScreen";
+import { FestiveCanvasOverlay } from "@/components/FestiveCanvasOverlay";
 
 export function ClientLayoutWrapper({
   children,
@@ -52,26 +54,36 @@ export function ClientLayoutWrapper({
   }, [isAdmin, checkStatus]);
 
   if (isAdmin) {
-    return <main className="flex-1 w-full min-h-screen">{children}</main>;
+    return (
+      <>
+        <FestiveCanvasOverlay />
+        <main className="relative z-10 flex-1 w-full min-h-screen">{children}</main>
+      </>
+    );
   }
 
   if (isMaintenance) {
     return (
-      <StoreMaintenanceScreen
-        reason={maintenanceReason}
-        onRefresh={checkStatus}
-        isChecking={isChecking}
-      />
+      <>
+        <FestiveCanvasOverlay />
+        <StoreMaintenanceScreen
+          reason={maintenanceReason}
+          onRefresh={checkStatus}
+          isChecking={isChecking}
+        />
+      </>
     );
   }
 
   return (
     <>
+      <FestiveCanvasOverlay />
       <Navbar />
-      <main className="flex-1 pt-20">{children}</main>
+      <main className="relative z-10 flex-1 pt-14">{children}</main>
       <CartDrawer />
       <FloatingCartButton />
       <CheckoutModal />
+      <HolidayVillageFooterScene />
       <Footer />
     </>
   );

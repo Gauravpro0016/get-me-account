@@ -9,6 +9,7 @@ import {
   sendDiscordPurchaseNotification,
   sendDiscordLowStockAlert,
   sendDiscordEmailFailureAlert,
+  getDiscordInviteLink,
 } from "@/lib/discord";
 import {
   sendTelegramPurchaseNotification,
@@ -734,6 +735,114 @@ export async function sendMailWithFallback(
   }
 }
 
+export const ADMIN_EMAIL_TEMPLATE_KEY = "trinitymart_email_template";
+
+export interface EmailTemplateConfig {
+  senderName: string;
+  subjectTemplate: string;
+  badgeText: string;
+  headline: string;
+  introText: string;
+  warrantyText: string;
+  footerText: string;
+  accentColor: string;
+  showDiscordBox: boolean;
+}
+
+export const DEFAULT_EMAIL_TEMPLATE: EmailTemplateConfig = {
+  senderName: "Trinitymart Store",
+  subjectTemplate: "Your {productName} [Order #{orderId}] — Payment Confirmed & Delivered",
+  badgeText: "TRINITYMART DISPATCH • VERIFIED ADMIN",
+  headline: "Thank You for Your Order!",
+  introText:
+    "Your payment of ₹{amount} was confirmed successfully. Your digital credentials are delivered below.",
+  warrantyText:
+    "Full Replacement Warranty Active: Every unit is verified and backed by replacement coverage.",
+  footerText: "Trinitymart • Automated Digital Goods Dispatch • 24/7 Support",
+  accentColor: "#10b981",
+  showDiscordBox: true,
+};
+
+export async function getAdminEmailTemplateConfig(): Promise<EmailTemplateConfig> {
+  try {
+    const saved = await mongoStore.get<Partial<EmailTemplateConfig>>(ADMIN_EMAIL_TEMPLATE_KEY);
+    if (saved && typeof saved === "object") {
+      return {
+        senderName: saved.senderName?.trim() || DEFAULT_EMAIL_TEMPLATE.senderName,
+        subjectTemplate: saved.subjectTemplate?.trim() || DEFAULT_EMAIL_TEMPLATE.subjectTemplate,
+        badgeText: saved.badgeText?.trim() || DEFAULT_EMAIL_TEMPLATE.badgeText,
+        headline: saved.headline?.trim() || DEFAULT_EMAIL_TEMPLATE.headline,
+        introText: saved.introText?.trim() || DEFAULT_EMAIL_TEMPLATE.introText,
+        warrantyText: saved.warrantyText?.trim() || DEFAULT_EMAIL_TEMPLATE.warrantyText,
+        footerText: saved.footerText?.trim() || DEFAULT_EMAIL_TEMPLATE.footerText,
+        accentColor:
+          saved.accentColor && /^#[0-9a-fA-F]{6}$/.test(saved.accentColor.trim())
+            ? saved.accentColor.trim()
+            : DEFAULT_EMAIL_TEMPLATE.accentColor,
+        showDiscordBox:
+          typeof saved.showDiscordBox === "boolean"
+            ? saved.showDiscordBox
+            : DEFAULT_EMAIL_TEMPLATE.showDiscordBox,
+      };
+    }
+  } catch (e) {
+    console.warn("Could not read ADMIN_EMAIL_TEMPLATE_KEY:", e);
+  }
+  return { ...DEFAULT_EMAIL_TEMPLATE };
+}
+
+export async function setAdminEmailTemplateConfig(
+  cfg: Partial<EmailTemplateConfig>
+): Promise<EmailTemplateConfig> {
+  const current = await getAdminEmailTemplateConfig();
+  const next: EmailTemplateConfig = {
+    senderName: typeof cfg.senderName === "string" && cfg.senderName.trim() ? cfg.senderName.trim().slice(0, 80) : current.senderName,
+    subjectTemplate:
+      typeof cfg.subjectTemplate === "string" && cfg.subjectTemplate.trim()
+        ? cfg.subjectTemplate.trim().slice(0, 160)
+        : current.subjectTemplate,
+    badgeText:
+      typeof cfg.badgeText === "string" && cfg.badgeText.trim()
+        ? cfg.badgeText.trim().slice(0, 90)
+        : current.badgeText,
+    headline:
+      typeof cfg.headline === "string" && cfg.headline.trim()
+        ? cfg.headline.trim().slice(0, 120)
+        : current.headline,
+    introText:
+      typeof cfg.introText === "string" && cfg.introText.trim()
+        ? cfg.introText.trim().slice(0, 400)
+        : current.introText,
+    warrantyText:
+      typeof cfg.warrantyText === "string" && cfg.warrantyText.trim()
+        ? cfg.warrantyText.trim().slice(0, 300)
+        : current.warrantyText,
+    footerText:
+      typeof cfg.footerText === "string" && cfg.footerText.trim()
+        ? cfg.footerText.trim().slice(0, 180)
+        : current.footerText,
+    accentColor:
+      typeof cfg.accentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor.trim())
+        ? cfg.accentColor.trim()
+        : current.accentColor,
+    showDiscordBox:
+      typeof cfg.showDiscordBox === "boolean" ? cfg.showDiscordBox : current.showDiscordBox,
+  };
+  await mongoStore.set(ADMIN_EMAIL_TEMPLATE_KEY, next);
+  return next;
+}
+
+function interpolateEmailText(
+  tpl: string,
+  vars: { orderId: string; productName: string; amount: string | number; quantity: number }
+): string {
+  return tpl
+    .replace(/\{orderId\}/gi, vars.orderId)
+    .replace(/\{productName\}/gi, vars.productName)
+    .replace(/\{amount\}/gi, String(vars.amount))
+    .replace(/\{quantity\}/gi, String(vars.quantity));
+}
+
 export async function sendCredentialEmail({
   email,
   orderId,
@@ -772,12 +881,17 @@ export async function sendCredentialEmail({
   const trackingPixelUrl = `${baseUrl}/api/track-email?orderId=${encodeURIComponent(orderId)}`;
   const confirmReceiptUrl = `${baseUrl}/api/track-email/confirm?orderId=${encodeURIComponent(orderId)}`;
   const orderTrackingUrl = `${baseUrl}/orders/lookup?orderId=${encodeURIComponent(orderId)}`;
-  const emailDiscordUrl =
-    process.env.DISCORD_LINK ||
-    process.env.NEXT_PUBLIC_DISCORD_LINK ||
-    (APP_CONFIG.discordLink && APP_CONFIG.discordLink.startsWith("http")
-      ? APP_CONFIG.discordLink
-      : `${baseUrl}/discord`);
+  const emailDiscordUrl = await getDiscordInviteLink();
+  const tpl = await getAdminEmailTemplateConfig();
+  const vars = { orderId, productName: primaryTitle, amount, quantity: qty };
+  const resolvedSenderName = escapeHtml(tpl.senderName);
+  const resolvedSubject = interpolateEmailText(tpl.subjectTemplate, vars);
+  const resolvedBadge = escapeHtml(interpolateEmailText(tpl.badgeText, vars));
+  const resolvedHeadline = escapeHtml(interpolateEmailText(tpl.headline, vars));
+  const resolvedIntro = escapeHtml(interpolateEmailText(tpl.introText, vars));
+  const resolvedWarranty = escapeHtml(interpolateEmailText(tpl.warrantyText, vars));
+  const resolvedFooter = escapeHtml(interpolateEmailText(tpl.footerText, vars));
+  const accentHex = tpl.accentColor;
 
   // ── Profile Picture Resolution & Inline Attachment ───────────────────────
   const configuredPic = await getAdminProfilePic();
@@ -940,10 +1054,10 @@ export async function sendCredentialEmail({
   const adminUser = smtp.user || (process.env.GMAIL_USER || "").trim().replace(/^["']|["']$/g, "");
 
   return await sendMailWithFallback({
-    from: `"Trinitymart Store" <${adminUser}>`,
+    from: `"${tpl.senderName.replace(/"/g, "")}" <${adminUser}>`,
     to: cleanEmail,
     bcc: adminUser && adminUser.toLowerCase() !== cleanEmail.toLowerCase() ? adminUser : undefined,
-    subject: `✅ Your ${primaryTitle} [Order #${orderId}] — Payment Confirmed & Delivered`,
+    subject: resolvedSubject,
     attachments,
     html: `
       <!DOCTYPE html>
@@ -953,53 +1067,49 @@ export async function sendCredentialEmail({
         <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
         <title>${primaryTitle}</title>
       </head>
-      <body style="margin:0;padding:0;background:#0b0f19;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;color:#dfe2ee;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0b0f19;padding:40px 12px;">
+      <body style="margin:0;padding:0;background:#060b09;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;color:#dfe2ee;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#060b09;padding:40px 12px;">
           <tr>
             <td align="center">
-              <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#111524;border-radius:24px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.6);border:1px solid #232b42;">
+              <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#0c1410;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.6);border:1px solid #1a2e24;">
                 
-                <!-- ── GRADIENT HEADER WITH ADMIN PROFILE PIC ── -->
+                <!-- ── HEADER WITH ADMIN PROFILE PIC ── -->
                 <tr>
-                  <td style="background:linear-gradient(135deg,#1e1b4b 0%,#2e1065 50%,#0f172a 100%);padding:40px 32px 32px 32px;text-align:center;border-bottom:1px solid #2e3856;">
+                  <td style="background:linear-gradient(135deg,#064e3b 0%,#0c1410 70%,#060b09 100%);padding:36px 32px 28px 32px;text-align:center;border-bottom:1px solid #1a2e24;">
                     
-                    <!-- Admin Profile Picture with Glowing Gradient Ring -->
-                    <table cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 16px auto;">
+                    <table cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 14px auto;">
                       <tr>
                         <td align="center">
-                          <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#06b6d4,#8b5cf6,#ec4899);padding:3px;box-shadow:0 0 25px rgba(6,182,212,0.45);display:inline-block;">
-                            <img src="${avatarImgSrc}" width="80" height="80" alt="Admin Profile" style="width:80px;height:80px;border-radius:50%;object-fit:cover;display:block;background:#0f172a;" />
+                          <div style="width:76px;height:76px;border-radius:50%;border:2px solid ${accentHex};padding:2px;display:inline-block;">
+                            <img src="${avatarImgSrc}" width="76" height="76" alt="${resolvedSenderName}" style="width:76px;height:76px;border-radius:50%;object-fit:cover;display:block;background:#060b09;" />
                           </div>
                         </td>
                       </tr>
                     </table>
 
-                    <!-- Official Admin Dispatcher Badge -->
-                    <div style="text-align:center;margin-bottom:12px;">
-                      <span style="display:inline-block;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(139,92,246,0.2));border:1px solid rgba(56,189,248,0.4);border-radius:24px;padding:5px 16px;font-size:11px;font-weight:800;color:#38bdf8;letter-spacing:0.8px;text-transform:uppercase;">
-                        🛡️ TRINITYMART DISPATCH &bull; VERIFIED ADMIN
+                    <div style="text-align:center;margin-bottom:10px;">
+                      <span style="display:inline-block;background:rgba(16,185,129,0.14);border:1px solid ${accentHex};border-radius:24px;padding:4px 14px;font-size:11px;font-weight:700;color:#6ee7b7;letter-spacing:0.6px;text-transform:uppercase;">
+                        ${resolvedBadge}
                       </span>
                     </div>
 
-                    <!-- Thank You Heading (Rich Gradient Accent) -->
-                    <h1 style="margin:0 0 8px 0;color:#ffffff;font-size:26px;font-weight:800;letter-spacing:-0.5px;line-height:1.2;">
-                      Thank You for Your Order! 🎉
+                    <h1 style="margin:0 0 8px 0;color:#ffffff;font-size:24px;font-weight:800;letter-spacing:-0.4px;line-height:1.25;">
+                      ${resolvedHeadline}
                     </h1>
                     <p style="margin:0 auto;color:#cbd5e1;font-size:14px;line-height:1.6;max-width:460px;">
-                      Hi ${senderName ? `<strong style="color:#ffffff;">${senderName}</strong>` : "there"}, your payment of <strong style="color:#34d399;">₹${amount}</strong> was confirmed successfully. Your digital assets are delivered below.
+                      ${senderName ? `Hi <strong style="color:#ffffff;">${escapeHtml(senderName)}</strong> — ` : ""}${resolvedIntro}
                     </p>
                   </td>
                 </tr>
 
                 <!-- ── MAIN BODY CONTENT ── -->
                 <tr>
-                  <td style="padding:32px 28px;">
+                  <td style="padding:28px 26px;">
                     
                     <!-- Warranty Guarantee Banner -->
-                    <div style="display:flex;align-items:center;background:linear-gradient(135deg,rgba(16,185,129,0.1),rgba(5,150,105,0.05));border:1px solid rgba(16,185,129,0.3);border-radius:12px;padding:14px 18px;margin-bottom:24px;">
-                      <span style="font-size:22px;margin-right:12px;">🛡️</span>
+                    <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:14px 16px;margin-bottom:22px;">
                       <div style="font-size:13px;color:#a7f3d0;line-height:1.5;">
-                        <strong style="color:#34d399;">Full Replacement Warranty Active:</strong> Every unit is verified and backed by replacement guarantee. Need help? 24/7 Discord support is always on standby.
+                        🛡️ ${resolvedWarranty}
                       </div>
                     </div>
 
@@ -1109,14 +1219,16 @@ export async function sendCredentialEmail({
                       </div>
                     </div>
 
+                    ${tpl.showDiscordBox ? `
                     <!-- ── 24/7 DISCORD SUPPORT BOX ── -->
-                    <div style="background:linear-gradient(135deg,rgba(88,101,242,0.15) 0%,rgba(124,58,237,0.12) 100%);border:1px solid rgba(88,101,242,0.35);border-radius:16px;padding:22px 20px;text-align:center;margin:22px 0;">
-                      <p style="margin:0 0 6px;font-weight:800;color:#818cf8;font-size:15px;">💬 Need Help? 24/7 Live Discord Support</p>
-                      <p style="margin:0 0 14px;color:#94a3b8;font-size:13px;line-height:1.5;">Join our official server for warranty replacements, ticket assistance, and instant guide downloads.</p>
-                      <a href="${emailDiscordUrl}" target="_blank" style="display:inline-block;background:linear-gradient(135deg,#5865F2,#7c3aed);color:#ffffff;text-decoration:none;padding:11px 26px;border-radius:10px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(88,101,242,0.35);">
+                    <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:16px;padding:20px;text-align:center;margin:22px 0;">
+                      <p style="margin:0 0 6px;font-weight:800;color:#6ee7b7;font-size:15px;">💬 Need Help? 24/7 Live Discord Support</p>
+                      <p style="margin:0 0 14px;color:#94a3b8;font-size:13px;line-height:1.5;">Join our official server for warranty replacements and instant ticket assistance.</p>
+                      <a href="${emailDiscordUrl}" target="_blank" style="display:inline-block;background:${accentHex};color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:10px;font-weight:700;font-size:13px;">
                         Join Official Discord Server &rarr;
                       </a>
                     </div>
+                    ` : ""}
 
                     <p style="margin:20px 0 0;color:#64748b;font-size:12px;line-height:1.6;text-align:center;">
                       Please save these credentials safely and change the passwords if desired.
@@ -1126,12 +1238,12 @@ export async function sendCredentialEmail({
 
                 <!-- ── FOOTER ── -->
                 <tr>
-                  <td style="background:#090d16;border-top:1px solid #1e293b;padding:22px 36px;text-align:center;">
-                    <p style="margin:0 0 6px;color:#64748b;font-size:12px;font-weight:600;">
-                      Trinitymart &bull; Automated Digital Goods Dispatch &bull; 24/7 Support
+                  <td style="background:#060b09;border-top:1px solid #1a2e24;padding:20px 32px;text-align:center;">
+                    <p style="margin:0 0 6px;color:#94a3b8;font-size:12px;font-weight:600;">
+                      ${resolvedFooter}
                     </p>
-                    <p style="margin:0;color:#475569;font-size:11px;">
-                      Track this order anytime at <a href="${orderTrackingUrl}" style="color:#38bdf8;text-decoration:none;">${baseUrl}/orders/lookup</a> with Order ID: ${orderId}
+                    <p style="margin:0;color:#64748b;font-size:11px;">
+                      Track this order anytime at <a href="${orderTrackingUrl}" style="color:#34d399;text-decoration:none;">${baseUrl}/orders/lookup</a> with Order ID: ${orderId}
                     </p>
                   </td>
                 </tr>
@@ -1755,18 +1867,43 @@ export async function fulfillOrder({
 
   const claimedList: Credential[] = [];
 
-  // If order was a multi-product cart checkout, claim real credentials for each product
+  // If order was a multi-product cart checkout, claim real credentials for each normalized item
   if (Array.isArray(resolvedCartItems) && resolvedCartItems.length > 0) {
-    for (const item of resolvedCartItems) {
-      const itemQty = Math.max(1, item.quantity || 1);
+    const mergedMap = new Map<string, { productId: string; productName?: string; quantity: number }>();
+    for (const rawItem of resolvedCartItems as any[]) {
+      const pid = String(rawItem?.productId || rawItem?.product?.id || "").trim();
+      if (!pid || pid === "cart") continue;
+      const pname =
+        typeof rawItem?.productName === "string"
+          ? rawItem.productName
+          : typeof rawItem?.product?.name === "string"
+          ? rawItem.product.name
+          : undefined;
+      const qtyItem = Math.max(1, Math.min(100, Math.floor(Number(rawItem?.quantity) || 1)));
+      const prev = mergedMap.get(pid);
+      if (prev) {
+        prev.quantity = Math.min(100, prev.quantity + qtyItem);
+        if (!prev.productName && pname) prev.productName = pname;
+      } else {
+        mergedMap.set(pid, { productId: pid, productName: pname, quantity: qtyItem });
+      }
+    }
+
+    for (const item of mergedMap.values()) {
       const itemCreds = await claimProductCredentials({
         productId: item.productId,
-        quantity: itemQty,
+        quantity: item.quantity,
         orderId,
         customerEmail: email,
         productName: item.productName,
       });
-      claimedList.push(...itemCreds);
+      for (const c of itemCreds) {
+        claimedList.push({
+          ...c,
+          productId: c.productId || item.productId,
+          productName: c.productName || item.productName,
+        });
+      }
     }
   } else if (resolvedProductId && resolvedProductId !== "cart") {
     // Single product order: claim real credentials from that product's database inventory
@@ -3947,6 +4084,165 @@ export async function sendRecoveryEmail({
 }
 
 /**
+ * Normalizes and validates multi-item cart or single-product checkout requests
+ * against the authoritative product catalog & price overrides.
+ */
+export async function sanitizeAndResolveCartItems(params: {
+  rawCartItems?: unknown;
+  productId?: string;
+  productName?: string;
+  quantity?: number;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  cartItems: CartOrderItem[];
+  totalQuantity: number;
+  resolvedProductId?: string;
+  resolvedProductName: string;
+}> {
+  const [customRaw, overridesRaw] = await mongoStore
+    .mget<any>("trinitymart_custom_products", "trinitymart_product_overrides")
+    .catch(() => [null, null]);
+
+  const customProducts: any[] = Array.isArray(customRaw) ? customRaw : [];
+  const overrides: Record<string, any> =
+    overridesRaw && typeof overridesRaw === "object" ? overridesRaw : {};
+
+  const catalogMap = new Map<string, { name: string; price: number }>();
+  for (const p of DEFAULT_PRODUCTS) {
+    catalogMap.set(p.id, { name: p.name, price: Number(p.price) || APP_CONFIG.price });
+  }
+  for (const cp of customProducts) {
+    if (cp?.id) {
+      catalogMap.set(cp.id, {
+        name: String(cp.name || cp.id),
+        price: Number(cp.price) || APP_CONFIG.price,
+      });
+    }
+  }
+  for (const [id, ov] of Object.entries(overrides)) {
+    if (ov && typeof ov === "object") {
+      const prev = catalogMap.get(id);
+      if (prev) {
+        catalogMap.set(id, {
+          name: typeof ov.name === "string" && ov.name.trim() ? ov.name.trim() : prev.name,
+          price: typeof ov.price === "number" && ov.price > 0 ? ov.price : prev.price,
+        });
+      }
+    }
+  }
+
+  const merged = new Map<string, CartOrderItem>();
+
+  if (Array.isArray(params.rawCartItems) && params.rawCartItems.length > 0) {
+    if (params.rawCartItems.length > 50) {
+      return {
+        ok: false,
+        error: "Cart exceeds maximum of 50 distinct line items per order.",
+        cartItems: [],
+        totalQuantity: 0,
+        resolvedProductName: APP_CONFIG.productName,
+      };
+    }
+
+    let runningQty = 0;
+    for (const rawItem of params.rawCartItems) {
+      if (!rawItem || typeof rawItem !== "object") continue;
+      const item = rawItem as any;
+      const rawPid =
+        typeof item.productId === "string"
+          ? item.productId
+          : typeof item.product?.id === "string"
+          ? item.product.id
+          : "";
+      const pid = rawPid.trim().slice(0, 80);
+      if (!pid || pid === "cart") continue;
+
+      const meta = catalogMap.get(pid);
+      if (!meta) {
+        return {
+          ok: false,
+          error: `Unknown or unavailable product ID "${pid}". Please refresh your cart.`,
+          cartItems: [],
+          totalQuantity: 0,
+          resolvedProductName: APP_CONFIG.productName,
+        };
+      }
+
+      const rawQ = Number(item.quantity);
+      const qty = Math.max(1, Math.min(100, Number.isInteger(rawQ) && rawQ > 0 ? rawQ : 1));
+      if (runningQty + qty > 250) {
+        return {
+          ok: false,
+          error: "Maximum total order limit is 250 items per transaction.",
+          cartItems: [],
+          totalQuantity: 0,
+          resolvedProductName: APP_CONFIG.productName,
+        };
+      }
+      runningQty += qty;
+
+      const existing = merged.get(pid);
+      if (existing) {
+        existing.quantity = Math.min(100, existing.quantity + qty);
+      } else {
+        merged.set(pid, {
+          productId: pid,
+          productName: meta.name,
+          quantity: qty,
+          price: meta.price,
+        });
+      }
+    }
+  }
+
+  if (merged.size === 0) {
+    const fallbackPid =
+      params.productId && params.productId !== "cart"
+        ? params.productId.trim()
+        : "discord-nitro-booster";
+    const meta = catalogMap.get(fallbackPid);
+    if (!meta && params.productId && params.productId !== "cart") {
+      return {
+        ok: false,
+        error: `Unknown product "${params.productId}".`,
+        cartItems: [],
+        totalQuantity: 0,
+        resolvedProductName: APP_CONFIG.productName,
+      };
+    }
+    const rawQ = Number(params.quantity);
+    const qty = Math.max(1, Math.min(100, Number.isInteger(rawQ) && rawQ > 0 ? rawQ : 1));
+    const displayName = meta?.name || params.productName || APP_CONFIG.productName;
+    merged.set(fallbackPid, {
+      productId: fallbackPid,
+      productName: displayName,
+      quantity: qty,
+      price: meta?.price || APP_CONFIG.price,
+    });
+  }
+
+  const cartItems = Array.from(merged.values());
+  const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const resolvedProductId = cartItems.length === 1 ? cartItems[0].productId : "cart";
+  const resolvedProductName =
+    cartItems.length === 1
+      ? cartItems[0].productName || APP_CONFIG.productName
+      : cartItems
+          .map((item) => `${item.quantity}x ${item.productName || item.productId}`)
+          .join(", ")
+          .slice(0, 180);
+
+  return {
+    ok: true,
+    cartItems,
+    totalQuantity,
+    resolvedProductId,
+    resolvedProductName,
+  };
+}
+
+/**
  * Calculates authoritative order amount on server side to prevent client price tampering.
  */
 export async function calculateAuthoritativeAmount(params: {
@@ -3965,11 +4261,12 @@ export async function calculateAuthoritativeAmount(params: {
   let overrides: Record<string, any> = {};
 
   try {
-    customProducts = (await mongoStore.get<any[]>("trinitymart_custom_products")) || [];
-  } catch {}
-
-  try {
-    overrides = (await mongoStore.get<Record<string, any>>("trinitymart_product_overrides")) || {};
+    const [cp, ov] = await mongoStore.mget<any>(
+      "trinitymart_custom_products",
+      "trinitymart_product_overrides"
+    );
+    customProducts = Array.isArray(cp) ? cp : [];
+    overrides = ov && typeof ov === "object" ? ov : {};
   } catch {}
 
   const priceMap = new Map<string, number>();
@@ -3982,26 +4279,29 @@ export async function calculateAuthoritativeAmount(params: {
     }
   }
   for (const [id, ov] of Object.entries(overrides)) {
-    if (ov && typeof ov.price === "number") {
+    if (ov && typeof ov.price === "number" && ov.price > 0) {
       priceMap.set(id, ov.price);
     }
   }
 
   let subtotal = 0;
   if (Array.isArray(params.cartItems) && params.cartItems.length > 0) {
-    for (const item of params.cartItems) {
-      const prodId = item?.productId || item?.product?.id;
-      const qty = Math.max(1, Math.min(100, Number(item?.quantity) || 1));
+    for (const item of params.cartItems.slice(0, 50)) {
+      const prodId = String(item?.productId || item?.product?.id || "").trim();
+      const rawQty = Number(item?.quantity);
+      const qty = Math.max(1, Math.min(100, Number.isFinite(rawQty) && rawQty > 0 ? Math.floor(rawQty) : 1));
       const authoritativeUnitPrice = prodId && priceMap.has(prodId)
         ? priceMap.get(prodId)!
         : APP_CONFIG.price;
       subtotal += authoritativeUnitPrice * qty;
     }
   } else if (params.productId && params.productId !== "cart" && priceMap.has(params.productId)) {
-    const qty = Math.max(1, Math.min(100, Number(params.quantity) || 1));
+    const rawQty = Number(params.quantity);
+    const qty = Math.max(1, Math.min(100, Number.isFinite(rawQty) && rawQty > 0 ? Math.floor(rawQty) : 1));
     subtotal = priceMap.get(params.productId)! * qty;
   } else {
-    const qty = Math.max(1, Math.min(100, Number(params.quantity) || 1));
+    const rawQty = Number(params.quantity);
+    const qty = Math.max(1, Math.min(100, Number.isFinite(rawQty) && rawQty > 0 ? Math.floor(rawQty) : 1));
     subtotal = APP_CONFIG.price * qty;
   }
 

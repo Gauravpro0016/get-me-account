@@ -135,7 +135,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xl">🤖</span>
@@ -179,10 +179,10 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
       )}
 
       {/* Quick Test Bar */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
+      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-            <Bell className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             Live Alert Test Triggers
           </span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -195,7 +195,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
             type="button"
             onClick={() => handleTest("discord")}
             disabled={testingType !== null}
-            className="px-3.5 py-2 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-blue-600 dark:text-blue-400 border border-[#5865F2]/40 font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/30 text-emerald-600 dark:text-emerald-400 border border-[#5865F2]/40 font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>{testingType === "discord" ? "Sending…" : "Test Discord Purchase Alert"}</span>
@@ -236,7 +236,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
       {/* Main Settings Form */}
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left Column: Telegram Configuration */}
-        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-5 font-mono text-xs">
+        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-5 font-mono text-xs">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
             <div className="flex items-center gap-2">
               <Send className="w-4 h-4 text-sky-400" />
@@ -247,7 +247,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="w-4 h-4 rounded bg-slate-50 dark:bg-[#090910] border-slate-200 dark:border-white/10 text-blue-600 dark:text-blue-400 focus:ring-0"
+                className="w-4 h-4 rounded bg-slate-50 dark:bg-[#060b09] border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 focus:ring-0"
               />
               <span className="text-xs text-slate-900 dark:text-slate-100 font-bold">Enabled</span>
             </label>
@@ -263,7 +263,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   href="https://t.me/BotFather"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
+                  className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
                 >
                   <span>Create via @BotFather</span>
                   <ExternalLink className="w-2.5 h-2.5" />
@@ -274,7 +274,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 value={botToken}
                 onChange={(e) => setBotToken(e.target.value)}
                 placeholder="e.g. 1234567890:ABCdefGHIjklMNOpqrSTUvwxYZ"
-                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
               />
             </div>
 
@@ -287,7 +287,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   href="https://t.me/userinfobot"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
+                  className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
                 >
                   <span>Get ID via @userinfobot</span>
                   <ExternalLink className="w-2.5 h-2.5" />
@@ -298,7 +298,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 value={chatId}
                 onChange={(e) => setChatId(e.target.value)}
                 placeholder="e.g. 1928381920 or -1001928381920"
-                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
               />
             </div>
 
@@ -313,7 +313,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   max={50}
                   value={lowStockThreshold}
                   onChange={(e) => setLowStockThreshold(Number(e.target.value))}
-                  className="w-24 px-3 py-2 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-xl text-amber-300 font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                  className="w-24 px-3 py-2 bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 rounded-xl text-amber-300 font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                 />
                 <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                   Alerts will trigger when product stock falls &le; this number
@@ -327,36 +327,36 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 Trigger Notifications On:
               </span>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnSale}
                   onChange={(e) => setNotifyOnSale(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
+                  className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-0"
                 />
                 <span className="text-slate-900 dark:text-slate-100">
                   💰 <b>New Purchase &amp; Order Fulfillment</b>
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnLowStock}
                   onChange={(e) => setNotifyOnLowStock(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
+                  className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-0"
                 />
                 <span className="text-slate-900 dark:text-slate-100">
                   ⚠️ <b>Low Inventory &amp; Out-of-Stock Warnings</b>
                 </span>
               </label>
 
-              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200/60 dark:border-white/10 cursor-pointer">
+              <label className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200/60 dark:border-white/10 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notifyOnEmailError}
                   onChange={(e) => setNotifyOnEmailError(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 dark:text-blue-400 focus:ring-0"
+                  className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-0"
                 />
                 <span className="text-slate-900 dark:text-slate-100">
                   🚨 <b>Customer SMTP Email Delivery Failures</b>
@@ -378,10 +378,10 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
         {/* Right Column: Discord Webhook Status & Bot Commands Guide */}
         <div className="space-y-6">
           {/* Discord Webhook Configuration Card */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 font-mono text-xs">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-4 font-mono text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">Discord Webhook Integration</h3>
               </div>
               <span
@@ -405,7 +405,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   value={salesWebhookUrl}
                   onChange={(e) => setSalesWebhookUrl(e.target.value)}
                   placeholder="https://discord.com/api/webhooks/..."
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-blue-500 dark:border-blue-400 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-emerald-500 dark:border-emerald-400 focus:outline-none"
                 />
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   Announces new paid orders to customer-facing vouches/orders channels.
@@ -421,7 +421,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                   value={restockWebhookUrl}
                   onChange={(e) => setRestockWebhookUrl(e.target.value)}
                   placeholder="https://discord.com/api/webhooks/... (leave blank to use sales webhook)"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-blue-500 dark:border-blue-400 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:border-emerald-500 dark:border-emerald-400 focus:outline-none"
                 />
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
                   Announces when new stock is loaded or restocked into the store.
@@ -429,7 +429,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 space-y-1">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 space-y-1">
               <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">
                 Automatic Features:
               </span>
@@ -446,7 +446,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
           </div>
 
           {/* Telegram Bot Commands Cheatsheet */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-emerald-400" />
@@ -460,15 +460,15 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
             </p>
 
             <div className="space-y-2 pt-1">
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-sky-400 font-bold">/stock</span>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Check inventory remaining for all products</span>
                 </div>
-                <span className="text-[10px] text-blue-600 dark:text-blue-400 bg-blue-600/10 px-2 py-0.5 rounded">Inventory</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-600/10 px-2 py-0.5 rounded">Inventory</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-emerald-400 font-bold">/orders</span>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Today&apos;s revenue &amp; recent buyer list</span>
@@ -476,7 +476,7 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">Sales</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <span className="text-amber-400 font-bold">/pending</span>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">View pending customer checkout sessions</span>
@@ -484,9 +484,9 @@ export function AdminBotManager({ adminPassword }: { adminPassword: string }) {
                 <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">Queue</span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 flex items-center justify-between">
                 <div>
-                  <span className="text-blue-600 dark:text-blue-400 font-bold">/fulfill &lt;orderId&gt;</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">/fulfill &lt;orderId&gt;</span>
                   <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Manually assign stock &amp; email credentials to buyer</span>
                 </div>
                 <span className="text-[10px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">Action</span>

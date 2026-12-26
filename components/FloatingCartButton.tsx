@@ -24,19 +24,19 @@ export function FloatingCartButton() {
   const formattedPrimary = currency === "USD" ? `$${usdValue}` : `₹${subtotal}`;
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 animate-in fade-in slide-in-from-bottom-5">
+    <div className="fixed bottom-5 right-5 z-40">
       <div
         onClick={() => setIsCartOpen(true)}
-        className="flex items-center gap-3 bg-white/95 dark:bg-[#141726]/95 backdrop-blur-xl p-2 pl-4 rounded-full border border-slate-200 dark:border-white/15 shadow-xl shadow-slate-900/10 dark:shadow-black/50 hover:border-blue-300 dark:hover:border-pink-400/50 transition-all cursor-pointer group"
+        className="flex items-center gap-3 bg-white dark:bg-[#0c1410] p-2 pl-4 rounded-xl border border-zinc-200 dark:border-emerald-500/25 shadow-lg hover:border-emerald-400 dark:hover:border-emerald-500/50 transition-colors cursor-pointer"
         title="Click to view cart"
       >
-        <div className="flex items-center gap-2.5">
-          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-emerald-500" />
           <div className="flex flex-col text-left">
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-              Your Cart
+            <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+              Cart
             </span>
-            <span className="text-xs text-slate-900 dark:text-white font-bold">
+            <span className="text-xs text-zinc-900 dark:text-white font-semibold">
               {totalItems} {totalItems === 1 ? "item" : "items"} · {formattedPrimary}
             </span>
           </div>
@@ -48,9 +48,9 @@ export function FloatingCartButton() {
             e.stopPropagation();
             setIsCartOpen(true);
           }}
-          className="h-9 px-3 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+          className="h-8 px-2.5 rounded-lg bg-zinc-100 dark:bg-[#08100c] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-zinc-700 dark:text-zinc-200 text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
         >
-          <ShoppingBag className="w-3.5 h-3.5 text-blue-600 dark:text-pink-400" />
+          <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>View</span>
         </button>
 
@@ -60,7 +60,7 @@ export function FloatingCartButton() {
             e.stopPropagation();
             openCheckoutWithCart();
           }}
-          className="h-9 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+          className="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
         >
           <span>Checkout</span>
           <ArrowRight className="w-3.5 h-3.5" />

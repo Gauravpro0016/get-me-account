@@ -182,7 +182,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
   return (
     <div className="space-y-6">
       {/* Header & Description */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xl">🧲</span>
@@ -236,9 +236,9 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
 
       {/* Metric Telemetry Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 font-mono">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-1">
           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             Recoverable Orders
           </span>
           <span className="text-2xl font-black text-slate-900 dark:text-slate-100 block">
@@ -249,7 +249,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
           </span>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-1">
           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block flex items-center gap-1.5">
             <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
             Recoverable Revenue
@@ -262,7 +262,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
           </span>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-1">
           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block flex items-center gap-1.5">
             <Mail className="w-3.5 h-3.5 text-sky-400" />
             Reminders Sent
@@ -275,7 +275,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
           </span>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-1">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-1">
           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block flex items-center gap-1.5">
             <Tag className="w-3.5 h-3.5 text-amber-400" />
             Recovery Perk
@@ -290,10 +290,10 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
       </div>
 
       {/* Recovery Campaign Configuration Bar */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
+      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3 font-mono text-xs">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
           <span className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Zap className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             Recovery Email Campaign Settings
           </span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -311,7 +311,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
               value={discountCode}
               onChange={(e) => setDiscountCode(e.target.value.toUpperCase())}
               placeholder="e.g. RECOVER5"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-lg text-amber-300 font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 rounded-lg text-amber-300 font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
             />
           </div>
 
@@ -324,14 +324,14 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
               value={customNote}
               onChange={(e) => setCustomNote(e.target.value)}
               placeholder="e.g. We reserved your account for 2 hours only."
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#090910] border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#060b09] border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
             />
           </div>
         </div>
       </div>
 
       {/* Abandoned Orders Table */}
-      <div className="rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden">
+      <div className="rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 overflow-hidden">
         <div className="p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
           <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
             Abandoned Sessions ({orders.length})
@@ -343,7 +343,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
 
         {loading ? (
           <div className="py-16 text-center text-slate-500 dark:text-slate-400 font-mono text-xs">
-            <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600 dark:text-blue-400" />
+            <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600 dark:text-emerald-400" />
             <span>Scanning abandoned sessions…</span>
           </div>
         ) : orders.length === 0 ? (
@@ -355,7 +355,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-[#090910] border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-mono font-bold uppercase tracking-wider text-[11px]">
+              <thead className="bg-slate-50 dark:bg-[#060b09] border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-mono font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Order ID</th>
                   <th className="py-3 px-4">Customer Email</th>
@@ -366,7 +366,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/10/60 bg-white/50 dark:bg-[#131624]/50 font-mono">
+              <tbody className="divide-y divide-slate-200 dark:divide-white/10/60 bg-white/50 dark:bg-[#0c1410]/50 font-mono">
                 {orders.map((ord) => {
                   const isSent = !!ord.recoveryEmailSentAt;
                   const isBusy = sendingId === ord.orderId;
@@ -374,7 +374,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
                   return (
                     <tr key={ord.orderId} className="hover:bg-slate-100/30 dark:bg-white/10 transition-colors">
                       {/* Order ID */}
-                      <td className="py-3.5 px-4 font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span>#{ord.orderId}</span>
                           <button
@@ -446,7 +446,7 @@ export function AdminRecoveryManager({ adminPassword }: { adminPassword: string 
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ml-auto ${
                             isSent
                               ? "bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100"
-                              : "bg-blue-600/20 hover:bg-blue-600/30 text-blue-600 dark:text-blue-400 hover:text-white border border-blue-500/40 dark:border-blue-400/40"
+                              : "bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-600 dark:text-emerald-400 hover:text-white border border-emerald-500/40 dark:border-emerald-400/40"
                           } disabled:opacity-50`}
                         >
                           <Mail className="w-3.5 h-3.5" />

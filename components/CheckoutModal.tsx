@@ -1089,10 +1089,10 @@ export function CheckoutModal() {
       />
 
       {/* Modal Box */}
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#131624] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 z-10 overflow-hidden animate-in fade-in zoom-in-95">
+      <div className="relative w-full max-w-lg bg-white dark:bg-[#0c1410] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 z-10 overflow-hidden animate-in fade-in zoom-in-95">
         {/* Cancel Confirmation Prompt for Active Payment */}
         {showCancelConfirm && (
-          <div className="absolute inset-0 z-30 bg-white/95 dark:bg-[#131624]/95 backdrop-blur-md p-6 flex flex-col items-center justify-center text-center space-y-4 animate-in fade-in">
+          <div className="absolute inset-0 z-30 bg-white/95 dark:bg-[#0c1410]/95 backdrop-blur-md p-6 flex flex-col items-center justify-center text-center space-y-4 animate-in fade-in">
             <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-500/30">
               <AlertCircle className="w-7 h-7" />
             </div>
@@ -1111,7 +1111,7 @@ export function CheckoutModal() {
               <button
                 type="button"
                 onClick={() => setShowCancelConfirm(false)}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
               >
                 Keep Open &amp; Confirm
               </button>
@@ -1127,7 +1127,7 @@ export function CheckoutModal() {
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0d0f1a]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08100c]">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
               <Lock className="w-4 h-4" />
@@ -1155,17 +1155,17 @@ export function CheckoutModal() {
           {paymentStatus === "idle" && (
             <form onSubmit={handleInitiatePayment} className="space-y-5">
               {/* Product preview banner */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex items-center gap-3.5">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 flex items-center gap-3.5">
                 {isSingleProduct ? (
                   <ProductIcon
                     type={checkoutProduct.iconType}
                     customLogoUrl={checkoutProduct.customLogoUrl}
                     logoSize={checkoutProduct.logoSize}
-                    className="w-12 h-12 shrink-0 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 p-1"
+                    className="w-12 h-12 shrink-0 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 p-1"
                     size={22}
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center text-white font-black text-sm">
                     {items.length}x
                   </div>
                 )}
@@ -1174,7 +1174,7 @@ export function CheckoutModal() {
                     {currentTitle}
                   </h4>
                   <div className="flex items-baseline flex-wrap gap-2 mt-1">
-                    <span className="text-base font-black text-blue-700 dark:text-blue-400">
+                    <span className="text-base font-black text-emerald-700 dark:text-emerald-400">
                       {formatPrice(currentTotal)}
                     </span>
                     {discountAmount > 0 && (
@@ -1215,7 +1215,7 @@ export function CheckoutModal() {
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                         Quantity:
                       </span>
-                      <div className="inline-flex items-center rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 p-0.5">
+                      <div className="inline-flex items-center rounded-lg bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 p-0.5">
                         <button
                           type="button"
                           disabled={activeQuantity <= 1}
@@ -1272,7 +1272,7 @@ export function CheckoutModal() {
                       if (emailError) setEmailError("");
                     }}
                     placeholder="your-email@gmail.com"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
                   />
                 </div>
                 {emailError && (
@@ -1286,10 +1286,10 @@ export function CheckoutModal() {
               </div>
 
               {/* Coupon / Promo Code Section */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Tag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Have a Promo / Coupon Code?</span>
                   </label>
                   {appliedCoupon && (
@@ -1340,13 +1340,13 @@ export function CheckoutModal() {
                           }
                         }}
                         placeholder="ENTER CODE (e.g. WELCOME10)"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 uppercase outline-none focus:border-blue-500"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 uppercase outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
                         disabled={couponLoading || !couponInput.trim()}
-                        className="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-blue-600 hover:text-white disabled:opacity-40 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-emerald-600 hover:text-white disabled:opacity-40 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all cursor-pointer shrink-0"
                       >
                         {couponLoading ? "Applying…" : "Apply"}
                       </button>
@@ -1377,19 +1377,19 @@ export function CheckoutModal() {
                     Currency: {currency}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 p-1 rounded-2xl bg-slate-100 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="grid grid-cols-2 gap-2.5 p-1 rounded-2xl bg-slate-100 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("upi")}
                     className={`py-3 px-3 rounded-xl flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                       paymentMethod === "upi"
-                        ? "bg-blue-600 text-white font-bold shadow-md shadow-blue-600/20"
+                        ? "bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20"
                         : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/10 font-medium"
                     }`}
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold">
                       <Zap
-                        className={`w-3.5 h-3.5 ${paymentMethod === "upi" ? "text-amber-300" : "text-blue-600 dark:text-blue-400"}`}
+                        className={`w-3.5 h-3.5 ${paymentMethod === "upi" ? "text-amber-300" : "text-emerald-600 dark:text-emerald-400"}`}
                       />
                       <span>UPI Instant Pay</span>
                     </div>
@@ -1422,9 +1422,9 @@ export function CheckoutModal() {
 
               {/* Payment Methods Pill */}
               {paymentMethod === "upi" ? (
-                <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200">
+                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-blue-500/10 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-between text-xs text-slate-700 dark:text-slate-200">
                   <div className="flex items-center gap-1.5">
-                    <QrCode className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <QrCode className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>Verified UPI Settlement • ₹{currentTotal} INR</span>
                   </div>
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">0% Extra</span>
@@ -1456,7 +1456,7 @@ export function CheckoutModal() {
                 className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   paymentMethod === "crypto"
                     ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
-                    : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20"
+                    : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
                 }`}
               >
                 {loading ? (
@@ -1494,14 +1494,14 @@ export function CheckoutModal() {
               </div>
 
               {/* Order ID & Live Tracking Card */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-left">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-left">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <Tag className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                    <Tag className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                     <span>Order ID (Save to Track)</span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="font-mono font-bold text-xs sm:text-sm text-blue-700 dark:text-blue-400 truncate select-all">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 truncate select-all">
                       {order.order_id}
                     </span>
                   </div>
@@ -1510,7 +1510,7 @@ export function CheckoutModal() {
                   <button
                     type="button"
                     onClick={() => copyToClipboard(order.order_id, "active-order-id")}
-                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131624] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 border border-slate-200 dark:border-white/10 transition-all cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0c1410] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 border border-slate-200 dark:border-white/10 transition-all cursor-pointer"
                   >
                     {copiedField === "active-order-id" ? (
                       <>
@@ -1528,7 +1528,7 @@ export function CheckoutModal() {
                     href={`/orders/lookup?orderId=${encodeURIComponent(order.order_id)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1 border border-blue-200 dark:border-blue-500/30 transition-all"
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-blue-500/15 hover:bg-emerald-100 dark:hover:bg-blue-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1 border border-emerald-200 dark:border-emerald-500/30 transition-all"
                   >
                     <span>Track</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1547,7 +1547,7 @@ export function CheckoutModal() {
                         Buyer Protection: Auto-email delivery guaranteed
                       </p>
                       <p className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
-                        Tracking ID <span className="font-mono font-bold text-blue-700 dark:text-blue-400">#{order.order_id}</span> sent to <strong className="text-emerald-700 dark:text-emerald-400">{email || "your email"}</strong>. Credentials deliver automatically upon confirmation.
+                        Tracking ID <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">#{order.order_id}</span> sent to <strong className="text-emerald-700 dark:text-emerald-400">{email || "your email"}</strong>. Credentials deliver automatically upon confirmation.
                       </p>
                     </div>
                   </div>
@@ -1569,7 +1569,7 @@ export function CheckoutModal() {
                     </div>
                   )}
 
-                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center space-y-3.5">
+                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center space-y-3.5">
                     <button
                       type="button"
                       onClick={() => handleOpenAtlosModal()}
@@ -1582,7 +1582,7 @@ export function CheckoutModal() {
 
                     <div className="w-full flex items-center justify-center gap-1.5 flex-wrap text-[11px] text-slate-700 dark:text-slate-200 font-mono pt-1">
                       {["USDT", "USDC", "BTC", "ETH", "SOL", "LTC", "TRX"].map((coin) => (
-                        <span key={coin} className="px-2 py-0.5 rounded-md bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+                        <span key={coin} className="px-2 py-0.5 rounded-md bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
                           {coin}
                         </span>
                       ))}
@@ -1594,7 +1594,7 @@ export function CheckoutModal() {
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3 text-left">
                     <div className="flex items-center justify-between">
                       <label htmlFor="crypto-hash-input" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Sent Crypto? Enter Tx Hash (TxID):
@@ -1614,13 +1614,13 @@ export function CheckoutModal() {
                           if (cryptoHashError) setCryptoHashError("");
                         }}
                         placeholder="0x... or Solana / BTC TxID"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono outline-none focus:border-blue-500"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
                         onClick={() => handleConfirmWithCryptoHash()}
                         disabled={verifyingCryptoHash}
-                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+                        className="px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
                       >
                         {verifyingCryptoHash ? (
                           <span>Verifying Tx…</span>
@@ -1652,7 +1652,7 @@ export function CheckoutModal() {
                         Buyer Protection: Auto-email delivery guaranteed
                       </p>
                       <p className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
-                        Tracking ID <span className="font-mono font-bold text-blue-700 dark:text-blue-400">#{order.order_id}</span> sent to <strong className="text-emerald-700 dark:text-emerald-400">{email || "your email"}</strong>. Credentials deliver automatically upon UPI settlement.
+                        Tracking ID <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">#{order.order_id}</span> sent to <strong className="text-emerald-700 dark:text-emerald-400">{email || "your email"}</strong>. Credentials deliver automatically upon UPI settlement.
                       </p>
                     </div>
                   </div>
@@ -1666,7 +1666,7 @@ export function CheckoutModal() {
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">(~${equivalentUsd} USD)</span>
                   </div>
 
-                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center space-y-3">
+                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center space-y-3">
                     {order.qr_url ? (
                       <div className="relative w-48 h-48 rounded-2xl overflow-hidden shadow-sm bg-white border border-slate-200 p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1677,8 +1677,8 @@ export function CheckoutModal() {
                         />
                       </div>
                     ) : (
-                      <div className="w-44 h-44 rounded-2xl bg-white dark:bg-[#131624] border-2 border-dashed border-blue-300 dark:border-blue-500/40 flex flex-col items-center justify-center p-4">
-                        <QrCode className="w-16 h-16 text-blue-600 dark:text-blue-400 mb-2 animate-pulse" />
+                      <div className="w-44 h-44 rounded-2xl bg-white dark:bg-[#0c1410] border-2 border-dashed border-blue-300 dark:border-emerald-500/40 flex flex-col items-center justify-center p-4">
+                        <QrCode className="w-16 h-16 text-emerald-600 dark:text-emerald-400 mb-2 animate-pulse" />
                         <span className="text-xs font-bold text-slate-900 dark:text-white">Scan with any UPI App</span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           {order.upi_id || "trinitymart@upi"}
@@ -1688,14 +1688,14 @@ export function CheckoutModal() {
 
                     <a
                       href={order.upi_intent || "#"}
-                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <Smartphone className="w-4 h-4" />
                       <span>Open in UPI App (GPay / PhonePe / Paytm)</span>
                     </a>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3 text-left">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3 text-left">
                     <div className="flex items-center justify-between">
                       <label htmlFor="utr-input" className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         Paid via UPI? Enter 12-Digit UTR / Ref ID:
@@ -1715,7 +1715,7 @@ export function CheckoutModal() {
                           setVerificationError("");
                         }}
                         placeholder="12-digit UTR (e.g. 423456789012)"
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono outline-none focus:border-blue-500"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
@@ -1754,7 +1754,7 @@ export function CheckoutModal() {
               </div>
 
               {(order?.order_id || cryptoOrder?.order_id) && (
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-left">
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-3 text-left">
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider block">
                       Order ID (Save for Tracking &amp; Warranty)
@@ -1772,7 +1772,7 @@ export function CheckoutModal() {
                           "success-order-id",
                         )
                       }
-                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131624] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 border border-slate-200 dark:border-white/10 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0c1410] hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 border border-slate-200 dark:border-white/10 cursor-pointer"
                     >
                       {copiedField === "success-order-id" ? (
                         <>
@@ -1821,7 +1821,7 @@ export function CheckoutModal() {
                     return (
                       <div
                         key={cred.id || idx}
-                        className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5"
+                        className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-2.5"
                       >
                         <div className="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-400 pb-1.5 border-b border-slate-200 dark:border-white/10">
                           <span className="flex items-center gap-1.5">
@@ -1834,7 +1834,7 @@ export function CheckoutModal() {
                         </div>
 
                         {accountId && (
-                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
                             <div className="text-xs">
                               <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold">
                                 ACCOUNT ID / USERNAME
@@ -1843,7 +1843,7 @@ export function CheckoutModal() {
                             </div>
                             <button
                               onClick={() => copyToClipboard(accountId, `id-${idx}`)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-blue-400 cursor-pointer"
                             >
                               {copiedField === `id-${idx}` ? (
                                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1855,7 +1855,7 @@ export function CheckoutModal() {
                         )}
 
                         {password && (
-                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
                             <div className="text-xs">
                               <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold">
                                 PASSWORD / ACCESS
@@ -1864,7 +1864,7 @@ export function CheckoutModal() {
                             </div>
                             <button
                               onClick={() => copyToClipboard(password, `pass-${idx}`)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-blue-400 cursor-pointer"
                             >
                               {copiedField === `pass-${idx}` ? (
                                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1876,7 +1876,7 @@ export function CheckoutModal() {
                         )}
 
                         {token && (
-                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
                             <div className="text-xs">
                               <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold">
                                 LICENSE KEY / CODE
@@ -1885,7 +1885,7 @@ export function CheckoutModal() {
                             </div>
                             <button
                               onClick={() => copyToClipboard(token, `token-${idx}`)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-blue-400 cursor-pointer"
                             >
                               {copiedField === `token-${idx}` ? (
                                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1897,7 +1897,7 @@ export function CheckoutModal() {
                         )}
 
                         {pin && (
-                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+                          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
                             <div className="text-xs">
                               <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold">
                                 2FA / PIN CODE
@@ -1906,7 +1906,7 @@ export function CheckoutModal() {
                             </div>
                             <button
                               onClick={() => copyToClipboard(pin, `pin-${idx}`)}
-                              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-blue-400 cursor-pointer"
                             >
                               {copiedField === `pin-${idx}` ? (
                                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1949,7 +1949,7 @@ export function CheckoutModal() {
                             return (
                               <div
                                 key={k}
-                                className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10"
+                                className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10"
                               >
                                 <div className="text-xs min-w-0 pr-2">
                                   <span className="text-slate-500 dark:text-slate-400 block text-[10px] font-bold uppercase truncate">
@@ -1961,7 +1961,7 @@ export function CheckoutModal() {
                                 </div>
                                 <button
                                   onClick={() => copyToClipboard(valStr, copyKey)}
-                                  className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer shrink-0"
+                                  className="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-blue-400 cursor-pointer shrink-0"
                                 >
                                   {copiedField === copyKey ? (
                                     <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1987,13 +1987,13 @@ export function CheckoutModal() {
                     className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all"
                   >
                     <span>View Order Details &amp; Track Status</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
                   </a>
                 )}
 
                 <a
                   href="/support"
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all"
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
                 >
                   <Headset className="w-4 h-4" />
                   <span>Need Help? Contact 24/7 Support</span>
@@ -2025,7 +2025,7 @@ export function CheckoutModal() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs">
+              <div className="grid grid-cols-3 gap-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs">
                 <div>
                   <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">
                     Cart Value
@@ -2073,8 +2073,8 @@ export function CheckoutModal() {
                   onClick={() => setTopupMethod("upi")}
                   className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
                     topupMethod === "upi"
-                      ? "bg-blue-600 border-blue-600 text-white"
-                      : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                      ? "bg-emerald-600 border-blue-600 text-white"
+                      : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
                   }`}
                 >
                   Pay Remaining via UPI (₹{underpaidInfo.remainingAmount})
@@ -2085,7 +2085,7 @@ export function CheckoutModal() {
                   className={`py-2.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
                     topupMethod === "crypto"
                       ? "bg-emerald-600 border-emerald-600 text-white"
-                      : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                      : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
                   }`}
                 >
                   Pay Remaining via Crypto (${underpaidInfo.remainingUsd ?? (underpaidInfo.remainingAmount * inrRate).toFixed(2)})
@@ -2122,7 +2122,7 @@ export function CheckoutModal() {
                 href={`/orders/lookup?orderId=${encodeURIComponent(underpaidInfo.orderId)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
               >
                 <span>Open Order Status Portal</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -2157,7 +2157,7 @@ export function CheckoutModal() {
               <div className="flex gap-2 pt-1">
                 <button
                   onClick={() => setPaymentStatus("idle")}
-                  className="flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                  className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                 >
                   Try Again
                 </button>

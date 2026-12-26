@@ -105,7 +105,7 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-xs">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             MongoDB Support Tickets ({tickets.length})
@@ -119,7 +119,7 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100"
+            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100"
           >
             <option value="all">All Statuses</option>
             <option value="open">Open</option>
@@ -140,7 +140,7 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
       </div>
 
       {tickets.length === 0 ? (
-        <div className="p-10 text-center rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
+        <div className="p-10 text-center rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 shadow-xs">
           {loading ? "Loading support tickets..." : "No support tickets found."}
         </div>
       ) : (
@@ -148,12 +148,12 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
           {tickets.map((t) => (
             <div
               key={t.ticketId}
-              className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 shadow-xs"
+              className="p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-4 shadow-xs"
             >
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap font-mono text-xs">
-                    <span className="font-bold text-blue-600 dark:text-blue-400">#{t.ticketId}</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">#{t.ticketId}</span>
                     <span className="text-slate-500 dark:text-slate-400">• {t.category}</span>
                     {t.orderId && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
@@ -177,7 +177,7 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
                         e.target.value as "open" | "in_progress" | "resolved"
                       )
                     }
-                    className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                    className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-slate-100"
                   >
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
@@ -206,23 +206,23 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#0d0f1a] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#08100c] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
                 {t.message}
               </p>
 
               {t.replies && t.replies.length > 0 && (
-                <div className="space-y-2 pl-3 border-l-2 border-blue-200 dark:border-blue-500/40">
+                <div className="space-y-2 pl-3 border-l-2 border-emerald-200 dark:border-emerald-500/40">
                   {t.replies.map((r) => (
                     <div
                       key={r.id}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs space-y-1"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between text-[11px]">
                         <span
                           className={
                             r.sender === "support"
                               ? "text-emerald-700 dark:text-emerald-400 font-bold"
-                              : "text-blue-600 dark:text-blue-400 font-bold"
+                              : "text-emerald-600 dark:text-emerald-400 font-bold"
                           }
                         >
                           {r.senderName}
@@ -245,13 +245,13 @@ export function AdminSupportManager({ adminPassword }: { adminPassword: string }
                     setReplyText((prev) => ({ ...prev, [t.ticketId]: e.target.value }))
                   }
                   placeholder="Write an official support reply..."
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
                   disabled={savingId === t.ticketId || !(replyText[t.ticketId] || "").trim()}
                   onClick={() => handleUpdateTicket(t.ticketId, undefined, true)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Send Reply</span>

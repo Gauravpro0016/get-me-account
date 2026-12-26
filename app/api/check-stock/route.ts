@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { mongoStore } from "@/lib/mongodb-store";
 import { APP_CONFIG } from "@/lib/config";
 import { DELETED_CREDENTIALS_KEY, CLAIMED_CREDENTIALS_KEY } from "@/lib/fulfillment";
-import { isSuspiciousPayload } from "@/lib/sanitize";
+import { isSuspiciousPayload, safeString } from "@/lib/sanitize";
+import { guardPublicMutationRequest } from "@/lib/rate-limit";
 import {
   STOCK_LOCKS_KEY,
   buildBlacklistSet,
+  checkAvailableStock,
+  normalizeLockItems,
   pruneAndCountLocks,
   triggerBackgroundStockScan,
 } from "@/lib/stock-locks";
@@ -20,11 +23,17 @@ const POOL_KEY = "credentials_pool";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const productId = searchParams.get("productId") || searchParams.get("id");
+    const rawProd = searchParams.get("productId");
+    const rawId = searchParams.get("id");
 
-    if (productId && isSuspiciousPayload(productId)) {
+    if (
+      (rawProd && isSuspiciousPayload(rawProd)) ||
+      (rawId && isSuspiciousPayload(rawId))
+    ) {
       return NextResponse.json({ inStock: false, count: 0 }, { status: 400 });
     }
+
+    const productId = safeString(rawProd || rawId || "", 80);
 
     if (productId) {
       const [deletedRaw, claimedRaw, locksRaw, invRaw, poolRaw, customRaw, overridesRaw] =
@@ -196,6 +205,45 @@ export async function GET(req: NextRequest) {
           "Cache-Control": "no-store, no-cache, must-revalidate",
         },
       }
+    );
+  }
+}
+
+/**
+ * POST /api/check-stock — Batch stock check for multi-item carts.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<{
+      items?: Array<{ productId?: string; product?: { id?: string }; quantity?: number }>;
+    }>(req, rawBody, {
+      prefix: "check-stock-batch",
+      limit: 60,
+      windowSeconds: 60,
+    });
+
+    if (!guard.ok) {
+      return NextResponse.json({ allInStock: false, error: guard.error }, { status: guard.status });
+    }
+
+    const rawItems = Array.isArray(guard.body.items) ? guard.body.items : [];
+    const normalized = normalizeLockItems({ cartItems: rawItems });
+    const stockCheck = await checkAvailableStock(normalized);
+
+    return NextResponse.json(
+      {
+        allInStock: stockCheck.ok,
+        error: stockCheck.error || null,
+        shortage: stockCheck.shortage || null,
+        checkedItems: normalized,
+      },
+      { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+    );
+  } catch {
+    return NextResponse.json(
+      { allInStock: false, error: "Failed to check multi-item stock availability." },
+      { status: 500 }
     );
   }
 }

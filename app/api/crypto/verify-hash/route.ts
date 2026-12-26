@@ -10,8 +10,8 @@ import {
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
-import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { safeString } from "@/lib/sanitize";
+import { guardPublicMutationRequest } from "@/lib/rate-limit";
 import { verifyWithAtlosGateway } from "@/lib/atlos";
 import { extendStockLock } from "@/lib/stock-locks";
 
@@ -36,35 +36,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rateCheck = await checkRateLimit(req, {
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
       prefix: "verify-hash",
       limit: 12,
       windowSeconds: 60,
     });
-    if (!rateCheck.allowed) {
-      return NextResponse.json(
-        { error: "Too many verification requests. Please wait a minute before retrying." },
-        { status: 429 }
-      );
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
+    const body = guard.body;
 
-    const body = await req.json().catch(() => ({}));
-
-    if (
-      isSuspiciousPayload(body.orderId) ||
-      isSuspiciousPayload(body.email) ||
-      isSuspiciousPayload(body.txHash)
-    ) {
-      console.warn("[SECURITY] Blocked suspicious XSS payload in crypto verify-hash:", body);
-      return NextResponse.json(
-        { error: "Invalid request data. Script tags and HTML characters are prohibited." },
-        { status: 400 }
-      );
-    }
-
-    const orderId = typeof body.orderId === "string" ? sanitizeText(body.orderId.trim(), 80) : "";
-    let email = typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
-    const txHash = typeof body.txHash === "string" ? sanitizeText(body.txHash.trim(), 120) : "";
+    const orderId = safeString(body.orderId, 80);
+    let email = safeString(body.email, 120).toLowerCase();
+    const txHash = safeString(body.txHash, 120);
 
     if (!orderId) {
       return NextResponse.json({ error: "orderId is required" }, { status: 400 });

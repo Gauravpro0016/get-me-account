@@ -26,17 +26,35 @@ declare global {
   }
 }
 
-const STATIC_SITE_KEY = (
-  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
-  process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY ||
-  ""
+const STATIC_ENABLED_FLAG = (
+  process.env.NEXT_PUBLIC_TURNSTILE_ENABLED || ""
 )
   .trim()
-  .replace(/^["']|["']$/g, "");
+  .toLowerCase();
+
+const STATIC_SITE_KEY =
+  STATIC_ENABLED_FLAG === "false" ||
+  STATIC_ENABLED_FLAG === "0" ||
+  STATIC_ENABLED_FLAG === "off"
+    ? ""
+    : (
+        process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+        process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY ||
+        ""
+      )
+        .trim()
+        .replace(/^["']|["']$/g, "");
 
 export const isTurnstileClientEnabled = Boolean(STATIC_SITE_KEY);
 
 async function resolveRuntimeSiteKey(): Promise<string> {
+  if (
+    STATIC_ENABLED_FLAG === "false" ||
+    STATIC_ENABLED_FLAG === "0" ||
+    STATIC_ENABLED_FLAG === "off"
+  ) {
+    return "";
+  }
   if (STATIC_SITE_KEY) return STATIC_SITE_KEY;
   if (typeof window === "undefined") return "";
   if (window.__turnstilePublicConfigPromise) return window.__turnstilePublicConfigPromise;
@@ -45,7 +63,10 @@ async function resolveRuntimeSiteKey(): Promise<string> {
     cache: "no-store",
   })
     .then((r) => r.json())
-    .then((d) => (typeof d?.turnstileSiteKey === "string" ? d.turnstileSiteKey.trim() : ""))
+    .then((d) => {
+      if (d?.turnstileEnabled === false) return "";
+      return typeof d?.turnstileSiteKey === "string" ? d.turnstileSiteKey.trim() : "";
+    })
     .catch(() => "");
 
   return window.__turnstilePublicConfigPromise;
@@ -126,6 +147,9 @@ export function TurnstileWidget({
     resolveRuntimeSiteKey().then((resolved) => {
       if (!active) return;
       setSiteKey(resolved);
+      if (!resolved) {
+        callbacksRef.current.onVerify("");
+      }
       callbacksRef.current.onReadyChange?.(Boolean(resolved));
     });
 

@@ -1278,7 +1278,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
   return (
     <div className="space-y-6 text-slate-900 dark:text-slate-100">
       {/* Clean Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-xs">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Products &amp; Stock
@@ -1293,7 +1293,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             setCreateModalError("");
             setIsAddModalOpen(true);
           }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add Product</span>
@@ -1317,17 +1317,17 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
       {/* View Mode Tabs (Active vs Removed) */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
           <button
             onClick={() => setViewMode("active")}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
               viewMode === "active"
-                ? "bg-blue-600 text-white shadow-md"
+                ? "bg-emerald-600 text-white shadow-md"
                 : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100"
             }`}
           >
             <span>Active Products</span>
-            <span className="bg-slate-50 dark:bg-[#0d0f1a] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
+            <span className="bg-slate-50 dark:bg-[#08100c] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
               {activeProducts.length}
             </span>
           </button>
@@ -1341,7 +1341,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             }`}
           >
             <span>Removed / Unlisted</span>
-            <span className="bg-slate-50 dark:bg-[#0d0f1a] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
+            <span className="bg-slate-50 dark:bg-[#08100c] px-2 py-0.5 rounded-full text-[10px] text-slate-900 dark:text-slate-100">
               {removedProducts.length}
             </span>
           </button>
@@ -1359,7 +1359,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -1367,7 +1367,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             placeholder="Search products by title or category..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-blue-500 dark:border-blue-400"
+            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
           />
         </div>
 
@@ -1378,8 +1378,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold whitespace-nowrap transition-all ${
                 categoryFilter === cat
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-50 dark:bg-[#0d0f1a] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
+                  ? "bg-emerald-600 text-white"
+                  : "bg-slate-50 dark:bg-[#08100c] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
               }`}
             >
               {cat}
@@ -1390,7 +1390,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
       {/* Products Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="text-center py-16 p-8 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-3">
+        <div className="text-center py-16 p-8 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-3">
           <p className="font-mono text-sm font-bold text-slate-500 dark:text-slate-400">
             {viewMode === "active"
               ? "No active products found matching filters."
@@ -1402,7 +1402,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
           {filteredProducts.map((prod) => (
             <div
               key={prod.id}
-              className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 hover:border-blue-500/40 dark:border-blue-400/40 transition-all space-y-4 shadow-xl relative overflow-hidden group"
+              className="p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 hover:border-emerald-500/40 dark:border-emerald-400/40 transition-all space-y-4 shadow-xl relative overflow-hidden group"
               style={
                 prod.customBgUrl
                   ? {
@@ -1420,7 +1420,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     type={prod.iconType}
                     customLogoUrl={prod.customLogoUrl}
                     logoSize={prod.logoSize}
-                    className="w-12 h-12 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1.5"
+                    className="w-12 h-12 shrink-0 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 p-1.5"
                     size={22}
                   />
                   <div className="min-w-0">
@@ -1428,7 +1428,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {prod.name}
                     </h3>
                     <div className="flex items-baseline gap-2 mt-1 font-mono">
-                      <span className="text-sm font-black text-blue-600 dark:text-blue-400">
+                      <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
                         ₹{prod.price}
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1465,7 +1465,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               {(() => {
                 const activeUnits = (prod.inventory && prod.inventory.length > 0 ? prod.inventory.filter((i: any) => !i.claimedAt).length : prod.stockCount) ?? 0;
                 return (
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5 text-xs font-mono">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1.5 text-xs font-mono">
                     <div className="flex justify-between items-center text-slate-500 dark:text-slate-400 gap-2 min-w-0">
                       <span className="shrink-0">Delivery:</span>
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400 truncate text-right">{prod.deliveryType}</span>
@@ -1508,7 +1508,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           className="py-2 px-1.5 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-slate-900 dark:text-slate-100 font-bold text-[11px] sm:text-xs transition-all flex items-center justify-center gap-1 cursor-pointer border border-slate-200 dark:border-white/15 min-w-0"
                           title="Edit product details"
                         >
-                          <Pencil className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <Pencil className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span className="truncate">Edit</span>
                         </button>
 
@@ -1552,14 +1552,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setIsAddModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
 
-          <div className="relative w-full max-w-2xl bg-white dark:bg-[#131624] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#0c1410] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <ProductIcon
                   type={iconType}
                   customLogoUrl={customLogoUrl}
                   logoSize={logoSize}
-                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
+                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 p-1"
                   size={20}
                 />
                 <div>
@@ -1582,7 +1582,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   placeholder="e.g. Netflix 4K Key (Private Profile) or Steam CS2 Prime ID"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-bold"
                 />
               </div>
 
@@ -1593,7 +1593,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Streaming">Streaming</option>
                     <option value="Gaming">Gaming</option>
@@ -1608,7 +1608,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <select
                     value={badge}
                     onChange={(e) => setBadge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Instant Key">Instant Key</option>
                     <option value="Best Seller">Best Seller</option>
@@ -1638,7 +1638,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     placeholder="e.g. 199"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-bold font-mono"
                   />
                 </div>
 
@@ -1658,7 +1658,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     placeholder="e.g. 649 (for discount display)"
                     value={originalPrice}
                     onChange={(e) => setOriginalPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-bold font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-bold font-mono"
                   />
                 </div>
               </div>
@@ -1669,7 +1669,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <select
                   value={deliveryType}
                   onChange={(e) => setDeliveryType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 cursor-pointer"
                 >
                   <option value="Instant Account ID + Pass">Instant Account ID + Pass (Steam / Netflix)</option>
                   <option value="Instant Activation Key">Instant Activation Key / Code (Steam Code / Windows)</option>
@@ -1678,10 +1678,10 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Product Visuals: Custom Logo & Background */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-4">
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <Palette className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span className="text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Product Visuals: Custom Logo & Background
                     </span>
@@ -1693,7 +1693,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Custom Product Logo / Brand Icon</span>
                     </label>
                     {customLogoUrl && (
@@ -1713,9 +1713,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Image URL (https://...) or upload image file below"
                       value={customLogoUrl}
                       onChange={(e) => setCustomLogoUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload File</span>
                       <input
@@ -1736,7 +1736,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
                       Or select from built-in brand icons:
                     </label>
-                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10">
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 bg-slate-50 dark:bg-[#08100c] rounded-xl border border-slate-200 dark:border-white/10">
                       {BUILTIN_ICONS.map((icon) => (
                         <button
                           key={icon}
@@ -1747,8 +1747,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
                             iconType === icon && !customLogoUrl
-                              ? "bg-blue-600 text-white font-black shadow-md shadow-[#8083ff]/20"
-                              : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
+                              ? "bg-emerald-600 text-white font-black shadow-md shadow-[#8083ff]/20"
+                              : "bg-white dark:bg-[#0c1410] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
                           }`}
                         >
                           {icon}
@@ -1770,8 +1770,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setLogoSize(sz.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             logoSize === sz.id
-                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-md shadow-[#8083ff]/10"
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              ? "bg-emerald-600/15 border-emerald-500 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 shadow-md shadow-[#8083ff]/10"
+                              : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <div className="text-xs font-bold">{sz.label}</div>
@@ -1786,7 +1786,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Card Background: Custom Image or Gradient Theme</span>
                     </label>
                     {customBgUrl && (
@@ -1817,7 +1817,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                             bannerGradient === gp.value && !customBgUrl
                               ? `bg-white/15 ${gp.border} text-white shadow-md`
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <span
@@ -1836,9 +1836,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Custom Background Image URL (https://...) or upload below"
                       value={customBgUrl}
                       onChange={(e) => setCustomBgUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload BG</span>
                       <input
@@ -1867,8 +1867,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setBgSize(bs.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             bgSize === bs.id
-                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-md shadow-[#8083ff]/10"
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              ? "bg-emerald-600/15 border-emerald-500 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 shadow-md shadow-[#8083ff]/10"
+                              : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <div className="text-xs font-bold">{bs.label}</div>
@@ -1882,13 +1882,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 {/* 3. Live Real-Time Card Preview */}
                 <div className="pt-2 border-t border-slate-200 dark:border-white/10">
                   <label className="block text-[11px] font-bold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-1.5">
-                    <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Maximize2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Live Storefront Card Preview</span>
                   </label>
-                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
+                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
                     <div
                       className={`relative h-36 w-full p-4 flex flex-col justify-between overflow-hidden ${
-                        !customBgUrl ? `bg-gradient-to-br ${bannerGradient}` : "bg-slate-50 dark:bg-[#0d0f1a]"
+                        !customBgUrl ? `bg-gradient-to-br ${bannerGradient}` : "bg-slate-50 dark:bg-[#08100c]"
                       }`}
                       style={
                         customBgUrl
@@ -1905,11 +1905,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-50 dark:from-[#0d0f1a] via-black/40 to-black/30 pointer-events-none" />
                       )}
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-50/80 dark:bg-[#0d0f1a]/80 text-blue-600 dark:text-blue-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-50/80 dark:bg-[#08100c]/80 text-emerald-600 dark:text-emerald-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
                           {category}
                         </span>
                         {badge && badge !== "None" && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-600 text-white">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-600 text-white">
                             {badge}
                           </span>
                         )}
@@ -1920,21 +1920,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           type={iconType}
                           customLogoUrl={customLogoUrl}
                           logoSize={logoSize}
-                          className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
+                          className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 p-1"
                           size={24}
                         />
-                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#0d0f1a]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#08100c]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
                           ⚡ Instant
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-white dark:bg-[#131624] border-t border-slate-200 dark:border-white/10 space-y-1">
+                    <div className="p-3 bg-white dark:bg-[#0c1410] border-t border-slate-200 dark:border-white/10 space-y-1">
                       <div className="text-xs font-black text-slate-900 dark:text-slate-100 truncate">
                         {name.trim() || "Product Title Example"}
                       </div>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-black text-blue-600 dark:text-blue-400 font-mono">
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono">
                           ₹{price || "199"}
                         </span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -1952,7 +1952,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Custom Options / Credentials Selection */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                     Select Custom Options / Credential Fields to Deliver
@@ -1963,42 +1963,42 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#0c1410] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includeId}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includeId: e.target.checked })}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>Account ID / Login</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#0c1410] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includePassword}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includePassword: e.target.checked })}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>Password</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#0c1410] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includeKey}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includeKey: e.target.checked })}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>License Key</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#131624] text-slate-900 dark:text-slate-100 transition-colors">
+                  <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:bg-white dark:bg-[#0c1410] text-slate-900 dark:text-slate-100 transition-colors">
                     <input
                       type="checkbox"
                       checked={fieldOptions.includePin}
                       onChange={(e) => setFieldOptions({ ...fieldOptions, includePin: e.target.checked })}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>PIN / 2FA</span>
                   </label>
@@ -2021,12 +2021,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           handleAddCustomOption();
                         }
                       }}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomOption}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
                     >
                       + Add Option
                     </button>
@@ -2038,7 +2038,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {customOptionNames.map((optName) => (
                         <span
                           key={optName}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600/15 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400 text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/15 border border-emerald-500/30 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold"
                         >
                           <span>{optName}</span>
                           <button
@@ -2057,7 +2057,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Add Initial Stock Credentials */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                     Add Initial Stock Credentials ({inventoryList.length} items ready)
@@ -2065,7 +2065,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <button
                     type="button"
                     onClick={() => setBulkMode(!bulkMode)}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer font-mono"
+                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-bold cursor-pointer font-mono"
                   >
                     {bulkMode ? "Switch to Form Mode" : "Bulk Paste Mode (ID:PASS)"}
                   </button>
@@ -2073,21 +2073,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {bulkMode ? (
                   <div className="space-y-3">
-                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                             Paste Multiple Accounts or Keys
                           </span>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Put 1 item per line (e.g. <code className="text-blue-600 dark:text-blue-400">email:password</code>, <code className="text-blue-600 dark:text-blue-400">email:password:2fa</code>, or a <code className="text-blue-600 dark:text-blue-400">LICENSE-KEY</code>).
+                            Put 1 item per line (e.g. <code className="text-emerald-600 dark:text-emerald-400">email:password</code>, <code className="text-emerald-600 dark:text-emerald-400">email:password:2fa</code>, or a <code className="text-emerald-600 dark:text-emerald-400">LICENSE-KEY</code>).
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleInsertSample("userpass", "create")}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] hover:bg-blue-50 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#0c1410] hover:bg-emerald-50 dark:hover:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                           >
                             Insert Example
                           </button>
@@ -2098,7 +2098,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 setBulkStockText("");
                                 setCreateBulkError("");
                               }}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#0c1410] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                             >
                               Clear
                             </button>
@@ -2114,7 +2114,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           setBulkStockText(e.target.value);
                           if (createBulkError) setCreateBulkError("");
                         }}
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-y leading-relaxed"
+                        className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 resize-y leading-relaxed"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -2126,7 +2126,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               setCreateBulkDedup(!createBulkDedup);
                               setCreateBulkError("");
                             }}
-                            className="w-3.5 h-3.5 rounded accent-blue-600"
+                            className="w-3.5 h-3.5 rounded accent-emerald-600"
                           />
                           <span>Skip duplicates automatically</span>
                         </label>
@@ -2145,7 +2145,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               <button
                                 type="button"
                                 onClick={() => setCreateBulkPreviewExpanded(!createBulkPreviewExpanded)}
-                                className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                                className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
                               >
                                 {createBulkPreviewExpanded ? "Hide Preview" : "Preview"}
                               </button>
@@ -2156,13 +2156,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     </div>
 
                     {bulkStockText.trim() && createBulkPreviewExpanded && createBulkParsed.preview.length > 0 && (
-                      <div className="p-3 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5 max-h-44 overflow-y-auto">
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1.5 max-h-44 overflow-y-auto">
                         <div className="flex items-center justify-between pb-1.5 text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-white/10">
                           <span className="font-semibold">Preview ({createBulkParsed.preview.length})</span>
                           <button
                             type="button"
                             onClick={() => setShowCreateBulkPasswords(!showCreateBulkPasswords)}
-                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                           >
                             {showCreateBulkPasswords ? "Hide Passwords" : "Show Passwords"}
                           </button>
@@ -2177,7 +2177,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                                   : isSkipped
                                   ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 opacity-75"
-                                  : "bg-slate-50 dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
+                                  : "bg-slate-50 dark:bg-[#0c1410] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
                               }`}
                             >
                               <span className="truncate flex-1 min-w-0 text-[11px]">
@@ -2190,7 +2190,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                         · {showCreateBulkPasswords ? p.item.password : "••••••"}
                                       </span>
                                     )}
-                                    {p.item.token && <span className="text-blue-600 dark:text-blue-400 ml-2">· {p.item.token}</span>}
+                                    {p.item.token && <span className="text-emerald-600 dark:text-emerald-400 ml-2">· {p.item.token}</span>}
                                   </>
                                 ) : (
                                   <span>Invalid line: {p.raw}</span>
@@ -2225,7 +2225,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       type="button"
                       onClick={handleParseBulk}
                       disabled={createBulkParsed.validCount === 0}
-                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shadow-sm"
                     >
                       Add {createBulkParsed.validCount} Account{createBulkParsed.validCount === 1 ? "" : "s"} to Product
                     </button>
@@ -2241,7 +2241,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             placeholder="e.g. user_account_01"
                             value={stockInputId}
                             onChange={(e) => setStockInputId(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                           />
                         </div>
                       )}
@@ -2253,7 +2253,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             placeholder="Account Password"
                             value={stockInputPass}
                             onChange={(e) => setStockInputPass(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                           />
                         </div>
                       )}
@@ -2265,7 +2265,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             placeholder="XXXX-YYYY-ZZZZ"
                             value={stockInputKey}
                             onChange={(e) => setStockInputKey(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                           />
                         </div>
                       )}
@@ -2277,14 +2277,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             placeholder="PIN or 2FA code"
                             value={stockInputPin}
                             onChange={(e) => setStockInputPin(e.target.value)}
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                           />
                         </div>
                       )}
                       {/* Render inputs for EVERY custom option! */}
                       {customOptionNames.map((optName) => (
                         <div key={optName}>
-                          <label className="block text-[10px] text-blue-600 dark:text-blue-400 uppercase font-bold mb-0.5">
+                          <label className="block text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-bold mb-0.5">
                             {optName}
                           </label>
                           <input
@@ -2297,7 +2297,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 [optName]: e.target.value,
                               })
                             }
-                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                            className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                           />
                         </div>
                       ))}
@@ -2314,9 +2314,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {/* Display added items in batch (Responsive container that never overflows) */}
                 {inventoryList.length > 0 && (
-                  <div className="space-y-1.5 p-2.5 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10 text-[11px] font-mono">
+                  <div className="space-y-1.5 p-2.5 bg-slate-50 dark:bg-[#08100c] rounded-xl border border-slate-200 dark:border-white/10 text-[11px] font-mono">
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/60 dark:border-white/10 px-0.5">
-                      <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                      <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                         <span>📦</span>
                         <span>Pending Stock Batch ({inventoryList.length} accounts ready)</span>
                       </span>
@@ -2332,16 +2332,16 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {inventoryList.map((item, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 min-w-0"
+                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 min-w-0"
                         >
                           <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
-                            <span className="px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold text-[10px] shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] shrink-0">
                               #{idx + 1}
                             </span>
                             {Object.entries(item).map(([k, v]) => (
                               <span
                                 key={k}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-[#0d0f1a] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-[10px] max-w-full truncate"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-50 dark:bg-[#08100c] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10 text-[10px] max-w-full truncate"
                               >
                                 <span className="text-slate-500 dark:text-slate-400 uppercase text-[9px] font-semibold">{k}:</span>
                                 <span className="font-bold truncate select-all">{v}</span>
@@ -2371,7 +2371,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   placeholder="e.g. Ultra HD 4K streaming key with private PIN profile."
                   value={shortDescription}
                   onChange={(e) => setShortDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                 />
               </div>
 
@@ -2392,7 +2392,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50 transition-all"
+                  className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white font-black text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50 transition-all"
                 >
                   {submitting ? "Publishing Product to Store..." : "Publish Product to Trinitymart Store"}
                 </button>
@@ -2407,7 +2407,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-5">
           <div onClick={() => setIsStockModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
 
-          <div className="relative w-full max-w-3xl bg-white dark:bg-[#131624] rounded-2xl p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[92vh] overflow-y-auto space-y-5 text-slate-900 dark:text-slate-100">
+          <div className="relative w-full max-w-3xl bg-white dark:bg-[#0c1410] rounded-2xl p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[92vh] overflow-y-auto space-y-5 text-slate-900 dark:text-slate-100">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-white/10 gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -2415,7 +2415,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   type={targetProduct.iconType}
                   customLogoUrl={targetProduct.customLogoUrl}
                   logoSize={targetProduct.logoSize}
-                  className="w-11 h-11 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
+                  className="w-11 h-11 shrink-0 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 p-1"
                   size={22}
                 />
                 <div className="min-w-0">
@@ -2440,21 +2440,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
               <button
                 onClick={() => setIsStockModalOpen(false)}
-                className="p-1.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
               >
                 ✕
               </button>
             </div>
 
             {/* Navigation Tabs inside Stock Modal */}
-            <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+            <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setStockModalTab("view")}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   stockModalTab === "view"
-                    ? "bg-blue-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                    ? "bg-emerald-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                 }`}
               >
                 <span>📋 Available Credentials</span>
@@ -2468,8 +2468,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 onClick={() => setStockModalTab("add")}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   stockModalTab === "add"
-                    ? "bg-blue-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                    ? "bg-emerald-600 text-white shadow-md shadow-[#8083ff]/20 font-black"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -2490,7 +2490,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         placeholder="Search by ID, username, token, or PIN…"
                         value={stockSearchQuery}
                         onChange={(e) => setStockSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                        className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                       />
                     </div>
 
@@ -2507,7 +2507,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       <button
                         type="button"
                         onClick={handleCopyAllCredentials}
-                        className="px-3 py-2 text-xs font-bold rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-400 transition-all cursor-pointer flex items-center gap-1.5"
+                        className="px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/30 dark:border-emerald-400/30 text-emerald-600 dark:text-emerald-400 transition-all cursor-pointer flex items-center gap-1.5"
                       >
                         {copiedStockId === "all-credentials" ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>{copiedStockId === "all-credentials" ? "Copied All!" : "Copy All (ID:PASS)"}</span>
@@ -2518,8 +2518,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {/* Empty State */}
                 {(!targetProduct.inventory || targetProduct.inventory.length === 0) && (
-                  <div className="text-center py-10 px-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-600/10 border border-blue-500/20 dark:border-blue-400/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-xl">
+                  <div className="text-center py-10 px-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-600/10 border border-emerald-500/20 dark:border-emerald-400/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-xl">
                       📦
                     </div>
                     <div className="space-y-1">
@@ -2533,7 +2533,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <button
                       type="button"
                       onClick={() => setStockModalTab("add")}
-                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-xs shadow-lg shadow-[#8083ff]/25 cursor-pointer transition-all"
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white font-black text-xs shadow-lg shadow-[#8083ff]/25 cursor-pointer transition-all"
                     >
                       ➕ Add First Account ID &amp; Password
                     </button>
@@ -2564,14 +2564,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             key={item.id || idx}
                             className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
                               isClaimed
-                                ? "bg-slate-50/50 dark:bg-[#0d0f1a]/50 border-slate-200/50 dark:border-white/10 opacity-60"
-                                : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 hover:border-[#3b3f49]"
+                                ? "bg-slate-50/50 dark:bg-[#08100c]/50 border-slate-200/50 dark:border-white/10 opacity-60"
+                                : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 hover:border-[#3b3f49]"
                             }`}
                           >
                             {/* Card Top: Index, Status, Added At, Delete Button */}
                             <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10 text-xs">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-600/10 px-2 py-0.5 rounded-lg border border-blue-500/20 dark:border-blue-400/20 text-[10px]">
+                                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-600/10 px-2 py-0.5 rounded-lg border border-emerald-500/20 dark:border-emerald-400/20 text-[10px]">
                                   #{idx + 1}
                                 </span>
                                 <span
@@ -2611,9 +2611,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
                               {/* Account ID / Username */}
                               {accountId && (
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    <User className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <div className="min-w-0">
                                       <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         Account ID / Login
@@ -2626,7 +2626,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(accountId, `id-${item.id}`)}
-                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy Account ID"
                                   >
                                     {copiedStockId === `id-${item.id}` ? (
@@ -2640,9 +2640,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* Password */}
                               {password && (
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <div className="min-w-0">
                                       <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         Password
@@ -2656,7 +2656,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     <button
                                       type="button"
                                       onClick={() => toggleRevealStockPassword(item.id)}
-                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
+                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
                                       title={isPwdRevealed ? "Hide Password" : "Show Password"}
                                     >
                                       {isPwdRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -2664,7 +2664,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     <button
                                       type="button"
                                       onClick={() => copyStockValue(password, `pwd-${item.id}`)}
-                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
+                                      className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer"
                                       title="Copy Password"
                                     >
                                       {copiedStockId === `pwd-${item.id}` ? (
@@ -2679,14 +2679,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* License Key / Token */}
                               {token && (
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
-                                    <Key className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    <Key className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <div className="min-w-0">
                                       <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                         License Key / Code
                                       </span>
-                                      <span className="text-blue-600 dark:text-blue-400 font-bold truncate block select-all">
+                                      <span className="text-emerald-600 dark:text-emerald-400 font-bold truncate block select-all">
                                         {token}
                                       </span>
                                     </div>
@@ -2694,7 +2694,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(token, `tok-${item.id}`)}
-                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy Key"
                                   >
                                     {copiedStockId === `tok-${item.id}` ? (
@@ -2708,7 +2708,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                               {/* 2FA / PIN */}
                               {pin && (
-                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                   <div className="min-w-0 flex items-center gap-1.5">
                                     <Shield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                     <div className="min-w-0">
@@ -2723,7 +2723,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                   <button
                                     type="button"
                                     onClick={() => copyStockValue(pin, `pin-${item.id}`)}
-                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                                    className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                     title="Copy PIN"
                                   >
                                     {copiedStockId === `pin-${item.id}` ? (
@@ -2742,7 +2742,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     return null;
                                   }
                                   return (
-                                    <div key={k} className="p-2.5 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
+                                    <div key={k} className="p-2.5 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                                       <div className="min-w-0">
                                         <span className="text-[9px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-sans">
                                           {k}
@@ -2754,7 +2754,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                       <button
                                         type="button"
                                         onClick={() => copyStockValue(String(v), `custom-${item.id}-${k}`)}
-                                        className="p-1 rounded-md bg-slate-50 dark:bg-[#0d0f1a] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
+                                        className="p-1 rounded-md bg-slate-50 dark:bg-[#08100c] hover:bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 transition-colors cursor-pointer shrink-0"
                                       >
                                         {copiedStockId === `custom-${item.id}-${k}` ? (
                                           <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
@@ -2778,7 +2778,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
             {stockModalTab === "add" && (
               <form onSubmit={handleSaveStockToDatabase} className="space-y-4">
                 {/* Switcher: Single vs Bulk Paste */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">Input Mode</span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
@@ -2788,7 +2788,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <button
                     type="button"
                     onClick={() => setStockBulkMode(!stockBulkMode)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold hover:bg-blue-600 hover:text-white transition-all cursor-pointer font-mono"
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-bold hover:bg-emerald-600 hover:text-white transition-all cursor-pointer font-mono"
                   >
                     {stockBulkMode ? "Switch to Form Mode" : "⚡ Switch to Bulk Paste Mode"}
                   </button>
@@ -2796,21 +2796,21 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {stockBulkMode ? (
                   <div className="space-y-3">
-                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <label className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
                             Paste Multiple Accounts or Keys
                           </label>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            One per line — e.g. <code className="text-blue-600 dark:text-blue-400">email:password</code>, <code className="text-blue-600 dark:text-blue-400">email:password:2fa</code>, or a <code className="text-blue-600 dark:text-blue-400">LICENSE-KEY</code>.
+                            One per line — e.g. <code className="text-emerald-600 dark:text-emerald-400">email:password</code>, <code className="text-emerald-600 dark:text-emerald-400">email:password:2fa</code>, or a <code className="text-emerald-600 dark:text-emerald-400">LICENSE-KEY</code>.
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleInsertSample("userpass", "stock")}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] hover:bg-blue-50 dark:hover:bg-white/10 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#0c1410] hover:bg-emerald-50 dark:hover:bg-white/10 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                           >
                             Insert Example
                           </button>
@@ -2821,7 +2821,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                 setStockBulkText("");
                                 setStockBulkError("");
                               }}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#131624] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#0c1410] text-slate-500 dark:text-slate-400 hover:text-rose-600 border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
                             >
                               Clear
                             </button>
@@ -2837,7 +2837,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           setStockBulkText(e.target.value);
                           if (stockBulkError) setStockBulkError("");
                         }}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-blue-500 resize-y leading-relaxed"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 resize-y leading-relaxed"
                       />
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -2849,7 +2849,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               setStockBulkDedup(!stockBulkDedup);
                               setStockBulkError("");
                             }}
-                            className="w-3.5 h-3.5 rounded accent-blue-600"
+                            className="w-3.5 h-3.5 rounded accent-emerald-600"
                           />
                           <span>Skip duplicates already in stock</span>
                         </label>
@@ -2873,7 +2873,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               <button
                                 type="button"
                                 onClick={() => setStockBulkPreviewExpanded(!stockBulkPreviewExpanded)}
-                                className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                                className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
                               >
                                 {stockBulkPreviewExpanded ? "Hide Preview" : "Show Preview"}
                               </button>
@@ -2884,7 +2884,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     </div>
 
                     {stockBulkText.trim() && stockBulkPreviewExpanded && stockBulkParsed.preview.length > 0 && (
-                      <div className="p-3 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-1.5">
+                      <div className="p-3 rounded-xl bg-white dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-1.5">
                         <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
                             Preview ({stockBulkParsed.preview.length})
@@ -2892,7 +2892,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           <button
                             type="button"
                             onClick={() => setShowBulkPasswords(!showBulkPasswords)}
-                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer flex items-center gap-1"
+                            className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
                           >
                             {showBulkPasswords ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             <span>{showBulkPasswords ? "Hide Passwords" : "Show Passwords"}</span>
@@ -2910,7 +2910,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300"
                                     : isSkipped
                                     ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 opacity-75"
-                                    : "bg-slate-50 dark:bg-[#131624] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
+                                    : "bg-slate-50 dark:bg-[#0c1410] border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100"
                                 }`}
                               >
                                 <span className="truncate flex-1 min-w-0 text-[11px]">
@@ -2924,7 +2924,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                         </span>
                                       )}
                                       {(p.item.token || p.item.key) && (
-                                        <span className="text-blue-600 dark:text-blue-400 ml-2">
+                                        <span className="text-emerald-600 dark:text-emerald-400 ml-2">
                                           · {p.item.token || p.item.key}
                                         </span>
                                       )}
@@ -2976,7 +2976,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         placeholder="e.g. steam_pro_acc10 or buyer@netflix.com"
                         value={singleStockId}
                         onChange={(e) => setSingleStockId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                       />
                     </div>
 
@@ -2990,7 +2990,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="Account password"
                           value={singleStockPass}
                           onChange={(e) => setSingleStockPass(e.target.value)}
-                          className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                          className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                         />
                         <button
                           type="button"
@@ -3012,7 +3012,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="e.g. STEAM-XXXX-YYYY or Activation Token"
                           value={singleStockKey}
                           onChange={(e) => setSingleStockKey(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                         />
                       </div>
 
@@ -3025,7 +3025,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           placeholder="e.g. 1234 or 2FA backup codes"
                           value={singleStockPin}
                           onChange={(e) => setSingleStockPin(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                         />
                       </div>
                     </div>
@@ -3033,7 +3033,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     {/* Render inputs for any Custom Options defined on this product */}
                     {stockModalCustomFields.length > 0 && (
                       <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
-                        <label className="block text-xs font-bold text-blue-600 dark:text-blue-400">
+                        <label className="block text-xs font-bold text-emerald-600 dark:text-emerald-400">
                           Custom Product Options ({stockModalCustomFields.length})
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3052,7 +3052,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                                     [optName]: e.target.value,
                                   })
                                 }
-                                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                               />
                             </div>
                           ))}
@@ -3081,7 +3081,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               }
                             }
                           }}
-                          className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                          className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                         />
                         <button
                           type="button"
@@ -3092,7 +3092,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                               setNewStockModalCustomOption("");
                             }
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-bold transition-all cursor-pointer shrink-0"
                         >
                           + Add Field
                         </button>
@@ -3105,7 +3105,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <button
                     type="submit"
                     disabled={addingStock || (stockBulkMode && stockBulkParsed.validCount === 0)}
-                    className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-black text-xs shadow-xl shadow-[#8083ff]/25 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 transition-all font-mono"
+                    className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white font-black text-xs shadow-xl shadow-[#8083ff]/25 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 transition-all font-mono"
                   >
                     {addingStock ? (
                       <>
@@ -3135,14 +3135,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
       {isEditModalOpen && editingProduct && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setIsEditModalOpen(false)} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
-          <div className="relative w-full max-w-2xl bg-white dark:bg-[#131624] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#0c1410] rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 z-10 max-h-[90vh] overflow-y-auto space-y-6 text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <ProductIcon
                   type={editIconType}
                   customLogoUrl={editCustomLogoUrl}
                   logoSize={editLogoSize}
-                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 p-1"
+                  className="w-10 h-10 shrink-0 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 p-1"
                   size={20}
                 />
                 <div>
@@ -3162,7 +3162,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                 />
               </div>
 
@@ -3173,7 +3173,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <select
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="Streaming">Streaming</option>
                     <option value="Gaming">Gaming</option>
@@ -3188,7 +3188,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <select
                     value={editBadge}
                     onChange={(e) => setEditBadge(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
                   >
                     <option value="None">None</option>
                     <option value="Instant Key">Instant Key</option>
@@ -3218,7 +3218,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     step="any"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                   />
                 </div>
 
@@ -3237,7 +3237,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     step="any"
                     value={editOriginalPrice}
                     onChange={(e) => setEditOriginalPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                   />
                 </div>
 
@@ -3257,7 +3257,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         setEditInStock(false);
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-slate-100 font-mono font-bold focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                   />
                 </div>
               </div>
@@ -3269,7 +3269,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   <select
                     value={editDeliveryType}
                     onChange={(e) => setEditDeliveryType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 cursor-pointer"
                   >
                     <option value="Instant Account ID + Pass">Instant Account ID + Pass (Steam / Netflix)</option>
                     <option value="Instant Activation Key">Instant Activation Key / Code</option>
@@ -3309,15 +3309,15 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   type="text"
                   value={editWarranty}
                   onChange={(e) => setEditWarranty(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                 />
               </div>
 
               {/* Custom Options / Credential Fields to Deliver for Edit Product */}
-              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                    <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
                       Custom Options &amp; Credential Fields to Deliver
                     </span>
                   </div>
@@ -3327,42 +3327,42 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludeId}
                       onChange={(e) => setEditIncludeId(e.target.checked)}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>Account ID / Login</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludePassword}
                       onChange={(e) => setEditIncludePassword(e.target.checked)}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>Password</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludeKey}
                       onChange={(e) => setEditIncludeKey(e.target.checked)}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>License Key</span>
                   </label>
 
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 cursor-pointer hover:border-slate-200 dark:border-white/15 transition-colors">
                     <input
                       type="checkbox"
                       checked={editIncludePin}
                       onChange={(e) => setEditIncludePin(e.target.checked)}
-                      className="rounded accent-blue-600"
+                      className="rounded accent-emerald-600"
                     />
                     <span>PIN / 2FA</span>
                   </label>
@@ -3385,12 +3385,12 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           handleAddEditCustomOption();
                         }
                       }}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                     />
                     <button
                       type="button"
                       onClick={handleAddEditCustomOption}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold transition-all cursor-pointer shrink-0"
+                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold transition-all cursor-pointer shrink-0"
                     >
                       + Add Option
                     </button>
@@ -3402,7 +3402,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       {editCustomOptionsList.map((optName) => (
                         <span
                           key={optName}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-blue-600 dark:text-blue-400 text-xs font-mono font-semibold"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-semibold"
                         >
                           <span>{optName}</span>
                           <button
@@ -3421,11 +3421,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
               </div>
 
               {/* Product Visuals: Custom Logo & Background */}
-              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-4">
+              <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
                   <div className="flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                    <Palette className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
                       Product Visuals: Custom Logo &amp; Background
                     </span>
                   </div>
@@ -3436,7 +3436,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Custom Product Logo / Brand Icon</span>
                     </label>
                     {editCustomLogoUrl && (
@@ -3456,9 +3456,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Image URL (https://...) or upload image file below"
                       value={editCustomLogoUrl}
                       onChange={(e) => setEditCustomLogoUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload File</span>
                       <input
@@ -3479,7 +3479,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                     <label className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mb-1.5">
                       Or select from built-in brand icons:
                     </label>
-                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 dark:bg-[#0d0f1a] rounded-xl border border-slate-200 dark:border-white/10">
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 bg-slate-50 dark:bg-[#08100c] rounded-xl border border-slate-200 dark:border-white/10">
                       {BUILTIN_ICONS.map((icon) => (
                         <button
                           key={icon}
@@ -3490,8 +3490,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold capitalize transition-all cursor-pointer ${
                             editIconType === icon && !editCustomLogoUrl
-                              ? "bg-blue-600 text-white font-bold shadow-md shadow-[#8083ff]/20"
-                              : "bg-white dark:bg-[#131624] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
+                              ? "bg-emerald-600 text-white font-bold shadow-md shadow-[#8083ff]/20"
+                              : "bg-white dark:bg-[#0c1410] hover:bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/10"
                           }`}
                         >
                           {icon}
@@ -3513,8 +3513,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setEditLogoSize(sz.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             editLogoSize === sz.id
-                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-sm"
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              ? "bg-emerald-600/15 border-emerald-500 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                              : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <div className="text-xs font-mono font-bold">{sz.label}</div>
@@ -3529,7 +3529,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Card Background: Custom Image or Gradient Theme</span>
                     </label>
                     {editCustomBgUrl && (
@@ -3559,8 +3559,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           }}
                           className={`flex items-center gap-2 p-2 rounded-xl text-xs font-mono transition-all cursor-pointer ${
                             editBannerGradient === gp.value && !editCustomBgUrl
-                              ? `bg-slate-100 dark:bg-white/10 border border-blue-500 dark:border-blue-400 text-slate-900 dark:text-slate-100 shadow-sm`
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              ? `bg-slate-100 dark:bg-white/10 border border-emerald-500 dark:border-emerald-400 text-slate-900 dark:text-slate-100 shadow-sm`
+                              : "bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <span
@@ -3579,9 +3579,9 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                       placeholder="Paste Custom Background Image URL (https://...) or upload below"
                       value={editCustomBgUrl}
                       onChange={(e) => setEditCustomBgUrl(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 dark:border-blue-400 font-mono"
+                      className="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 font-mono"
                     />
-                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+                    <label className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:bg-white/15 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-white/15 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload BG</span>
                       <input
@@ -3610,8 +3610,8 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           onClick={() => setEditBgSize(bs.id)}
                           className={`p-2 rounded-xl text-left border transition-all cursor-pointer ${
                             editBgSize === bs.id
-                              ? "bg-blue-600/15 border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 shadow-sm"
-                              : "bg-slate-50 dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#131624]"
+                              ? "bg-emerald-600/15 border-emerald-500 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                              : "bg-slate-50 dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-white dark:bg-[#0c1410]"
                           }`}
                         >
                           <div className="text-xs font-mono font-bold">{bs.label}</div>
@@ -3624,14 +3624,14 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
 
                 {/* 3. Live Real-Time Card Preview */}
                 <div className="pt-2 border-t border-slate-200 dark:border-white/10">
-                  <label className="block text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400 mb-2 flex items-center gap-1.5">
+                  <label className="block text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-1.5">
                     <Maximize2 className="w-3.5 h-3.5" />
                     <span>Live Storefront Card Preview</span>
                   </label>
-                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
+                  <div className="w-full max-w-xs mx-auto rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 overflow-hidden shadow-xl">
                     <div
                       className={`relative h-36 w-full p-4 flex flex-col justify-between overflow-hidden ${
-                        !editCustomBgUrl ? `bg-gradient-to-br ${editBannerGradient}` : "bg-white dark:bg-[#131624]"
+                        !editCustomBgUrl ? `bg-gradient-to-br ${editBannerGradient}` : "bg-white dark:bg-[#0c1410]"
                       }`}
                       style={
                         editCustomBgUrl
@@ -3648,11 +3648,11 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                         <div className="absolute inset-0 bg-gradient-to-t from-[#181c24] via-black/40 to-black/30 pointer-events-none" />
                       )}
                       <div className="relative z-10 flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-50/80 dark:bg-[#0d0f1a]/80 text-blue-600 dark:text-blue-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-slate-50/80 dark:bg-[#08100c]/80 text-emerald-600 dark:text-emerald-400 backdrop-blur-md border border-slate-200 dark:border-white/10">
                           {editCategory}
                         </span>
                         {editBadge && editBadge !== "None" && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-blue-600 text-white">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-emerald-600 text-white">
                             {editBadge}
                           </span>
                         )}
@@ -3666,13 +3666,13 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                           className="w-12 h-12"
                           size={24}
                         />
-                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#0d0f1a]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-bold">
+                        <div className="px-2 py-0.5 rounded-lg bg-slate-50/80 dark:bg-[#08100c]/80 backdrop-blur-md border border-slate-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-bold">
                           ⚡ Instant
                         </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-white dark:bg-[#131624] border-t border-slate-200 dark:border-white/10 space-y-1">
+                    <div className="p-3 bg-white dark:bg-[#0c1410] border-t border-slate-200 dark:border-white/10 space-y-1">
                       <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {editName.trim() || "Product Title Example"}
                       </div>
@@ -3698,7 +3698,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   type="text"
                   value={editShortDescription}
                   onChange={(e) => setEditShortDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400"
                 />
               </div>
 
@@ -3709,7 +3709,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                   rows={3}
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 dark:border-blue-400 resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500 dark:border-emerald-400 resize-none"
                 />
               </div>
 
@@ -3730,7 +3730,7 @@ export function AdminProductsManager({ adminPassword }: AdminProductsManagerProp
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white hover:text-white font-mono font-bold text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50"
+                  className="w-full py-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white font-mono font-bold text-sm shadow-xl shadow-[#8083ff]/20 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? "Saving Changes to Database..." : "Save Product Changes to Database"}
                 </button>

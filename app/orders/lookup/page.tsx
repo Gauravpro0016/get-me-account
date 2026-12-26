@@ -335,35 +335,31 @@ function OrderLookupContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 py-10 px-4 sm:px-6 lg:px-8 transition-colors duration-300">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#f8fbf9] dark:bg-[#060b09] text-zinc-900 dark:text-zinc-100 py-10 px-4 sm:px-6 transition-colors">
+      <div className="max-w-4xl mx-auto space-y-6">
         {/* Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-pink-400 transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Home</span>
+            <span>Back to home</span>
           </Link>
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>SSL Protected Order Portal</span>
-          </div>
         </div>
 
-        {/* Hero Header */}
-        <div className="text-center space-y-3">
-          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            Track Your Order &amp; Credentials
+        {/* Header */}
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950 dark:text-white">
+            Track Order
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
-            Enter your Order ID (e.g. <span className="font-mono font-bold text-blue-700 dark:text-cyan-400">ORD-...</span>) or email address to check real-time payment confirmation and access your keys safely.
+          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+            Enter your Order ID (e.g. <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-200">ORD-...</span>), TxHash, or email address to check live payment status and access credentials.
           </p>
         </div>
 
         {/* Search Input Box */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 shadow-sm">
+        <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 shadow-sm">
           <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -372,13 +368,13 @@ function OrderLookupContent() {
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
                 placeholder="Enter Order ID or Email address..."
-                className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 focus:border-blue-500 focus:bg-white dark:focus:bg-[#0d0f1a] rounded-xl text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+                className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 focus:border-emerald-500 focus:bg-white dark:focus:bg-[#08100c] rounded-xl text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-all shadow-sm disabled:opacity-50 cursor-pointer shrink-0 flex items-center justify-center gap-2"
+              className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm disabled:opacity-50 cursor-pointer shrink-0 flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -413,11 +409,11 @@ function OrderLookupContent() {
                 <div
                   key={ord.orderId}
                   onClick={() => setOrder(ord)}
-                  className="p-4 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 hover:border-blue-300 dark:hover:border-blue-500/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+                  className="p-4 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 hover:border-blue-300 dark:hover:border-emerald-500/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="font-bold text-blue-700 dark:text-blue-400">#{ord.orderId}</span>
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">#{ord.orderId}</span>
                       <span className="text-slate-400">•</span>
                       <span className="text-slate-500 dark:text-slate-400">
                         {new Date(ord.createdAt).toLocaleDateString()}
@@ -460,17 +456,17 @@ function OrderLookupContent() {
               <button
                 type="button"
                 onClick={() => setOrder(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 &larr; Back to all orders
               </button>
             )}
 
-            <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-6 shadow-sm">
+            <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-6 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-mono text-lg font-extrabold text-blue-700 dark:text-blue-400">
+                    <span className="font-mono text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
                       #{order.orderId}
                     </span>
                     <button
@@ -526,12 +522,12 @@ function OrderLookupContent() {
 
               {/* Milestones */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-1">
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">1. Order Placed</span>
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Recorded</span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-1">
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">2. Payment</span>
                   {order.status === "confirmed" ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
@@ -542,7 +538,7 @@ function OrderLookupContent() {
                     {order.status === "confirmed" ? "Verified" : "Pending"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-1">
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">3. Delivery</span>
                   {order.status === "confirmed" ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
@@ -553,10 +549,10 @@ function OrderLookupContent() {
                     {order.status === "confirmed" ? "Assigned" : "Queued"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-1">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-1">
                   <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">4. Email Copy</span>
                   {order.emailOpened || order.emailStatus === "sent" ? (
-                    <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400 mx-auto" />
+                    <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   ) : (
                     <Clock className="w-4 h-4 text-slate-400 mx-auto" />
                   )}
@@ -568,30 +564,30 @@ function OrderLookupContent() {
 
               {/* Order Key Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Product</span>
                   <span className="font-bold text-slate-900 dark:text-white text-sm block truncate">
                     {order.productName || "Digital Key"}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">Qty: {order.quantity || 1}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Amount Paid</span>
                   <span className="font-bold text-emerald-700 dark:text-emerald-400 text-base block">₹{order.amount}</span>
                   <span className="text-slate-500 dark:text-slate-400">
                     ~${((Number(order.amount) || 0) * (APP_CONFIG.inrToUsdRate || 0.01)).toFixed(2)} USD
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Method</span>
-                  <span className="font-bold text-blue-700 dark:text-blue-400 text-sm block uppercase">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm block uppercase">
                     {order.paymentMethod === "crypto" ? "Crypto (Atlos)" : "UPI Gateway"}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400 truncate block">
                     {order.utr ? `Ref: ${order.utr}` : "Awaiting confirmation"}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                   <span className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-bold block mb-1">Email</span>
                   <span className="font-bold text-slate-900 dark:text-white text-xs block truncate select-all">
                     {order.email}
@@ -602,7 +598,7 @@ function OrderLookupContent() {
             </div>
 
             {order.status === "confirmed" && (
-              <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 shadow-sm">
+              <div className="p-5 sm:p-7 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-4 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                   <div className="space-y-1">
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
@@ -625,7 +621,7 @@ function OrderLookupContent() {
                       type="button"
                       onClick={() => handleResendCredentials(order)}
                       disabled={resendingEmail}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-blue-500/15 hover:bg-emerald-100 dark:hover:bg-blue-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Mail className="w-3.5 h-3.5" />
                       <span>{resendingEmail ? "Sending…" : "Resend Email"}</span>
@@ -647,8 +643,8 @@ function OrderLookupContent() {
 
                 <div className="space-y-3">
                   {(order.deliveredCredentials || []).length === 0 ? (
-                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 text-center space-y-3">
-                      <ShieldCheck className="w-8 h-8 text-blue-600 dark:text-blue-400 mx-auto" />
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 text-center space-y-3">
+                      <ShieldCheck className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
                       {order.gatewayVerifiedOnly ? (
                         <>
                           <div className="space-y-1">
@@ -661,7 +657,7 @@ function OrderLookupContent() {
                           </div>
                           <Link
                             href="/support"
-                            className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-2"
+                            className="px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-2"
                           >
                             <LifeBuoy className="w-4 h-4" />
                             <span>Contact Support</span>
@@ -679,7 +675,7 @@ function OrderLookupContent() {
                             type="button"
                             onClick={() => handleResendCredentials(order)}
                             disabled={resendingEmail}
-                            className="px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                            className="px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                           >
                             <Mail className="w-4 h-4" />
                             <span>{resendingEmail ? "Sending..." : `Send Copy to ${order.email}`}</span>
@@ -696,10 +692,10 @@ function OrderLookupContent() {
                       return (
                         <div
                           key={cIdx}
-                          className="p-4 rounded-xl bg-slate-50 dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10 space-y-2.5 font-mono text-xs"
+                          className="p-4 rounded-xl bg-slate-50 dark:bg-[#08100c] border border-slate-200 dark:border-white/10 space-y-2.5 font-mono text-xs"
                         >
                           <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-2">
-                            <span className="font-bold text-blue-700 dark:text-blue-400 uppercase text-[11px]">
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400 uppercase text-[11px]">
                               Unit #{cIdx + 1}
                             </span>
                             <button
@@ -761,7 +757,7 @@ function OrderLookupContent() {
                           {cred.token && (
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-slate-500 dark:text-slate-400 text-[11px] w-20 shrink-0">Token / Key:</span>
-                              <span className="text-blue-700 dark:text-blue-400 font-semibold truncate select-all flex-1">
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold truncate select-all flex-1">
                                 {cred.token}
                               </span>
                               <button
@@ -812,21 +808,21 @@ function OrderLookupContent() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-slate-200 dark:border-white/10">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#08100c] border border-slate-200 dark:border-white/10">
                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">Cart Value</span>
                     <span className="text-base font-black text-slate-900 dark:text-white">₹{order.expectedAmount || order.amount}</span>
                     {order.expectedUsd !== undefined && (
                       <span className="block text-[11px] text-slate-500 dark:text-slate-400">${order.expectedUsd} USD</span>
                     )}
                   </div>
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-emerald-200 dark:border-emerald-500/30">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#08100c] border border-emerald-200 dark:border-emerald-500/30">
                     <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">Amount Received</span>
                     <span className="text-base font-black text-emerald-700 dark:text-emerald-300">₹{order.paidAmount ?? 0}</span>
                     {order.paidUsd !== undefined && (
                       <span className="block text-[11px] text-emerald-600 dark:text-emerald-400">${order.paidUsd} USD</span>
                     )}
                   </div>
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d0f1a] border border-rose-300 dark:border-rose-500/40">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-[#08100c] border border-rose-300 dark:border-rose-500/40">
                     <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">Pay This More Amount</span>
                     <span className="text-lg font-black text-rose-700 dark:text-rose-300">₹{order.remainingAmount ?? 0}</span>
                     {order.remainingUsd !== undefined && (
@@ -836,7 +832,7 @@ function OrderLookupContent() {
                 </div>
 
                 {topupSession ? (
-                  <div className="p-5 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 space-y-4 text-center">
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 space-y-4 text-center">
                     <p className="text-xs font-bold text-slate-900 dark:text-white">
                       Balance Order #{topupSession.order_id} • Pay{" "}
                       {topupSession.method === "crypto"
@@ -852,7 +848,7 @@ function OrderLookupContent() {
                     {topupSession.upi_intent && (
                       <a
                         href={topupSession.upi_intent}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                       >
                         Open UPI App to Pay ₹{topupSession.amount_inr}
                       </a>
@@ -869,8 +865,8 @@ function OrderLookupContent() {
                         onClick={() => setTopupMethod("upi")}
                         className={`py-2.5 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
                           topupMethod === "upi"
-                            ? "bg-blue-600 border-blue-600 text-white"
-                            : "bg-white dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                            ? "bg-emerald-600 border-blue-600 text-white"
+                            : "bg-white dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
                         }`}
                       >
                         Pay Remaining via UPI (₹{order.remainingAmount ?? order.amount})
@@ -881,7 +877,7 @@ function OrderLookupContent() {
                         className={`py-2.5 px-4 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
                           topupMethod === "crypto"
                             ? "bg-emerald-600 border-emerald-600 text-white"
-                            : "bg-white dark:bg-[#0d0f1a] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
+                            : "bg-white dark:bg-[#08100c] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200"
                         }`}
                       >
                         Pay Remaining via Crypto ($
@@ -954,7 +950,7 @@ function OrderLookupContent() {
         )}
 
         {/* Footer Support Card */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-[#131624] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-xs">
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#0c1410] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-xs">
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">
               Need help finding your order or activation?
@@ -965,7 +961,7 @@ function OrderLookupContent() {
           </div>
           <Link
             href="/support"
-            className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-2 shrink-0"
+            className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center gap-2 shrink-0"
           >
             <LifeBuoy className="w-4 h-4" />
             <span>Visit Support Center</span>
@@ -980,7 +976,7 @@ export default function OrderLookupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#f8fafc] dark:bg-[#090910] flex items-center justify-center text-slate-500 dark:text-slate-400 text-sm">
+        <div className="min-h-screen bg-[#f8fbf9] dark:bg-[#060b09] flex items-center justify-center text-slate-500 dark:text-slate-400 text-sm">
           Loading Order Lookup Portal…
         </div>
       }

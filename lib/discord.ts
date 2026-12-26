@@ -97,6 +97,22 @@ export const DISCORD_CONFIG_KEY = "trinitymart_discord_config";
 export interface DiscordConfig {
   salesWebhookUrl?: string;
   restockWebhookUrl?: string;
+  inviteUrl?: string;
+}
+
+export async function getDiscordInviteLink(): Promise<string> {
+  try {
+    const dbConfig = await mongoStore.get<DiscordConfig>(DISCORD_CONFIG_KEY);
+    if (dbConfig?.inviteUrl && dbConfig.inviteUrl.trim().startsWith("http")) {
+      return dbConfig.inviteUrl.trim();
+    }
+  } catch {}
+  return (
+    process.env.DISCORD_LINK ||
+    process.env.NEXT_PUBLIC_DISCORD_LINK ||
+    readEnvLocalValue("DISCORD_LINK") ||
+    "https://discord.com/invite/grrSJENXR"
+  );
 }
 
 export async function getDiscordConfig(): Promise<DiscordConfig> {
@@ -133,15 +149,36 @@ export async function getDiscordConfig(): Promise<DiscordConfig> {
     salesWebhookUrl
   ).trim().replace(/^["']|["']$/g, "");
 
-  return { salesWebhookUrl, restockWebhookUrl };
+  const inviteUrl = (
+    dbConfig?.inviteUrl ||
+    readEnvLocalValue("DISCORD_LINK") ||
+    process.env.DISCORD_LINK ||
+    process.env.NEXT_PUBLIC_DISCORD_LINK ||
+    "https://discord.com/invite/grrSJENXR"
+  ).trim().replace(/^["']|["']$/g, "");
+
+  return { salesWebhookUrl, restockWebhookUrl, inviteUrl };
 }
 
 export async function setDiscordConfig(config: DiscordConfig): Promise<void> {
-  const cleanSales = (config.salesWebhookUrl || "").trim().replace(/^["']|["']$/g, "");
-  const cleanRestock = (config.restockWebhookUrl || "").trim().replace(/^["']|["']$/g, "");
+  const existing = (await mongoStore.get<DiscordConfig>(DISCORD_CONFIG_KEY).catch(() => null)) || {};
+  const cleanSales =
+    config.salesWebhookUrl !== undefined
+      ? config.salesWebhookUrl.trim().replace(/^["']|["']$/g, "")
+      : existing.salesWebhookUrl || "";
+  const cleanRestock =
+    config.restockWebhookUrl !== undefined
+      ? config.restockWebhookUrl.trim().replace(/^["']|["']$/g, "")
+      : existing.restockWebhookUrl || "";
+  const cleanInvite =
+    config.inviteUrl !== undefined
+      ? config.inviteUrl.trim().replace(/^["']|["']$/g, "")
+      : existing.inviteUrl || "";
+
   await mongoStore.set(DISCORD_CONFIG_KEY, {
     salesWebhookUrl: cleanSales,
     restockWebhookUrl: cleanRestock,
+    inviteUrl: cleanInvite,
   });
 }
 

@@ -30,19 +30,19 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#090910" },
+    { media: "(prefers-color-scheme: light)", color: "#f8fbf9" },
+    { media: "(prefers-color-scheme: dark)", color: "#060b09" },
   ],
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Trinitymart — Vice & Gaming Digital Storefront",
+    default: "Trinitymart — New Year 2027 Digital Marketplace",
     template: "%s | Trinitymart",
   },
   description:
-    "Game-dedicated digital marketplace featuring instant delivery, verified keys, MongoDB-backed support, and 100% buyer protection.",
+    "Modern digital marketplace with instant auto-delivery, verified keys, live UPI & crypto checkout, and 100% buyer protection.",
   alternates: {
     canonical: "/",
   },
@@ -50,17 +50,15 @@ export const metadata: Metadata = {
     type: "website",
     url: siteUrl,
     siteName: "Trinitymart",
-    title: "Trinitymart — Vice & Gaming Digital Storefront",
+    title: "Trinitymart — New Year 2027 Digital Marketplace",
     description:
-      "Instant automated delivery for verified digital game keys, streaming passes, and software licenses with full buyer protection.",
-    images: [{ url: "/characters/vice-skyline.jpg", width: 1200, height: 675, alt: "Trinitymart Vice & Gaming Storefront" }],
+      "Instant automated delivery for verified digital keys, gaming passes, and software licenses with full buyer protection.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Trinitymart — Vice & Gaming Digital Storefront",
+    title: "Trinitymart — New Year 2027 Digital Marketplace",
     description:
-      "Verified digital marketplace with instant automated delivery and 24/7 support.",
-    images: ["/characters/vice-skyline.jpg"],
+      "Verified digital marketplace with instant automated delivery, UPI & Crypto payments, and 24/7 support.",
   },
   robots: {
     index: true,
@@ -90,7 +88,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className="min-h-full flex flex-col bg-[#f8fafc] dark:bg-[#090910] text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-blue-600 selection:text-white transition-colors duration-300"
+        className="min-h-full flex flex-col bg-[#f8fbf9] dark:bg-[#060b09] text-zinc-900 dark:text-zinc-100 font-sans antialiased selection:bg-emerald-600 selection:text-white transition-colors"
         suppressHydrationWarning
       >
         <ThemeProvider>

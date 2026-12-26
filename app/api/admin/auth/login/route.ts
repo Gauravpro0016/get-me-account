@@ -1,26 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSession, getConfiguredAdminPassword } from "@/lib/admin-auth";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { isSuspiciousPayload } from "@/lib/sanitize";
+import {
+  createAdminSession,
+  hasConfiguredAdminPassword,
+  verifyAdminPassword,
+} from "@/lib/admin-auth";
+import { checkRateLimit, guardPublicMutationRequest } from "@/lib/rate-limit";
+import { safeString } from "@/lib/sanitize";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = getClientIp(req);
-    const body = await req.json().catch(() => ({}));
-    const password = typeof body.password === "string" ? body.password.trim() : "";
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
+      prefix: "admin-login",
+      limit: 10,
+      windowSeconds: 600,
+    });
 
-    if (isSuspiciousPayload(password)) {
-      return NextResponse.json(
-        { error: "Invalid password format." },
-        { status: 400 }
-      );
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
 
-    const adminPassword = getConfiguredAdminPassword();
-    if (!adminPassword) {
+    const ip = guard.ip;
+    const body = guard.body;
+    const password = safeString(body.password, 128);
+
+    const hasPasswordConfigured = await hasConfiguredAdminPassword();
+    if (!hasPasswordConfigured) {
       console.error("[ADMIN AUTH] ADMIN_PASSWORD environment variable is not configured.");
       return NextResponse.json(
         { error: "Server authentication is not configured. Please contact site owner." },
@@ -28,22 +36,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Run distributed rate limit & Cloudflare Turnstile verification in parallel
-    const [rateCheck, captchaCheck] = await Promise.all([
-      checkRateLimit(req, {
-        prefix: "admin-login",
-        limit: 10,
-        windowSeconds: 600,
-      }),
-      verifyTurnstileToken(body.turnstileToken, ip),
-    ]);
-
-    if (!rateCheck.allowed) {
-      return NextResponse.json(
-        { error: "Too many login attempts. Your IP has been temporarily rate-limited for security. Please wait 10 minutes." },
-        { status: 429 }
-      );
-    }
+    const captchaCheck = await verifyTurnstileToken(safeString(body.turnstileToken, 4096), ip);
 
     if (!captchaCheck.success) {
       return NextResponse.json(
@@ -52,7 +45,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (password !== adminPassword) {
+    if (!(await verifyAdminPassword(password))) {
       console.warn(`[SECURITY] Failed admin login attempt from IP ${ip}`);
       return NextResponse.json(
         { error: "Invalid admin password. Login attempt has been logged." },

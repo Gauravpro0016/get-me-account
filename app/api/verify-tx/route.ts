@@ -12,8 +12,8 @@ import {
 } from "@/lib/fulfillment";
 import { APP_CONFIG } from "@/lib/config";
 import { isStorefrontOffline } from "@/lib/maintenance";
-import { isSuspiciousPayload, sanitizeText } from "@/lib/sanitize";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { safeString } from "@/lib/sanitize";
+import { guardPublicMutationRequest } from "@/lib/rate-limit";
 import { verifyWithAtlosGateway } from "@/lib/atlos";
 
 export const maxDuration = 45;
@@ -28,41 +28,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Rate Limiting: Max 10 attempts per minute per IP
-    const rateCheck = await checkRateLimit(req, {
+    const rawBody = await req.json().catch(() => null);
+    const guard = await guardPublicMutationRequest<Record<string, unknown>>(req, rawBody, {
       prefix: "verify-tx",
       limit: 10,
       windowSeconds: 60,
     });
-    if (!rateCheck.allowed) {
-      return NextResponse.json(
-        { error: "Too many verification requests. Please wait a minute before retrying." },
-        { status: 429 }
-      );
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.status });
     }
+    const body = guard.body;
 
-    const body = await req.json().catch(() => ({}));
-
-    // Security check: Reject malicious XSS payloads
-    if (
-      isSuspiciousPayload(body.email) ||
-      isSuspiciousPayload(body.txHash) ||
-      isSuspiciousPayload(body.orderId)
-    ) {
-      return NextResponse.json(
-        { error: "Invalid parameters. HTML and script characters are prohibited." },
-        { status: 400 }
-      );
-    }
-
-    const email =
-      typeof body.email === "string" ? sanitizeText(body.email.trim().toLowerCase(), 120) : "";
-    const queryId =
-      typeof body.txHash === "string"
-        ? sanitizeText(body.txHash.trim(), 120)
-        : typeof body.orderId === "string"
-        ? sanitizeText(body.orderId.trim(), 80)
-        : "";
+    const email = safeString(body.email, 120).toLowerCase();
+    const queryId = safeString(body.txHash, 120) || safeString(body.orderId, 80);
 
     console.log("POST /api/verify-tx received:", { email, queryId });
 

@@ -7,6 +7,7 @@ import { getClientIp } from "@/lib/rate-limit";
 
 export const ADMIN_SESSIONS_SET = "admin_active_sessions";
 export const ADMIN_SESSION_PREFIX = "admin_session:";
+export const ADMIN_PASSWORD_CONFIG_KEY = "trinitymart_admin_auth_config";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export interface AdminSession {
@@ -18,9 +19,16 @@ export interface AdminSession {
   expiresAt: string;
 }
 
+interface StoredPasswordOverride {
+  salt: string;
+  hash: string;
+  updatedAt: string;
+}
+
 declare global {
   var _adminSessionCache: Map<string, { session: AdminSession; cachedAt: number }> | undefined;
   var _adminPasswordCache: { value: string; checkedAt: number } | undefined;
+  var _adminDbPasswordCache: { data: StoredPasswordOverride | null; checkedAt: number } | undefined;
 }
 
 function getSessionCache() {
@@ -62,6 +70,64 @@ export function getConfiguredAdminPassword(): string {
 
   global._adminPasswordCache = { value: fromDisk, checkedAt: now };
   return fromDisk;
+}
+
+function derivePasswordHash(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString("hex");
+}
+
+export async function getStoredAdminPasswordOverride(): Promise<StoredPasswordOverride | null> {
+  const now = Date.now();
+  if (global._adminDbPasswordCache && now - global._adminDbPasswordCache.checkedAt < 10_000) {
+    return global._adminDbPasswordCache.data;
+  }
+  try {
+    const doc = await mongoStore.get<StoredPasswordOverride>(ADMIN_PASSWORD_CONFIG_KEY);
+    const valid = doc && doc.salt && doc.hash ? doc : null;
+    global._adminDbPasswordCache = { data: valid, checkedAt: now };
+    return valid;
+  } catch {
+    return null;
+  }
+}
+
+export async function hasConfiguredAdminPassword(): Promise<boolean> {
+  const dbOverride = await getStoredAdminPasswordOverride();
+  if (dbOverride) return true;
+  return Boolean(getConfiguredAdminPassword());
+}
+
+export async function verifyAdminPassword(candidate: string): Promise<boolean> {
+  const clean = (candidate || "").trim().replace(/^["']|["']$/g, "");
+  if (!clean) return false;
+
+  const dbOverride = await getStoredAdminPasswordOverride();
+  if (dbOverride) {
+    try {
+      const derived = Buffer.from(derivePasswordHash(clean, dbOverride.salt), "hex");
+      const stored = Buffer.from(dbOverride.hash, "hex");
+      return derived.length === stored.length && crypto.timingSafeEqual(derived, stored);
+    } catch {
+      return false;
+    }
+  }
+
+  const configured = getConfiguredAdminPassword();
+  return Boolean(configured && clean === configured);
+}
+
+export async function setAdminPasswordOverride(newPassword: string): Promise<{ updatedAt: string }> {
+  const clean = newPassword.trim();
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = derivePasswordHash(clean, salt);
+  const record: StoredPasswordOverride = {
+    salt,
+    hash,
+    updatedAt: new Date().toISOString(),
+  };
+  await mongoStore.set(ADMIN_PASSWORD_CONFIG_KEY, record);
+  global._adminDbPasswordCache = { data: record, checkedAt: Date.now() };
+  return { updatedAt: record.updatedAt };
 }
 
 /**
@@ -143,13 +209,13 @@ export async function verifyAdminAuth(req: NextRequest): Promise<{
 
   const providedPassword = (
     req.headers.get("x-admin-password") ||
-    (candidateToken === adminPassword ? candidateToken : "") ||
+    (candidateToken && candidateToken.length < 32 ? candidateToken : "") ||
     ""
   )
     .trim()
     .replace(/^["']|["']$/g, "");
 
-  if (adminPassword && providedPassword === adminPassword) {
+  if (providedPassword && (await verifyAdminPassword(providedPassword))) {
     return { authenticated: true, ip };
   }
 
